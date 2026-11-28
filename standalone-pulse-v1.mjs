@@ -1,6 +1,6 @@
 import {parseHeartRateMeasurement,realHeartRates,isRealPhysio} from './research-v1/physiology.mjs?v=1.4.0';
 
-import {PMD,isPolarH10,createPolarCapture,hrvWindows} from './research-v1/polar-h10.mjs?v=1';
+import {PMD,isPolarH10,createPolarCapture,hrvWindows,polarSession} from './research-v1/polar-h10.mjs?v=1';
 
 export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date.now(),changed=()=>{},samplesReceived=()=>{}}){
   let device=null,characteristic=null,generation=0,status='idle',last=null,error='',listener=null,disconnectListener=null,connectionId=null;
@@ -100,18 +100,27 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
   function renderPolar(){
     const root=document.getElementById('stPulseReal');if(!root||document.querySelector('#st34Layer .st-title')?.textContent!=='Пульс')return;
     const st=controller.state(),p=controller.polar.state();
-    if(!isPolarH10(st.deviceName)||st.status!=='connected')return;
+    if((!isPolarH10(st.deviceName)||st.status!=='connected')&&!p.captureId)return;
     let panel=root.querySelector('[data-setka-polar]');if(!panel){panel=document.createElement('article');panel.className='st-card';panel.dataset.setkaPolar='1';root.appendChild(panel)}
     const rr=hrvWindows(C.getData().physio?.samples||[]).filter(x=>Date.now()-Date.parse(x.end)<120000).at(-1);
     const hrv=rr?rr.rmssd.toFixed(1)+' мс':'—';
     const peak=Math.max(1,...p.ecg.map(Math.abs));
     const svg=p.ecg.length>1?'<svg viewBox="0 0 300 65" width="100%" aria-label="ЭКГ: последние реальные отсчёты"><polyline fill="none" stroke="currentColor" stroke-width="1" points="'+p.ecg.map((v,i)=>[i*300/(p.ecg.length-1),32-Math.max(-30,Math.min(30,v/peak*30))].join(',')).join(' ')+'"/></svg>':'';
-    panel.innerHTML='<b>Polar H10 · Биометрия</b><p class="st-muted">Заряд: '+(p.battery===null?'—':p.battery+'%')+' · RMSSD (60 с, предварительно): '+hrv+'</p>'+svg+'<p class="st-muted">Ускорение XYZ: '+(p.acc?p.acc.join(' / ')+' mg':'—')+'</p><p class="st-muted">'+(p.active?(p.recording?'Запись ЭКГ и движения':'Подключение потоков / остановка'):'ЭКГ и движение выключены')+' · сохранено блоков на устройстве: '+p.frames+(p.pending?' · ожидают записи: '+p.pending:'')+'</p><p class="st-muted">Исходные сигналы сохраняются только на этом устройстве. Серверная передача ЭКГ пока не включена.</p>'+(p.error?'<p class="st-muted">'+esc(p.error)+'</p>':'');
+    panel.innerHTML='<b>Polar H10 · Биометрия</b><p class="st-muted">Заряд: '+(p.battery===null?'—':p.battery+'%')+' · RMSSD (60 с, предварительно): '+hrv+'</p>'+svg+'<p class="st-muted">Ускорение XYZ: '+(p.acc?p.acc.join(' / ')+' mg':'—')+'</p><p class="st-muted">'+(p.active?(p.recording?'Запись ЭКГ и движения':'Подключение потоков / остановка'):'ЭКГ и движение выключены')+' · сохранено блоков на устройстве: '+p.frames+(p.pending?' · ожидают записи: '+p.pending:'')+'</p><p class="st-muted">Исходные сигналы сохраняются на устройстве. Серверная передача только с отдельного согласия.</p>'+(p.error?'<p class="st-muted">'+esc(p.error)+'</p>':'');
     const b=document.createElement('button');b.className='st-action';b.textContent=p.active?'Остановить запись':'Начать запись ЭКГ и движения';b.disabled=!p.available; b.onclick=async()=>{if(p.active)await controller.polar.stop();else if(window.confirm('Согласен на локальную запись ЭКГ и движений. Данные не отправляются в сообщество.'))await controller.polar.start();renderPolar()};panel.appendChild(b);
+    if(!p.active&&p.available&&polarSession()){const c=document.createElement('button');c.className='st-action';c.textContent='Запись с передачей в исследовательскую админку';c.onclick=async()=>{if(window.confirm('Согласен на сохранение исходной ЭКГ, движений и контекста сессии в закрытой исследовательской базе SETKA. Доступ — уполномоченному администратору. Не публикуется в сообществе. Согласие можно отозвать.'))await controller.polar.start({cloud:true});renderPolar()};panel.appendChild(c)}
+    if(p.cloudCapture||p.cloudStatus!=='local'){const label=document.createElement('p');label.className='st-muted';label.textContent='Сервер: '+({pending:'ожидает синхронизации',syncing:'передача',checked:'проверена очередь передачи',revoked:'доступ отозван'}[p.cloudStatus]||'локально')+' · подтверждено за этот запуск: '+p.uploaded+(p.cloudError?' · '+p.cloudError:'');panel.appendChild(label)}
+    if(p.cloudCapture&&!p.active){const r=document.createElement('button');r.className='st-secondary';r.textContent='Отозвать согласие на серверную запись';r.onclick=async()=>{if(window.confirm('Закрыть доступ к этой записи в исследовательской базе? Локальная копия останется.'))try{await controller.polar.revokeCloud();renderPolar()}catch(e){window.alert(e.message)}};panel.appendChild(r)}
     if(p.captureId&&!p.active){const e=document.createElement('button');e.className='st-secondary';e.textContent='Экспорт записи JSON';e.onclick=()=>controller.polar.exportCapture().catch(err=>window.alert(String(err?.message||err)));panel.appendChild(e)}
   }
   C.pulse={...controller,supported,render,realHeartRates};
   setInterval(renderPolar,1000);
+  // Retry only when the participant explicitly opted in; server filters by the authenticated owner.
+  const syncPolar=()=>{if(polarSession()&&navigator.onLine)void controller.polar.syncCloud()};
+  window.addEventListener('online',syncPolar);
+  window.addEventListener('setka:v40-account',syncPolar);
+  setInterval(()=>{if(controller.polar.state().cloudCapture||controller.polar.state().cloudStatus==='pending')syncPolar()},20000);
+  setTimeout(syncPolar,3000);
   for(const event of ['setka:account-switch-start','setka:local-reset-started'])window.addEventListener(event,()=>{controller.disconnect();controller.polar.forgetCapture()});
   window.addEventListener('pagehide',()=>{if(controller.polar.state().active)controller.disconnect()});
   for(const event of ['setka:view','setka:v40-private-corpus-restored','setka:v40-account'])window.addEventListener(event,render);
