@@ -104,14 +104,16 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
     let panel=root.querySelector('[data-setka-polar]');if(!panel){panel=document.createElement('article');panel.className='st-card';panel.dataset.setkaPolar='1';root.appendChild(panel)}
     const rr=hrvWindows(C.getData().physio?.samples||[]).filter(x=>Date.now()-Date.parse(x.end)<120000).at(-1);
     const hrv=rr?rr.rmssd.toFixed(1)+' мс':'—';
-    const svg=p.ecg.length>1?'<svg viewBox="0 0 300 65" width="100%" aria-label="ЭКГ: последние реальные отсчёты"><polyline fill="none" stroke="currentColor" stroke-width="1" points="'+p.ecg.map((v,i)=>[i*300/(p.ecg.length-1),32-Math.max(-30,Math.min(30,v/Math.max(1,...p.ecg.map(Math.abs))*30))].join(',')).join(' ')+'"/></svg>':'';
+    const peak=Math.max(1,...p.ecg.map(Math.abs));
+    const svg=p.ecg.length>1?'<svg viewBox="0 0 300 65" width="100%" aria-label="ЭКГ: последние реальные отсчёты"><polyline fill="none" stroke="currentColor" stroke-width="1" points="'+p.ecg.map((v,i)=>[i*300/(p.ecg.length-1),32-Math.max(-30,Math.min(30,v/peak*30))].join(',')).join(' ')+'"/></svg>':'';
     panel.innerHTML='<b>Polar H10 · Биометрия</b><p class="st-muted">Заряд: '+(p.battery===null?'—':p.battery+'%')+' · RMSSD (60 с, предварительно): '+hrv+'</p>'+svg+'<p class="st-muted">Ускорение XYZ: '+(p.acc?p.acc.join(' / ')+' mg':'—')+'</p><p class="st-muted">'+(p.active?(p.recording?'Запись ЭКГ и движения':'Подключение потоков / остановка'):'ЭКГ и движение выключены')+' · сохранено блоков на устройстве: '+p.frames+(p.pending?' · ожидают записи: '+p.pending:'')+'</p><p class="st-muted">Исходные сигналы сохраняются только на этом устройстве. Серверная передача ЭКГ пока не включена.</p>'+(p.error?'<p class="st-muted">'+esc(p.error)+'</p>':'');
     const b=document.createElement('button');b.className='st-action';b.textContent=p.active?'Остановить запись':'Начать запись ЭКГ и движения';b.disabled=!p.available; b.onclick=async()=>{if(p.active)await controller.polar.stop();else if(window.confirm('Согласен на локальную запись ЭКГ и движений. Данные не отправляются в сообщество.'))await controller.polar.start();renderPolar()};panel.appendChild(b);
     if(p.captureId&&!p.active){const e=document.createElement('button');e.className='st-secondary';e.textContent='Экспорт записи JSON';e.onclick=()=>controller.polar.exportCapture().catch(err=>window.alert(String(err?.message||err)));panel.appendChild(e)}
   }
   C.pulse={...controller,supported,render,realHeartRates};
   setInterval(renderPolar,1000);
-  for(const event of ['setka:account-switch-start','setka:local-reset-started','pagehide'])window.addEventListener(event,()=>{if(controller.polar.state().active)controller.disconnect()});
+  for(const event of ['setka:account-switch-start','setka:local-reset-started'])window.addEventListener(event,()=>{controller.disconnect();controller.polar.forgetCapture()});
+  window.addEventListener('pagehide',()=>{if(controller.polar.state().active)controller.disconnect()});
   for(const event of ['setka:view','setka:v40-private-corpus-restored','setka:v40-account'])window.addEventListener(event,render);
   setInterval(()=>controller.refresh(),5000);
   window.addEventListener('pagehide',()=>C.save());
