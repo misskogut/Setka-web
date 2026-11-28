@@ -1,3 +1,4 @@
+import {rrSpectrum} from './polar-analysis-v1.mjs';
 // Additive Polar H10 adapter. Existing GATT heart-rate controller owns the connection.
 export const PMD='fb005c80-02e7-f387-1cad-8acd2d8df0c8';
 const CONTROL='fb005c81-02e7-f387-1cad-8acd2d8df0c8', DATA='fb005c82-02e7-f387-1cad-8acd2d8df0c8';
@@ -30,7 +31,7 @@ export function hrvWindows(rows,{windowMs=60000,minIntervals=30}={}){
   function finish(){if(segment.length<minIntervals)return;const duration=segment.reduce((a,r)=>a+Number(r.value),0);if(duration<windowMs*.85)return;
    const vals=segment.map(r=>Number(r.value)),mean=vals.reduce((a,b)=>a+b,0)/vals.length,diff=vals.slice(1).map((x,i)=>x-vals[i]);
    const u=diff.map(x=>x/Math.SQRT2),v=vals.slice(1).map((x,i)=>(x+vals[i])/Math.SQRT2);const sampleSD=a=>{const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1))};
-   out.push({start:new Date(segment[0].payload.beatAtMs-vals[0]).toISOString(),end:new Date(segment.at(-1).payload.beatAtMs).toISOString(),intervals:vals.length,durationMs:duration,sd1:sampleSD(u),sd2:sampleSD(v),rmssd:Math.sqrt(diff.reduce((a,b)=>a+b*b,0)/diff.length),sdnn:Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/(vals.length-1)),pnn50:100*diff.filter(x=>Math.abs(x)>50).length/diff.length,participantId:segment[0].participantId||null,sessionId:segment[0].sessionId||null,deviceName:segment[0].deviceName});
+   out.push({start:new Date(segment[0].payload.beatAtMs-vals[0]).toISOString(),end:new Date(segment.at(-1).payload.beatAtMs).toISOString(),intervals:vals.length,durationMs:duration,spectrum:windowMs>=300000?rrSpectrum(vals):null,sd1:sampleSD(u),sd2:sampleSD(v),rmssd:Math.sqrt(diff.reduce((a,b)=>a+b*b,0)/diff.length),sdnn:Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/(vals.length-1)),pnn50:100*diff.filter(x=>Math.abs(x)>50).length/diff.length,participantId:segment[0].participantId||null,sessionId:segment[0].sessionId||null,deviceName:segment[0].deviceName});
   }
   for(const r of group){const val=Number(r.value),t=r.payload.beatAtMs;if(val<300||val>2000||!Number.isFinite(val)){finish();segment=[];previous=null;continue}
    if(previous!==null&&Math.abs(t-previous-val)>250){finish();segment=[]}
@@ -74,7 +75,7 @@ export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
   const raw=Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength));
   if(frame?.metric==='ecg')ecg=ecg.concat(frame.samples).slice(-520);
   if(frame?.metric==='accelerometer')acc=frame.samples.at(-1);
-  const row={id:crypto.randomUUID(),captureId,cloud:cloudCapture,cloudPending:cloudCapture?1:0,receivedAt,sourceType:'polar_pmd',sensorTimeNs:frame?.sensorTimeNs||null,metric:frame?.metric||'unsupported_frame',format:v.byteLength>=10?v.getUint8(9):null,rate:frame?.rate||null,raw,sessionId:ctx.sessionId||null,visitId:ctx.visitId||null,exposureId:ctx.exposureId||null,patternId:ctx.patternId||null,configKey:ctx.configKey||null,phase:ctx.phase||null};
+  const row={id:crypto.randomUUID(),captureId,cloud:cloudCapture,cloudPending:cloudCapture?1:0,receivedAt,sourceType:'polar_pmd',sensorTimeNs:frame?.sensorTimeNs||null,metric:frame?.metric||'unsupported_frame',protocolId:ctx.protocolId||null,protocolStage:ctx.protocolStage||null,format:v.byteLength>=10?v.getUint8(9):null,rate:frame?.rate||null,raw,sessionId:ctx.sessionId||null,visitId:ctx.visitId||null,exposureId:ctx.exposureId||null,patternId:ctx.patternId||null,configKey:ctx.configKey||null,phase:ctx.phase||null};
   if(pending>=256){error='Хранилище не успевает записывать: запись остановлена';recording=false;void stop();emit();return}
   pending++;const target=db;writeChain=writeChain.then(()=>new Promise((resolve,reject)=>{const tx=target.transaction('frames','readwrite');tx.objectStore('frames').add(row);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})).then(()=>{frames++}).catch(()=>{error='Не удалось записать блок. Запись остановлена.';recording=false;void stop()}).finally(()=>{pending--;emit()});
  }
