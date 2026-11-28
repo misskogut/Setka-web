@@ -103,6 +103,8 @@ jobs:
         run: node --test tests/setka-orbit-acoustics-gate.test.mjs
       - name: Verify music icon vector geometry before publishing
         run: node --test tests/setka-music-icons-v2.test.mjs tests/setka-music-trace-smoothing-v1.test.mjs
+      - name: Assemble isolated Polar branch under /polar
+        run: bash scripts/stage-polar-pages.sh
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
@@ -119,6 +121,8 @@ jobs:
         uses: actions/deploy-pages@v4
       - name: Confirm deployed frontend, admin and pattern manifest
         run: node scripts/verify-live-release.mjs
+      - name: Verify published Polar assets
+        run: node scripts/verify-polar-pages.mjs
       - name: Upload live-release verification report
         if: always()
         uses: actions/upload-artifact@v4

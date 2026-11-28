@@ -43,6 +43,8 @@ jobs:
           test -s experiments/new-year-squish-2027/v6.html
           test -s experiments/prismatic-flower-logo/index.html
           node --check experiments/prismatic-flower-logo/app.js
+      - name: Assemble isolated Polar branch under /polar
+        run: bash scripts/stage-polar-pages.sh
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload complete site including experimental pages
@@ -54,3 +56,5 @@ jobs:
       - name: Publish site to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify published Polar assets
+        run: node scripts/verify-polar-pages.mjs
