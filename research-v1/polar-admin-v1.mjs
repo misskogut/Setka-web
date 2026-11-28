@@ -1,12 +1,20 @@
-import {ecgQuality,movement} from './polar-lab-v1.mjs';
-import {decodePolarFrame} from './polar-h10.mjs?v=2';
+import {ecgQuality,movement,profiles,protocolPairs,median} from './polar-lab-v1.mjs';
+import {decodePolarFrame,hrvWindows} from './polar-h10.mjs?v=2';
 const esc=x=>String(x??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=x=>Number.isFinite(Date.parse(x))?new Date(x).toLocaleString('ru-RU'):'—';
 function decode(r){try{const bytes=Uint8Array.from(atob(r.raw_b64),c=>c.charCodeAt(0));return decodePolarFrame(new DataView(bytes.buffer))}catch(_){return null}}
-export function mountPolarAdmin(root,request){
- root.innerHTML='<section class="panel"><h2>Исходные биосигналы Polar H10</h2><p class="muted">Только записи с отдельным согласием участника. Временная привязка по приёму Bluetooth-пакетов; часы датчика сохранены отдельно. Гостевые локальные записи здесь не видны.</p><div data-captures></div><div data-frames></div></section>';
+export function mountPolarAdmin(root,request,view={}){
+ root.innerHTML='<section class="panel"><h2>Исходные биосигналы Polar H10</h2><p class="muted">Только записи с отдельным согласием участника. Временная привязка по приёму Bluetooth-пакетов; часы датчика сохранены отдельно. Гостевые локальные записи здесь не видны.</p><div data-lab></div><div data-captures></div><div data-frames></div></section>';
  const list=root.querySelector('[data-captures]'),detail=root.querySelector('[data-frames]');let offset=0,serial=0,frames=[],selected=null,frameOffset=0;
  const button=(label,fn)=>{const b=document.createElement('button');b.className='secondary';b.textContent=label;b.onclick=fn;return b};
+ const lab=root.querySelector('[data-lab]');
+ const windows=hrvWindows(view.physio||[],{windowMs:300000,minIntervals:100}),ps=profiles(windows),pairs=protocolPairs(windows);
+ const participants=new Map((view.participants||[]).map(p=>[p.id,p]));
+ const cohorts=new Map();
+ for(const pair of pairs){const cohort=participants.get(pair.participantId)?.cohort||'Без назначенной группы';const key=JSON.stringify([cohort,pair.stage]);if(!cohorts.has(key))cohorts.set(key,{cohort,stage:pair.stage,by:new Map()});const g=cohorts.get(key);if(!g.by.has(pair.participantId))g.by.set(pair.participantId,[]);g.by.get(pair.participantId).push(pair)}
+ const fmt=x=>Number.isFinite(x)?x.toFixed(2):'—';
+ lab.innerHTML='<h3>Лаборатория · профиль и группы</h3><p>Участников с окнами: '+ps.length+' · парных наблюдений: '+pairs.length+'. Группы взяты из текущей выборки админки. Сначала медиана внутри участника, затем между участниками; без причинных выводов.</p>'+[...cohorts.values()].map(g=>'<p>'+esc(g.cohort)+' · '+esc(g.stage)+' · N='+g.by.size+' · Δ RMSSD '+fmt(median([...g.by.values()].map(a=>median(a.map(p=>p.deltaRmssd)))))+' мс · Δ ЧСС '+fmt(median([...g.by.values()].map(a=>median(a.map(p=>p.deltaHr)))))+' уд/мин</p>').join('');
+ lab.append(button('Экспорт текущей исследовательской выборки JSON',()=>{if(!confirm('Экспорт содержит идентификаторы участников и физиологические данные. Сохранить в защищённое место?'))return;const url=URL.createObjectURL(new Blob([JSON.stringify({schema:'setka-polar-lab-v1',exportedAt:new Date().toISOString(),profiles:ps,pairs,windows:windows.map(({rr,spectrum,...w})=>({...w,spectrum:spectrum?{lf:spectrum.lf,hf:spectrum.hf,respiratoryModulation:spectrum.respiratoryModulation}:null})),groups:[...cohorts.values()].map(g=>({cohort:g.cohort,stage:g.stage,participants:g.by.size}))})],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='setka-polar-lab.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}));
  async function load(){list.textContent='Загрузка записей…';try{const x=await request('admin-list',{offset});if(!list.isConnected)return;list.replaceChildren();const rows=x.items||[];if(!rows.length)list.textContent='Нет записей на этой странице.';
   for(const c of rows){const row=document.createElement('div');row.className='row between';const name=document.createElement('span');name.textContent=c.tester_id+' · '+date(c.created_at);row.append(name,button('Открыть',()=>{selected=c;frameOffset=0;void loadFrames()}));list.append(row)}
   if(offset)list.append(button('Назад',()=>{offset=Math.max(0,offset-50);void load()}));if(rows.length===50)list.append(button('Далее',()=>{offset+=50;void load()}));
