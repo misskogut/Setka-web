@@ -1,3 +1,4 @@
+import {rrQuality,sampleEntropy,movement} from './polar-lab-v1.mjs';
 import {rrSpectrum} from './polar-analysis-v1.mjs';
 // Additive Polar H10 adapter. Existing GATT heart-rate controller owns the connection.
 export const PMD='fb005c80-02e7-f387-1cad-8acd2d8df0c8';
@@ -21,7 +22,7 @@ export function hrvWindows(rows,{windowMs=60000,minIntervals=30}={}){
  const groups=new Map();
  for(const r of rows||[]){
   if(r.metric!=='rr_interval'||r.sourceType!=='ble_heart_rate'||r.quality!=='ok'||r.payload?.simulated||r.simulated||!isPolarH10(r.deviceName)||!Number.isInteger(r.payload?.rrIndex)||!Number.isFinite(r.payload?.beatAtMs)||!r.sourceId||!r.payload?.connectionId)continue;
-  const k=JSON.stringify([r.participantId||null,r.sourceId,r.payload.connectionId,r.sessionId||null,r.visitId||null,r.phase||null]);
+  const k=JSON.stringify([r.participantId||null,r.sourceId,r.payload.connectionId,r.sessionId||null,r.visitId||null,r.phase||null,r.payload?.protocolId||null,r.payload?.protocolStage||null]);
   if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);
  }
  const out=[];
@@ -31,7 +32,7 @@ export function hrvWindows(rows,{windowMs=60000,minIntervals=30}={}){
   function finish(){if(segment.length<minIntervals)return;const duration=segment.reduce((a,r)=>a+Number(r.value),0);if(duration<windowMs*.85)return;
    const vals=segment.map(r=>Number(r.value)),mean=vals.reduce((a,b)=>a+b,0)/vals.length,diff=vals.slice(1).map((x,i)=>x-vals[i]);
    const u=diff.map(x=>x/Math.SQRT2),v=vals.slice(1).map((x,i)=>(x+vals[i])/Math.SQRT2);const sampleSD=a=>{const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1))};
-   out.push({start:new Date(segment[0].payload.beatAtMs-vals[0]).toISOString(),end:new Date(segment.at(-1).payload.beatAtMs).toISOString(),intervals:vals.length,durationMs:duration,spectrum:windowMs>=300000?rrSpectrum(vals):null,sd1:sampleSD(u),sd2:sampleSD(v),rmssd:Math.sqrt(diff.reduce((a,b)=>a+b*b,0)/diff.length),sdnn:Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/(vals.length-1)),pnn50:100*diff.filter(x=>Math.abs(x)>50).length/diff.length,participantId:segment[0].participantId||null,sessionId:segment[0].sessionId||null,deviceName:segment[0].deviceName});
+   out.push({start:new Date(segment[0].payload.beatAtMs-vals[0]).toISOString(),end:new Date(segment.at(-1).payload.beatAtMs).toISOString(),intervals:vals.length,durationMs:duration,meanHr:60000/mean,quality:rrQuality(vals),entropy:windowMs>=300000?sampleEntropy(vals):null,rr:vals,protocolId:segment[0].payload?.protocolId||null,protocolStage:segment[0].payload?.protocolStage||null,patternId:segment.every(r=>r.patternId===segment[0].patternId)?segment[0].patternId||null:null,configKey:segment.every(r=>r.configKey===segment[0].configKey)?segment[0].configKey||null:null,musicKey:segment.every(r=>r.payload?.musicKey===segment[0].payload?.musicKey)?segment[0].payload?.musicKey||null:null,spectrum:windowMs>=300000?rrSpectrum(vals):null,sd1:sampleSD(u),sd2:sampleSD(v),rmssd:Math.sqrt(diff.reduce((a,b)=>a+b*b,0)/diff.length),sdnn:Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/(vals.length-1)),pnn50:100*diff.filter(x=>Math.abs(x)>50).length/diff.length,participantId:segment[0].participantId||null,sessionId:segment[0].sessionId||null,deviceName:segment[0].deviceName});
   }
   for(const r of group){const val=Number(r.value),t=r.payload.beatAtMs;if(val<300||val>2000||!Number.isFinite(val)){finish();segment=[];previous=null;continue}
    if(previous!==null&&Math.abs(t-previous-val)>250){finish();segment=[]}
@@ -46,8 +47,9 @@ export async function polarRequest(action,body={}){const r=await fetch(POLAR_API
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('setka-polar-private-v1',2);req.onupgradeneeded=()=>{const store=req.result.objectStoreNames.contains('frames')?req.transaction.objectStore('frames'):req.result.createObjectStore('frames',{keyPath:'id'});if(!store.indexNames.contains('cloudPending'))store.createIndex('cloudPending',['captureId','cloudPending'])};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
  let server=null,control=null,data=null,listener=null,response=null,active=false,recording=false,db=null,frames=0,ecg=[],acc=null,battery=null,error='',captureId=null,pending=0,epoch=0,writeChain=Promise.resolve();
+ let motion=null,motionAt=0;
  let cloudStatus='local',cloudError='',uploaded=0,syncing=false,cloudCapture=false;
- const state=()=>({available:!!server,recording,active,frames,pending,ecg,acc,battery,error,captureId,cloudStatus,cloudError,uploaded,cloudCapture});
+ const state=()=>({available:!!server,recording,active,frames,pending,ecg,acc,battery,error,captureId,cloudStatus,cloudError,uploaded,cloudCapture,motion,motionAt});
  async function syncCloud(){
   const token=polarSession();if(!token||syncing||!navigator.onLine)return;syncing=true;cloudStatus='syncing';cloudError='';emit();
   try{await writeChain;const storage=db||await openDB();const own=await polarRequest('my-captures',{sessionToken:token});const ids=new Set((own.items||[]).map(x=>x.id));if(token!==polarSession())return;
@@ -74,7 +76,7 @@ export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
  function receive(e){if(!recording)return;const v=e.target.value,frame=decodePolarFrame(v),receivedAt=new Date().toISOString(),ctx=context();
   const raw=Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength));
   if(frame?.metric==='ecg')ecg=ecg.concat(frame.samples).slice(-520);
-  if(frame?.metric==='accelerometer')acc=frame.samples.at(-1);
+  if(frame?.metric==='accelerometer'){acc=frame.samples.at(-1);motion=movement(frame.samples);motionAt=Date.now()}
   const row={id:crypto.randomUUID(),captureId,cloud:cloudCapture,cloudPending:cloudCapture?1:0,receivedAt,sourceType:'polar_pmd',sensorTimeNs:frame?.sensorTimeNs||null,metric:frame?.metric||'unsupported_frame',protocolId:ctx.protocolId||null,protocolStage:ctx.protocolStage||null,format:v.byteLength>=10?v.getUint8(9):null,rate:frame?.rate||null,raw,sessionId:ctx.sessionId||null,visitId:ctx.visitId||null,exposureId:ctx.exposureId||null,patternId:ctx.patternId||null,configKey:ctx.configKey||null,phase:ctx.phase||null};
   if(pending>=256){error='Хранилище не успевает записывать: запись остановлена';recording=false;void stop();emit();return}
   pending++;const target=db;writeChain=writeChain.then(()=>new Promise((resolve,reject)=>{const tx=target.transaction('frames','readwrite');tx.objectStore('frames').add(row);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})).then(()=>{frames++}).catch(()=>{error='Не удалось записать блок. Запись остановлена.';recording=false;void stop()}).finally(()=>{pending--;emit()});
