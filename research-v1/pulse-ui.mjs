@@ -30,6 +30,6 @@ export function pulseHtml(rows,exposures,intervals,ui){
  const windows=hrvWindows(rows,{windowMs:300000,minIntervals:100});
  const recent=windows.slice(-200);
  return base+section('Polar H10 · вариабельность сердечного ритма',windows.length?
- '<p class="muted small">Пятиминутные окна RR; время ударов оценено по времени Bluetooth-пакета. Исключаются интервалы вне 300–2000 мс и разрывы. Без клинической валидации или автоматического вывода о стрессе.</p>'+table(['Окончание','Участник','Интервалы','RMSSD, мс','SDNN, мс','pNN50, %'],recent.map(w=>[esc(fmtDate(w.end)),w.participantId?personButton(w.participantId):'—',w.intervals,w.rmssd.toFixed(1),w.sdnn.toFixed(1),w.pnn50.toFixed(1)])):
- empty('Нет пригодных пятиминутных окон Polar','Нужны новые синхронизированные RR-интервалы с подтверждённым источником. Исходная ЭКГ и акселерометр пока хранятся локально. Неизвестное значение не равно нулю.'));
+ '<p class="muted small">Пятиминутные окна RR; время ударов оценено по времени Bluetooth-пакета. Исключаются интервалы вне 300–2000 мс и разрывы. Без клинической валидации или автоматического вывода о стрессе.</p>'+table(['Окончание','Участник','Интервалы','RMSSD, мс','SDNN, мс','pNN50, %','SD1, мс','SD2, мс'],recent.map(w=>[esc(fmtDate(w.end)),w.participantId?personButton(w.participantId):'—',w.intervals,w.rmssd.toFixed(1),w.sdnn.toFixed(1),w.pnn50.toFixed(1),w.sd1.toFixed(1),w.sd2.toFixed(1)])):
+ empty('Нет пригодных пятиминутных окон Polar','Нужны новые синхронизированные RR-интервалы с подтверждённым источником. Исходная ЭКГ и акселерометр доступны в разделе «Биометрия» при согласии на серверную передачу. Неизвестное значение не равно нулю.'));
 }
