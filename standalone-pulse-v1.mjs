@@ -1,3 +1,4 @@
+import {createPolarExperiment} from './research-v1/polar-experiment-v1.mjs';
 import {parseHeartRateMeasurement,realHeartRates,isRealPhysio} from './research-v1/physiology.mjs?v=1.4.0';
 
 import {PMD,isPolarH10,createPolarCapture,hrvWindows,polarSession} from './research-v1/polar-h10.mjs?v=1';
@@ -60,11 +61,12 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
 
 if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
   const C=window.SetkaStandaloneV34,S=window.SetkaApp,esc=C.esc;
+  let experiment=null;
   const context=()=>{
     C.patternExposure?.refresh?.();
     const session=C.getActiveSession(),exposure=C.patternExposure?.current?.(),st=S.getState?.(),protectedScreen=window.__SETKA_REPLAY_CAPTURE_V1__?.restricted?.();
     const shown=!!exposure&&st?.view==='game'&&!document.hidden;
-    return {sessionId:session?.id||null,phase:session?.phase||'free',sessionElapsedMs:session?Math.max(0,Date.now()-Date.parse(session.startedAt)):null,
+    return {...experiment?.protocolContext(),sessionId:session?.id||null,phase:session?.phase||'free',sessionElapsedMs:session?Math.max(0,Date.now()-Date.parse(session.startedAt)):null,
       visitId:C.patternExposure?.visitId||null,exposureId:shown?exposure.exposureId:null,patternVisible:shown,
       patternId:shown?exposure.patternId:null,patternVersion:shown?S.getPatterns?.().find(p=>p.id===exposure.patternId)?.version??null:null,
       configKey:shown?exposure.configKey:null,frame:shown&&Number.isFinite(st.frame)?st.frame:null,
@@ -72,6 +74,7 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
       view:protectedScreen?'protected':document.hidden?'background':!document.getElementById('st34Layer').classList.contains('hidden')?'overlay':st?.view||null};
   };
   const controller=createPulseController({C,bluetooth:navigator.bluetooth,context,changed:()=>render(),samplesReceived:detail=>window.dispatchEvent(new CustomEvent('setka:physio-sample',{detail}))});
+  experiment=createPolarExperiment({C,S,controller,context});
   const supported=typeof navigator.bluetooth?.requestDevice==='function'&&window.isSecureContext;
   function render(){
     const state=controller.state(),hr=document.getElementById('st34HrPill');
@@ -112,6 +115,7 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
     if(p.cloudCapture||p.cloudStatus!=='local'){const label=document.createElement('p');label.className='st-muted';label.textContent='Сервер: '+({pending:'ожидает синхронизации',syncing:'передача',checked:'проверена очередь передачи',revoked:'доступ отозван'}[p.cloudStatus]||'локально')+' · подтверждено за этот запуск: '+p.uploaded+(p.cloudError?' · '+p.cloudError:'');panel.appendChild(label)}
     if(p.cloudCapture&&!p.active){const r=document.createElement('button');r.className='st-secondary';r.textContent='Отозвать согласие на серверную запись';r.onclick=async()=>{if(window.confirm('Закрыть доступ к этой записи в исследовательской базе? Локальная копия останется.'))try{await controller.polar.revokeCloud();renderPolar()}catch(e){window.alert(e.message)}};panel.appendChild(r)}
     if(p.captureId&&!p.active){const e=document.createElement('button');e.className='st-secondary';e.textContent='Экспорт записи JSON';e.onclick=()=>controller.polar.exportCapture().catch(err=>window.alert(String(err?.message||err)));panel.appendChild(e)}
+    experiment.render(panel);
   }
   C.pulse={...controller,supported,render,realHeartRates};
   setInterval(renderPolar,1000);
