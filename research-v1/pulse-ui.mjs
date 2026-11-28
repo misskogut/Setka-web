@@ -1,6 +1,7 @@
+import {hrvWindows} from './polar-h10.mjs?v=1';
 import {realHeartRates,relatePhysio,pulseByConfiguration} from './physiology.mjs?v=1.4.0';
 import {activityForSample,activityLabel,validInterval} from './activity.mjs?v=1.4.0';
-export function pulseHtml(rows,exposures,intervals,{section,table,empty,esc,technical,patternName,fmtDate,fmtMs,personButton}){
+function basePulseHtml(rows,exposures,intervals,{section,table,empty,esc,technical,patternName,fmtDate,fmtMs,personButton}){
  const hr=realHeartRates(rows),linked=relatePhysio(hr,exposures),groups=pulseByConfiguration(hr,exposures);
  if(!hr.length)return section('Пульс и действия',empty('Измерений датчика нет','Имитация и показания без подтверждённого источника не используются. Настоящие измерения появятся после подключения пульсометра.'));
  const details=linked.slice(-200).map(s=>{const a=activityForSample(s,intervals),e=s.matchedExposure,pid=e?.patternId||s.patternId;
@@ -21,4 +22,14 @@ function pulseChart(rows,esc){
  for(const s of points){const at=Date.parse(s.observedAt),x=40+(at-start)/Math.max(1,end-start)*640,y=145-(s.value-low)/(high-low)*120;
   path+=`${previous&&at-previous<10000?' L':' M'}${x.toFixed(1)},${y.toFixed(1)}`;previous=at;dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2"><title>${esc(new Date(at).toLocaleString('ru-RU',{timeZone:'Europe/Saratov'}))}: ${s.value} уд/мин</title></circle>`);}
  return `<figure style="margin:18px 0"><figcaption>Пульс по зарегистрированному времени · уд/мин</figcaption><svg viewBox="0 0 700 175" role="img" aria-label="График реальных измерений пульса" style="width:100%;max-height:220px"><text x="2" y="30" font-size="12">${Math.round(high)}</text><text x="2" y="145" font-size="12">${Math.round(low)}</text><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.5"/>${dots.join('')}<text x="40" y="170" font-size="11">${esc(new Date(start).toLocaleTimeString('ru-RU',{timeZone:'Europe/Saratov'}))}</text><text x="595" y="170" font-size="11">${esc(new Date(end).toLocaleTimeString('ru-RU',{timeZone:'Europe/Saratov'}))}</text></svg></figure>`;
+}
+
+export function pulseHtml(rows,exposures,intervals,ui){
+ const base=basePulseHtml(rows,exposures,intervals,ui);
+ const {section,table,empty,esc,fmtDate,personButton}=ui;
+ const windows=hrvWindows(rows,{windowMs:300000,minIntervals:100});
+ const recent=windows.slice(-200);
+ return base+section('Polar H10 · вариабельность сердечного ритма',windows.length?
+ '<p class="muted small">Пятиминутные окна RR; время ударов оценено по времени Bluetooth-пакета. Исключаются интервалы вне 300–2000 мс и разрывы. Без клинической валидации или автоматического вывода о стрессе.</p>'+table(['Окончание','Участник','Интервалы','RMSSD, мс','SDNN, мс','pNN50, %'],recent.map(w=>[esc(fmtDate(w.end)),w.participantId?personButton(w.participantId):'—',w.intervals,w.rmssd.toFixed(1),w.sdnn.toFixed(1),w.pnn50.toFixed(1)])):
+ empty('Нет пригодных пятиминутных окон Polar','Нужны новые синхронизированные RR-интервалы с подтверждённым источником. Исходная ЭКГ и акселерометр пока хранятся локально. Неизвестное значение не равно нулю.'));
 }
