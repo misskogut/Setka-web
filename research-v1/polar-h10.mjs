@@ -73,7 +73,8 @@ export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
   if(control&&!response){for(const type of [0,2])try{await command([3,type])}catch(_){}}
   for(const c of [data,control])try{await c?.stopNotifications()}catch(_){}data=null;control=null;active=false;await writeChain;emit();
  }
+ function forgetCapture(){captureId=null;frames=0;ecg=[];acc=null;emit()}
  function detach(){++epoch;server=null;recording=false;if(data&&listener)data.removeEventListener('characteristicvaluechanged',listener);data=null;control=null;listener=null;active=false;battery=null;emit()}
  async function exportCapture(){if(!captureId)return;await writeChain;const storage=db||await openDB(),rows=await new Promise((resolve,reject)=>{const r=storage.transaction('frames').objectStore('frames').getAll();r.onsuccess=()=>resolve(r.result.filter(x=>x.captureId===captureId));r.onerror=()=>reject(r.error)});const blob=new Blob([JSON.stringify({schema:'setka-polar-pmd-v1',captureId,frames:rows})],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SETKA-Polar-'+captureId+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
- return {attach,start,stop,detach,state,exportCapture};
+ return {attach,start,stop,detach,forgetCapture,state,exportCapture};
 }
