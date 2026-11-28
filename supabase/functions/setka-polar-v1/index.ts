@@ -35,6 +35,9 @@ Deno.serve(async req=>{
    const q=await db.from('setka_polar_frames_v1').select('id,received_at,sensor_time_ns,metric,raw_b64,context').eq('capture_id',b.captureId).order('received_at').order('id').range(offset,offset+199);if(q.error)throw q.error;return reply({items:q.data});
   }
   const owner=await user(b.sessionToken);if(!owner)return reply({error:'auth_or_consent_required'},401);
+  if(b.action==='my-captures'){
+   const x=await db.from('setka_polar_captures_v1').select('id').eq('tester_id',owner).is('revoked_at',null).order('created_at',{ascending:false}).limit(500);if(x.error)throw x.error;return reply({items:x.data});
+  }
   if(!uuid(b.captureId))return reply({error:'invalid_capture'},400);
   const q=await db.from('setka_polar_captures_v1').select('id,tester_id,revoked_at').eq('id',b.captureId).maybeSingle();if(q.error)throw q.error;
   if(b.action==='consent'){
