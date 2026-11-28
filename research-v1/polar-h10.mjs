@@ -41,7 +41,7 @@ export function hrvWindows(rows,{windowMs=60000,minIntervals=30}={}){
 const POLAR_API='https://gfchgaphzhxufwdhrcis.supabase.co/functions/v1/setka-polar-v1',PUB='sb_publishable_1jL-x9_kp6rpfGghpSp_OA_OiXDnvsv';
 export function polarSession(){for(const k of ['localStorage','sessionStorage'])try{const x=JSON.parse(window[k].getItem('setka-v40:cabinet-session')||'null');if(x?.token)return x.token}catch(_){}return null}
 export async function polarRequest(action,body={}){const r=await fetch(POLAR_API,{method:'POST',headers:{'Content-Type':'application/json',apikey:PUB},body:JSON.stringify({action,...body}),cache:'no-store',signal:AbortSignal.timeout(30000)});const x=await r.json();if(!r.ok)throw Error(x.error||'polar_http_'+r.status);return x}
-function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('setka-polar-private-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('frames',{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('setka-polar-private-v1',2);req.onupgradeneeded=()=>{const store=req.result.objectStoreNames.contains('frames')?req.transaction.objectStore('frames'):req.result.createObjectStore('frames',{keyPath:'id'});if(!store.indexNames.contains('cloudPending'))store.createIndex('cloudPending',['captureId','cloudPending'])};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
  let server=null,control=null,data=null,listener=null,response=null,active=false,recording=false,db=null,frames=0,ecg=[],acc=null,battery=null,error='',captureId=null,pending=0,epoch=0,writeChain=Promise.resolve();
  let cloudStatus='local',cloudError='',uploaded=0,syncing=false,cloudCapture=false;
@@ -49,14 +49,14 @@ export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
  async function syncCloud(){
   const token=polarSession();if(!token||syncing||!navigator.onLine)return;syncing=true;cloudStatus='syncing';cloudError='';emit();
   try{await writeChain;const storage=db||await openDB();const own=await polarRequest('my-captures',{sessionToken:token});const ids=new Set((own.items||[]).map(x=>x.id));if(token!==polarSession())return;
-   // Cursor scanning is bounded; acknowledged rows stay local for original export.
-   let lastKey;for(let page=0;page<20;page++){
-    const batch=await new Promise((resolve,reject)=>{const out=[],tx=storage.transaction('frames'),q=tx.objectStore('frames').openCursor(lastKey===undefined?undefined:IDBKeyRange.lowerBound(lastKey,true));let count=0; q.onsuccess=()=>{const c=q.result;if(!c){resolve({out,done:true});return}lastKey=c.key;count++;if(c.value.cloud===true&&!c.value.cloudAck&&ids.has(c.value.captureId))out.push(c.value);if(count>=500||out.length>=50){resolve({out,done:false});return}c.continue()};q.onerror=()=>reject(q.error)});
-    const groups=new Map();for(const r of batch.out){if(!groups.has(r.captureId))groups.set(r.captureId,[]);groups.get(r.captureId).push(r)}
-    for(const [id,rs] of groups){if(token!==polarSession())return;const ack=await polarRequest('upload',{sessionToken:token,captureId:id,frames:rs});const accepted=new Set(ack.acceptedIds||[]);if(accepted.size!==rs.length)throw Error('incomplete_ack');
-     await new Promise((resolve,reject)=>{const tx=storage.transaction('frames','readwrite'),store=tx.objectStore('frames');for(const r of rs)if(accepted.has(r.id))store.put({...r,cloudAck:true});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});uploaded+=rs.length;}
-    if(batch.done)break;
-   }cloudStatus='checked';
+   let remaining=false,budget=20;
+   for(const id of ids){while(budget>0){
+    const rs=await new Promise((resolve,reject)=>{const q=storage.transaction('frames').objectStore('frames').index('cloudPending').getAll(IDBKeyRange.only([id,1]),50);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});
+    if(!rs.length)break;if(token!==polarSession())return;budget--;
+    const ack=await polarRequest('upload',{sessionToken:token,captureId:id,frames:rs});const accepted=new Set(ack.acceptedIds||[]);if(rs.some(r=>!accepted.has(r.id)))throw Error('incomplete_ack');
+    await new Promise((resolve,reject)=>{const tx=storage.transaction('frames','readwrite'),store=tx.objectStore('frames');for(const r of rs)store.put({...r,cloudAck:true,cloudPending:0});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});uploaded+=rs.length;
+   }if(!budget){remaining=true;break}}
+   cloudStatus=remaining?'pending':'checked';
   }catch(e){cloudStatus='pending';cloudError=String(e?.message||e)}finally{syncing=false;emit()}
  }
  async function revokeCloud(){const token=polarSession();if(!token||!captureId||active)return;await polarRequest('revoke',{sessionToken:token,captureId});cloudCapture=false;cloudStatus='revoked';emit()}
@@ -73,7 +73,7 @@ export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
   const raw=Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength));
   if(frame?.metric==='ecg')ecg=ecg.concat(frame.samples).slice(-520);
   if(frame?.metric==='accelerometer')acc=frame.samples.at(-1);
-  const row={id:crypto.randomUUID(),captureId,cloud:cloudCapture,receivedAt,sourceType:'polar_pmd',sensorTimeNs:frame?.sensorTimeNs||null,metric:frame?.metric||'unsupported_frame',format:v.byteLength>=10?v.getUint8(9):null,rate:frame?.rate||null,raw,sessionId:ctx.sessionId||null,visitId:ctx.visitId||null,exposureId:ctx.exposureId||null,patternId:ctx.patternId||null,configKey:ctx.configKey||null,phase:ctx.phase||null};
+  const row={id:crypto.randomUUID(),captureId,cloud:cloudCapture,cloudPending:cloudCapture?1:0,receivedAt,sourceType:'polar_pmd',sensorTimeNs:frame?.sensorTimeNs||null,metric:frame?.metric||'unsupported_frame',format:v.byteLength>=10?v.getUint8(9):null,rate:frame?.rate||null,raw,sessionId:ctx.sessionId||null,visitId:ctx.visitId||null,exposureId:ctx.exposureId||null,patternId:ctx.patternId||null,configKey:ctx.configKey||null,phase:ctx.phase||null};
   if(pending>=256){error='Хранилище не успевает записывать: запись остановлена';recording=false;void stop();emit();return}
   pending++;const target=db;writeChain=writeChain.then(()=>new Promise((resolve,reject)=>{const tx=target.transaction('frames','readwrite');tx.objectStore('frames').add(row);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})).then(()=>{frames++}).catch(()=>{error='Не удалось записать блок. Запись остановлена.';recording=false;void stop()}).finally(()=>{pending--;emit()});
  }
