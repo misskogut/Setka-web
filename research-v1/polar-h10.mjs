@@ -29,7 +29,8 @@ export function hrvWindows(rows,{windowMs=60000,minIntervals=30}={}){
   let segment=[],previous=null;
   function finish(){if(segment.length<minIntervals)return;const duration=segment.reduce((a,r)=>a+Number(r.value),0);if(duration<windowMs*.85)return;
    const vals=segment.map(r=>Number(r.value)),mean=vals.reduce((a,b)=>a+b,0)/vals.length,diff=vals.slice(1).map((x,i)=>x-vals[i]);
-   out.push({start:new Date(segment[0].payload.beatAtMs-vals[0]).toISOString(),end:new Date(segment.at(-1).payload.beatAtMs).toISOString(),intervals:vals.length,durationMs:duration,rmssd:Math.sqrt(diff.reduce((a,b)=>a+b*b,0)/diff.length),sdnn:Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/(vals.length-1)),pnn50:100*diff.filter(x=>Math.abs(x)>50).length/diff.length,participantId:segment[0].participantId||null,sessionId:segment[0].sessionId||null,deviceName:segment[0].deviceName});
+   const u=diff.map(x=>x/Math.SQRT2),v=vals.slice(1).map((x,i)=>(x+vals[i])/Math.SQRT2);const sampleSD=a=>{const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1))};
+   out.push({start:new Date(segment[0].payload.beatAtMs-vals[0]).toISOString(),end:new Date(segment.at(-1).payload.beatAtMs).toISOString(),intervals:vals.length,durationMs:duration,sd1:sampleSD(u),sd2:sampleSD(v),rmssd:Math.sqrt(diff.reduce((a,b)=>a+b*b,0)/diff.length),sdnn:Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/(vals.length-1)),pnn50:100*diff.filter(x=>Math.abs(x)>50).length/diff.length,participantId:segment[0].participantId||null,sessionId:segment[0].sessionId||null,deviceName:segment[0].deviceName});
   }
   for(const r of group){const val=Number(r.value),t=r.payload.beatAtMs;if(val<300||val>2000||!Number.isFinite(val)){finish();segment=[];previous=null;continue}
    if(previous!==null&&Math.abs(t-previous-val)>250){finish();segment=[]}
