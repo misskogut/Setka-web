@@ -1,0 +1,79 @@
+// Additive Polar H10 adapter. Existing GATT heart-rate controller owns the connection.
+export const PMD='fb005c80-02e7-f387-1cad-8acd2d8df0c8';
+const CONTROL='fb005c81-02e7-f387-1cad-8acd2d8df0c8', DATA='fb005c82-02e7-f387-1cad-8acd2d8df0c8';
+export const isPolarH10=name=>/^Polar H10(?:\s|$)/i.test(name||'');
+export function decodePolarFrame(v){
+ if(!v||v.byteLength<10)return null;
+ const type=v.getUint8(0),format=v.getUint8(9),sensorTimeNs=v.getBigUint64(1,true).toString(),samples=[];
+ if(type===0&&format===0&&(v.byteLength-10)%3===0){
+  for(let i=10;i<v.byteLength;i+=3){let x=v.getUint8(i)|(v.getUint8(i+1)<<8)|(v.getUint8(i+2)<<16);if(x&0x800000)x-=0x1000000;samples.push(x)}
+  return {metric:'ecg',unit:'uV',rate:130,sensorTimeNs,format,samples};
+ }
+ if(type===2&&format<=2){const width=format+1;if((v.byteLength-10)%(width*3))return null;
+  for(let i=10;i<v.byteLength;i+=width*3){const xyz=[];for(let j=0;j<3;j++){const k=i+j*width;let x=0;for(let b=0;b<width;b++)x|=v.getUint8(k+b)<<(8*b);if(x&(1<<(width*8-1)))x-=2**(width*8);xyz.push(x)}samples.push(xyz)}
+  return {metric:'accelerometer',unit:'mg',rate:50,sensorTimeNs,format,samples};
+ }
+ return null;
+}
+// Estimate short-window HRV only for ordered, contiguous, quality-checked RR.
+export function hrvWindows(rows,{windowMs=60000,minIntervals=30}={}){
+ const groups=new Map();
+ for(const r of rows||[]){
+  if(r.metric!=='rr_interval'||r.sourceType!=='ble_heart_rate'||r.quality!=='ok'||r.payload?.simulated||r.simulated||!isPolarH10(r.deviceName)||!Number.isInteger(r.payload?.rrIndex)||!Number.isFinite(r.payload?.beatAtMs)||!r.sourceId||!r.payload?.connectionId)continue;
+  const k=JSON.stringify([r.participantId||null,r.sourceId,r.payload.connectionId,r.sessionId||null,r.visitId||null,r.phase||null]);
+  if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);
+ }
+ const out=[];
+ for(const group of groups.values()){
+  group.sort((a,b)=>a.payload.beatAtMs-b.payload.beatAtMs||a.payload.rrIndex-b.payload.rrIndex);
+  let segment=[],previous=null;
+  function finish(){if(segment.length<minIntervals)return;const duration=segment.reduce((a,r)=>a+Number(r.value),0);if(duration<windowMs*.85)return;
+   const vals=segment.map(r=>Number(r.value)),mean=vals.reduce((a,b)=>a+b,0)/vals.length,diff=vals.slice(1).map((x,i)=>x-vals[i]);
+   out.push({start:new Date(segment[0].payload.beatAtMs-vals[0]).toISOString(),end:new Date(segment.at(-1).payload.beatAtMs).toISOString(),intervals:vals.length,durationMs:duration,rmssd:Math.sqrt(diff.reduce((a,b)=>a+b*b,0)/diff.length),sdnn:Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/(vals.length-1)),pnn50:100*diff.filter(x=>Math.abs(x)>50).length/diff.length,participantId:segment[0].participantId||null,sessionId:segment[0].sessionId||null,deviceName:segment[0].deviceName});
+  }
+  for(const r of group){const val=Number(r.value),t=r.payload.beatAtMs;if(val<300||val>2000||!Number.isFinite(val)){finish();segment=[];previous=null;continue}
+   if(previous!==null&&Math.abs(t-previous-val)>250){finish();segment=[]}
+   segment.push(r);previous=t;if(segment.reduce((a,x)=>a+Number(x.value),0)>=windowMs){finish();segment=[]}
+  }finish();
+ }
+ return out.sort((a,b)=>Date.parse(a.end)-Date.parse(b.end));
+}
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('setka-polar-private-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('frames',{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
+ let server=null,control=null,data=null,listener=null,response=null,active=false,recording=false,db=null,frames=0,ecg=[],acc=null,battery=null,error='',captureId=null,pending=0,epoch=0,writeChain=Promise.resolve();
+ const state=()=>({available:!!server,recording,active,frames,pending,ecg,acc,battery,error,captureId});
+ const emit=()=>changed(state());
+ async function command(bytes){
+  if(!control)throw Error('PMD unavailable');if(response)throw Error('PMD busy');
+  let timer,handler;
+  const reply=new Promise((resolve,reject)=>{handler=e=>{const v=e.target.value;if(v.byteLength>=4&&v.getUint8(0)===240&&v.getUint8(1)===bytes[0]&&v.getUint8(2)===bytes[1]){v.getUint8(3)===0?resolve():reject(Error('Polar PMD: '+v.getUint8(3)))}};response=handler;control.addEventListener('characteristicvaluechanged',handler);timer=setTimeout(()=>reject(Error('Polar: нет ответа')),5000)});
+  try{await (control.writeValueWithResponse?control.writeValueWithResponse(Uint8Array.from(bytes)):control.writeValue(Uint8Array.from(bytes)));await reply}
+  finally{clearTimeout(timer);control?.removeEventListener('characteristicvaluechanged',handler);response=null;reply.catch(()=>{})}
+ }
+ function receive(e){if(!recording)return;const v=e.target.value,frame=decodePolarFrame(v),receivedAt=new Date().toISOString(),ctx=context();
+  const raw=Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength));
+  if(frame?.metric==='ecg')ecg=ecg.concat(frame.samples).slice(-520);
+  if(frame?.metric==='accelerometer')acc=frame.samples.at(-1);
+  const row={id:crypto.randomUUID(),captureId,receivedAt,sourceType:'polar_pmd',sensorTimeNs:frame?.sensorTimeNs||null,metric:frame?.metric||'unsupported_frame',format:v.byteLength>=10?v.getUint8(9):null,rate:frame?.rate||null,raw,sessionId:ctx.sessionId||null,visitId:ctx.visitId||null,exposureId:ctx.exposureId||null,patternId:ctx.patternId||null,configKey:ctx.configKey||null,phase:ctx.phase||null};
+  if(pending>=256){error='Хранилище не успевает записывать: запись остановлена';recording=false;void stop();emit();return}
+  pending++;const target=db;writeChain=writeChain.then(()=>new Promise((resolve,reject)=>{const tx=target.transaction('frames','readwrite');tx.objectStore('frames').add(row);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})).then(()=>{frames++}).catch(()=>{error='Не удалось записать блок. Запись остановлена.';recording=false;void stop()}).finally(()=>{pending--;emit()});
+ }
+ async function attach(gatt){server=gatt;error='';battery=null;const own=++epoch;try{const svc=await gatt.getPrimaryService('battery_service');const c=await svc.getCharacteristic('battery_level');const v=await c.readValue();if(own===epoch)battery=v.getUint8(0)}catch(_){}emit()}
+ async function start(){
+  if(!server||active)return;const own=epoch;active=true;error='';frames=0;ecg=[];acc=null;captureId=crypto.randomUUID();emit();
+  try{db=await openDB();const svc=await server.getPrimaryService(PMD);if(own!==epoch)throw Error('Соединение закрыто');
+   control=await svc.getCharacteristic(CONTROL);data=await svc.getCharacteristic(DATA);await control.startNotifications();await data.startNotifications();
+   listener=receive;data.addEventListener('characteristicvaluechanged',listener);recording=true;
+   await command([2,0,0,1,130,0,1,1,14,0]);
+   await command([2,2,0,1,50,0,1,1,16,0,2,1,2,0]);
+   if(own!==epoch)throw Error('Соединение закрыто');
+  }catch(e){error=String(e?.message||e);await stop()}emit();
+ }
+ async function stop(){recording=false;if(data&&listener)data.removeEventListener('characteristicvaluechanged',listener);listener=null;
+  if(control&&!response){for(const type of [0,2])try{await command([3,type])}catch(_){}}
+  for(const c of [data,control])try{await c?.stopNotifications()}catch(_){}data=null;control=null;active=false;await writeChain;emit();
+ }
+ function detach(){++epoch;server=null;recording=false;if(data&&listener)data.removeEventListener('characteristicvaluechanged',listener);data=null;control=null;listener=null;active=false;battery=null;emit()}
+ async function exportCapture(){if(!captureId)return;await writeChain;const storage=db||await openDB(),rows=await new Promise((resolve,reject)=>{const r=storage.transaction('frames').objectStore('frames').getAll();r.onsuccess=()=>resolve(r.result.filter(x=>x.captureId===captureId));r.onerror=()=>reject(r.error)});const blob=new Blob([JSON.stringify({schema:'setka-polar-pmd-v1',captureId,frames:rows})],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SETKA-Polar-'+captureId+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+ return {attach,start,stop,detach,state,exportCapture};
+}
