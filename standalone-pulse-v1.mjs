@@ -1,10 +1,14 @@
 import {parseHeartRateMeasurement,realHeartRates,isRealPhysio} from './research-v1/physiology.mjs?v=1.4.0';
 
+import {PMD,isPolarH10,createPolarCapture,hrvWindows} from './research-v1/polar-h10.mjs?v=1';
+
 export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date.now(),changed=()=>{},samplesReceived=()=>{}}){
-  let device=null,characteristic=null,generation=0,status='idle',last=null,error='',listener=null,disconnectListener=null;
+  let device=null,characteristic=null,generation=0,status='idle',last=null,error='',listener=null,disconnectListener=null,connectionId=null;
+  const polar=createPolarCapture({context,changed:()=>{}});
   const emit=()=>changed(state());
   const state=()=>({status,error,deviceName:device?.name||null,last,live:status==='connected'&&!error&&last&&now()-Date.parse(last.observedAt)<=15000&&isRealPhysio(last)});
   function cleanup(){
+    polar.detach();
     if(characteristic&&listener)characteristic.removeEventListener('characteristicvaluechanged',listener);
     if(device&&disconnectListener)device.removeEventListener('gattserverdisconnected',disconnectListener);
     try{Promise.resolve(characteristic?.stopNotifications?.()).catch(()=>{})}catch(_){}
@@ -21,7 +25,8 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
       payload:{...ctx,measurementId,transport:'bluetooth-gatt',service:'heart_rate',characteristic:'heart_rate_measurement',captureVersion:1,
         contactSupported:parsed.contactSupported,contactDetected:parsed.contactDetected}};
     const sample={...common,id:C.id('phy'),metric:'heart_rate',value:parsed.bpm,unit:'bpm'};C.addPhysioSample(sample);
-    const ids=[sample.id];for(const rr of parsed.rrMs){const row={...common,id:C.id('phy'),metric:'rr_interval',value:rr,unit:'ms'};C.addPhysioSample(row);ids.push(row.id)}
+    const ids=[sample.id];let beatAtMs=Date.parse(at)-parsed.rrMs.slice(1).reduce((a,b)=>a+b,0);
+    for(let rrIndex=0;rrIndex<parsed.rrMs.length;rrIndex++){const rr=parsed.rrMs[rrIndex];if(rrIndex)beatAtMs+=rr;const row={...common,id:C.id('phy'),metric:'rr_interval',value:rr,unit:'ms',payload:{...common.payload,connectionId,rrIndex,beatAtMs,beatTimeBasis:'estimated_from_notification'}};C.addPhysioSample(row);ids.push(row.id)}
     last=sample;error=quality==='no_contact'?'Датчик не чувствует контакт с телом. Поправь его положение.':quality==='invalid'?'Датчик ещё не передал пригодное измерение.':'';
     samplesReceived({sampleIds:ids,measurementId,observedAt:at,sessionId:common.sessionId});emit();
   }
@@ -31,8 +36,8 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
     cleanup();device=null;last=null;error='';status='selecting';const own=++generation;emit();
     try{
       // Invoke the real browser chooser directly within the user's click gesture.
-      const chosen=await bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
-      if(own!==generation)return false;device=chosen;status='connecting';emit();
+      const chosen=await bluetooth.requestDevice({filters:[{services:['heart_rate']}],optionalServices:['battery_service',PMD]});
+      if(own!==generation)return false;device=chosen;connectionId=C.id('ble_connection');status='connecting';emit();
       disconnectListener=()=>{if(own!==generation)return;generation++;cleanup();status='disconnected';error='Связь с датчиком прервалась. Подключи его снова.';C.recordEvent('sensor_disconnected',{sourceType:'ble_heart_rate',reason:'connection-lost'},false);emit()};
       device.addEventListener('gattserverdisconnected',disconnectListener);
       const server=await chosen.gatt.connect();if(own!==generation){chosen.gatt?.disconnect?.();return false}
@@ -42,6 +47,7 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
       await selected.startNotifications();if(own!==generation){try{await selected.stopNotifications()}catch(_){}return false}
       status='connected';const d=C.getData();d.physio=d.physio||{samples:[],sources:[]};
       if(!d.physio.sources.some(s=>s.sourceId===device.id))d.physio.sources.push({id:C.id('source'),sourceType:'ble_heart_rate',sourceId:device.id,deviceName:device.name||'Пульсометр',firstSeenAt:new Date(now()).toISOString()});
+      if(isPolarH10(device.name))void polar.attach(server);
       C.save();C.recordEvent('sensor_connected',{sourceType:'ble_heart_rate',deviceName:device.name||null},false);emit();return true;
     }catch(e){
       if(own!==generation)return false;cleanup();status='idle';
@@ -49,7 +55,7 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
     }
   }
   function disconnect(){generation++;cleanup();device=null;last=null;status='idle';error='';C.save();C.recordEvent('sensor_disconnected',{sourceType:'ble_heart_rate',reason:'user'},false);emit()}
-  return {connect,disconnect,state,refresh:emit};
+  return {connect,disconnect,state,refresh:emit,polar};
 }
 
 if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
@@ -88,8 +94,24 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
       const measured=history.filter(x=>x.sessionId===C.getActiveSession()?.id).length;
       const card=document.createElement('article');card.className='st-card';card.innerHTML=`<b>Связь с использованием SETKA</b><p class="st-muted">${C.getActiveSession()?`${measured} измерений в текущей сессии.`:'Во время следующей сессии измерения будут связаны с её историей.'} Время измерения позволяет сопоставить пульс с реально открытым паттерном и его настройками. Это наблюдение, без автоматического вывода о причине изменения.</p>`;root.appendChild(card);
     }
+    renderPolar();
+  }
+  // Append one optional panel without changing the existing sheet or gameplay geometry.
+  function renderPolar(){
+    const root=document.getElementById('stPulseReal');if(!root||document.querySelector('#st34Layer .st-title')?.textContent!=='Пульс')return;
+    const st=controller.state(),p=controller.polar.state();
+    if(!isPolarH10(st.deviceName)||st.status!=='connected')return;
+    let panel=root.querySelector('[data-setka-polar]');if(!panel){panel=document.createElement('article');panel.className='st-card';panel.dataset.setkaPolar='1';root.appendChild(panel)}
+    const rr=hrvWindows(C.getData().physio?.samples||[]).filter(x=>Date.now()-Date.parse(x.end)<120000).at(-1);
+    const hrv=rr?rr.rmssd.toFixed(1)+' мс':'—';
+    const svg=p.ecg.length>1?'<svg viewBox="0 0 300 65" width="100%" aria-label="ЭКГ: последние реальные отсчёты"><polyline fill="none" stroke="currentColor" stroke-width="1" points="'+p.ecg.map((v,i)=>[i*300/(p.ecg.length-1),32-Math.max(-30,Math.min(30,v/Math.max(1,...p.ecg.map(Math.abs))*30))].join(',')).join(' ')+'"/></svg>':'';
+    panel.innerHTML='<b>Polar H10 · Биометрия</b><p class="st-muted">Заряд: '+(p.battery===null?'—':p.battery+'%')+' · RMSSD (60 с, предварительно): '+hrv+'</p>'+svg+'<p class="st-muted">Ускорение XYZ: '+(p.acc?p.acc.join(' / ')+' mg':'—')+'</p><p class="st-muted">'+(p.active?(p.recording?'Запись ЭКГ и движения':'Подключение потоков / остановка'):'ЭКГ и движение выключены')+' · сохранено блоков на устройстве: '+p.frames+(p.pending?' · ожидают записи: '+p.pending:'')+'</p><p class="st-muted">Исходные сигналы сохраняются только на этом устройстве. Серверная передача ЭКГ пока не включена.</p>'+(p.error?'<p class="st-muted">'+esc(p.error)+'</p>':'');
+    const b=document.createElement('button');b.className='st-action';b.textContent=p.active?'Остановить запись':'Начать запись ЭКГ и движения';b.disabled=!p.available; b.onclick=async()=>{if(p.active)await controller.polar.stop();else if(window.confirm('Согласен на локальную запись ЭКГ и движений. Данные не отправляются в сообщество.'))await controller.polar.start();renderPolar()};panel.appendChild(b);
+    if(p.captureId&&!p.active){const e=document.createElement('button');e.className='st-secondary';e.textContent='Экспорт записи JSON';e.onclick=()=>controller.polar.exportCapture().catch(err=>window.alert(String(err?.message||err)));panel.appendChild(e)}
   }
   C.pulse={...controller,supported,render,realHeartRates};
+  setInterval(renderPolar,1000);
+  for(const event of ['setka:account-switch-start','setka:local-reset-started','pagehide'])window.addEventListener(event,()=>{if(controller.polar.state().active)controller.disconnect()});
   for(const event of ['setka:view','setka:v40-private-corpus-restored','setka:v40-account'])window.addEventListener(event,render);
   setInterval(()=>controller.refresh(),5000);
   window.addEventListener('pagehide',()=>C.save());
