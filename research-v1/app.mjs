@@ -182,7 +182,7 @@ async function openSession(id){const s=data.sessions.find(x=>x.id===id);if(!s){o
     if(s.source==='legacy-research')out=await api('replay',{kind:'legacy',sessionId:s.originalId});
     else if(deviceId)out=await api('replay',{kind:'device',deviceId,sessionId:s.originalId});
     else out={coverage:'none',events:[],states:[],durationMs:0,session:s};
-    if(!mount.isConnected)return;player=mountReplay(mount,{...out,physio:data.physio.filter(x=>x.participantId===s.participantId&&x.sessionId===s.id)},{title:label,onNote:e=>{const n=data.notes.find(n=>n.sessionId===id&&(!e.payload?.noteId||n.originalId===e.payload.noteId));if(n)openNote(n.id);}});
+    if(!mount.isConnected)return;player=mountReplay(mount,{...out,physio:data.physio.filter(x=>x.participantId===s.participantId&&x.sessionId===s.id)},{title:label,loadPolarWindow:s.participantId.startsWith('account:')?(from,to)=>api('admin-replay-window',{testerId:s.participantId.slice(8),sessionId:s.originalId,from,to},'https://gfchgaphzhxufwdhrcis.supabase.co/functions/v1/setka-polar-v1'):null,onNote:e=>{const n=data.notes.find(n=>n.sessionId===id&&(!e.payload?.noteId||n.originalId===e.payload.noteId));if(n)openNote(n.id);}});
     const notes=data.notes.filter(n=>n.sessionId===id);$('replay-notes').innerHTML=section('Заметки этой сессии',noteList(notes));bind($('replay-notes'));startPreviews();
   }catch(e){if(mount.isConnected)mount.innerHTML=empty('Replay не загружен',errorText(e));}
 }
