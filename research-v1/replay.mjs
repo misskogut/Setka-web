@@ -1,4 +1,4 @@
-import {hrvWindows} from './polar-h10.mjs?v=3';
+import {decodePolarFrame,hrvWindows} from './polar-h10.mjs?v=3';
 // Phone/timeline playback ported from admin-replay-first-v34.js.
 // Uses the production multipattern renderer and recorded states; no default state.
 import {rendererVersion} from './renderer.mjs?v=1.1.2';
@@ -14,7 +14,7 @@ export const eventName=t=>EVENT_NAMES[t]||'Другое зарегистриро
 export const clock=ms=>{const s=Math.max(0,(num(ms,0)||0)/1000);return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}.${Math.floor((s%1)*10)}`;};
 export function stateAt(states,t){let best=null;for(const s of states){if(s.tMs>t)break;best=s;}return best;}
 function esc(v){return String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));}
-export function mountReplay(root,data,{title='Воспроизведение сессии',onNote=null}={}) {
+export function mountReplay(root,data,{title='Воспроизведение сессии',onNote=null,loadPolarWindow=null}={}) {
   const events=(data.events||[]).filter(e=>num(e.tMs)!==null).sort((a,b)=>a.tMs-b.tMs);
   const states=(data.states||[]).filter(x=>num(x.tMs)!==null&&x.state).sort((a,b)=>a.tMs-b.tMs);
   const duration=Math.max(num(data.durationMs,0),...events.map(e=>e.tMs),...states.map(s=>s.tMs),1);
@@ -47,6 +47,20 @@ export function mountReplay(root,data,{title='Воспроизведение с�
   for(const e of stageEvents.filter(e=>e.type==='polar_protocol_stage_start'))elem('line',{x1:tx(e.tMs),x2:tx(e.tMs),y1:99,y2:121,stroke:'#9276bf','stroke-width':3});
   const cursor=elem('line',{x1:40,x2:40,y1:0,y2:124,stroke:'currentColor','stroke-dasharray':'3 3'});
   if(realPulse.length||rrWindows.length||stageEvents.length){track.append(svg,label);root.querySelector('.timeline').append(track);svg.addEventListener('click',e=>{const box=svg.getBoundingClientRect();if(!box.width)return;pause();paint((640*(e.clientX-box.left)/box.width-40)/590*duration,true)})}
+  let rawBucket=null,rawRows=[],rawStatus='',rawSerial=0,rawLast=null;
+  const rawTrack=document.createElement('div');rawTrack.className='muted small';
+  if(loadPolarWindow&&Number.isFinite(sessionStart))root.querySelector('.timeline').append(rawTrack);
+  function rawPaint(t){
+   if(!loadPolarWindow||!Number.isFinite(sessionStart))return;
+   const bucket=Math.floor(t/10000),absolute=sessionStart+t;
+   if(bucket!==rawBucket){rawBucket=bucket;rawRows=[];rawLast=null;rawStatus='Загрузка исходных сигналов…';const serial=++rawSerial,from=sessionStart+bucket*10000-2000,to=from+12000;
+    Promise.resolve(loadPolarWindow(new Date(from).toISOString(),new Date(to).toISOString())).then(r=>{if(serial!==rawSerial||!root.isConnected)return;rawRows=(r.items||[]).map(row=>{try{const bytes=Uint8Array.from(atob(row.raw_b64),c=>c.charCodeAt(0));return {...row,at:Date.parse(row.received_at),decoded:decodePolarFrame(new DataView(bytes.buffer))}}catch(_){return null}}).filter(Boolean);rawStatus=r.unconfirmed?'Связь с аккаунтной сессией не подтверждена':r.truncated?'Окно усечено сервером':'';rawLast=null;rawPaint(Number(range.value))}).catch(()=>{if(serial===rawSerial){rawStatus='Исходные сигналы недоступны';rawLast=null;rawPaint(Number(range.value))}});
+   }
+   const ecg=rawRows.filter(r=>r.decoded?.metric==='ecg'&&r.at<=absolute&&absolute-r.at<=2000).at(-1),acc=rawRows.filter(r=>r.decoded?.metric==='accelerometer'&&r.at<=absolute&&absolute-r.at<=2000).at(-1);
+   const key=[ecg?.id,acc?.id,rawStatus].join('|');if(key===rawLast)return;rawLast=key;
+   const v=ecg?.decoded.samples||[],a=acc?.decoded.samples?.at(-1),peak=Math.max(1,...v.map(Math.abs));
+   rawTrack.innerHTML='<b>Исходные сигналы Polar</b><p>'+esc(rawStatus||'Привязка по времени получения Bluetooth-пакета; часы датчика сохранены отдельно.')+'</p>'+(v.length>1?'<svg viewBox="0 0 640 80" width="100%" role="img" aria-label="ЭКГ блока"><polyline fill="none" stroke="currentColor" points="'+v.map((x,i)=>[i*640/(v.length-1),40-x/peak*37].join(',')).join(' ')+'"/></svg><p>ЭКГ: '+esc(clock(ecg.at-sessionStart))+'</p>':'<p>ЭКГ: нет блока для этой точки</p>')+'<p>XYZ: '+(a?esc(a.join(' / ')+' mg · '+clock(acc.at-sessionStart)):'нет блока для этой точки')+'</p>';
+  }
   function updatePolarTrack(t){cursor.setAttribute('x1',tx(t));cursor.setAttribute('x2',tx(t));const w=rrWindows.filter(x=>x.offset<=t).at(-1),stage=stageEvents.filter(x=>x.tMs<=t).at(-1);label.textContent=(w&&t-w.offset<=90000?'RMSSD: '+w.rmssd.toFixed(1)+' мс · окно завершено '+clock(w.offset):'RMSSD: нет завершённого окна')+(stage?.type==='polar_protocol_stage_start'?' · этап: '+({baseline:'покой',visual:'визуальный',audiovisual:'аудиовизуальный',recovery:'восстановление'}[stage.payload?.stage]||'неизвестен'):'');}
   function showEvents(){const page=root.querySelector('.events-page'),rows=meaningful.slice(eventPage*30,eventPage*30+30);page.innerHTML=rows.map((e,i)=>`<button class="event-item" data-index="${eventPage*30+i}"><time>${clock(e.tMs)}</time><span>${esc(eventName(e.type))}</span></button>`).join('')||'<p class="muted">Действия не записаны.</p>';if(meaningful.length>30)page.insertAdjacentHTML('beforeend',`<div class="row"><button class="events-prev" ${eventPage===0?'disabled':''}>Назад</button><span>${eventPage+1} / ${Math.ceil(meaningful.length/30)}</span><button class="events-next" ${(eventPage+1)*30>=meaningful.length?'disabled':''}>Далее</button></div>`);page.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>{const e=meaningful[Number(b.dataset.index)];pause();paint(e.tMs,true);if(e.type==='note_create'&&onNote)onNote(e);});const prev=page.querySelector('.events-prev'),next=page.querySelector('.events-next');if(prev)prev.onclick=()=>{eventPage--;showEvents();};if(next)next.onclick=()=>{eventPage++;showEvents();};}
   showEvents();
@@ -54,7 +68,7 @@ export function mountReplay(root,data,{title='Воспроизведение с�
   meaningful.slice(0,500).forEach(e=>{const b=document.createElement('button');b.className='event-marker';b.style.left=`${Math.min(100,e.tMs/duration*100)}%`;b.title=`${clock(e.tMs)} · ${eventName(e.type)}`;b.setAttribute('aria-label',b.title);b.onclick=()=>{pause();paint(e.tMs,true);};root.querySelector('.event-rail').append(b);});
   function paint(ms,seek=false){
     t=Math.max(0,Math.min(duration,ms));range.value=String(Math.round(t));root.querySelector('.replay-current').textContent=clock(t);
-    updatePolarTrack(t);
+    updatePolarTrack(t);rawPaint(t);
     const entry=stateAt(states,t),state=entry?.state;
     const sample=pulse.filter(x=>x.offset<=t).at(-1);pulseAt.textContent=sample&&t-sample.offset<15000?`Пульс: ${sample.value} уд/мин · измерение ${clock(sample.offset)}${sample.patternId?` · ${patternName(sample.patternId)}`:''}`:'Пульс для этой точки не зарегистрирован';
     const screen=screenAt(events,entry,t),{visible,view,overlay,ui}=screen;
