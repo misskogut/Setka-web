@@ -57,7 +57,7 @@ export function createBioPanel(C){
  for(const o of orbits){if(o.t>=cut)break;const limit=Math.min(o.u,(cut-o.t)/o.d),n=Math.max(1,Math.ceil(limit*64));let prev;
  for(let j=0;j<=n;j++){const u=limit*j/n,[rx,ry]=heart(u),r=72/o.h,s=(o.t+u*o.d-first)/Math.max(180000,end-first),x=rx*r,y=ry*r-1.4,theta=s*Math.PI;
  const X=history?((o.t+u*o.d-first)/Math.max(1,end-first)-.5)*4.8:x*Math.cos(theta),Z=history?x:x*Math.sin(theta),xx=X*Math.cos(a)+Z*Math.sin(a),zz=Z*Math.cos(a)-X*Math.sin(a),p=[eye*ew+ew/2+scale*xx,h/2-scale*(y*Math.cos(cam.b)-zz*Math.sin(cam.b))];
- if(prev){g.beginPath();g.moveTo(...prev);g.lineTo(...p);g.strokeStyle=u>1/3&&u<2/3?'#b78bff':'#ff4265';g.globalAlpha=.3+.7*Math.exp(-Math.max(0,cut-o.t-u*o.d)/4000);g.lineWidth=.8;g.stroke()}prev=p;head=p;
+ if(j===0||j===1||Math.floor((u-limit/n)*3)!==Math.floor(u*3)){if(j>1){g.stroke()}g.beginPath();g.moveTo(...(prev||p));g.strokeStyle=u>1/3&&u<2/3?'#b78bff':'#ff4265';g.globalAlpha=.3+.7*Math.exp(-Math.max(0,cut-o.t-u*o.d)/4000);g.lineWidth=.8;}g.lineTo(...p);if(j===n)g.stroke();prev=p;head=p;
  }}
  if(head){g.globalAlpha=1;g.fillStyle='#fff';g.shadowColor='#ff8bb0';g.shadowBlur=7;g.beginPath();g.arc(head[0],head[1],2.1,0,Math.PI*2);g.fill();g.shadowBlur=0;}
  g.restore();g.globalAlpha=1;
@@ -66,6 +66,7 @@ export function createBioPanel(C){
  for(const [i,c] of [bio,hist].entries()){let p=null;c.onpointerdown=e=>{p=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!p)return;cams[i].a+=(e.clientX-p[0])*.012;cams[i].b+=(e.clientY-p[1])*.012;p=[e.clientX,e.clientY];rotating=false;spin.setAttribute("aria-pressed","false");styleControls()};c.onpointerup=c.onpointercancel=()=>p=null;c.addEventListener('wheel',e=>{e.preventDefault();cams[i].z=Math.max(.2,Math.min(8,cams[i].z*Math.exp(-e.deltaY*.002)))},{passive:false})}
  function frame(now){if(!panel.isConnected){raf=0;return}if(now-lastUpdate>250){update();lastUpdate=now}if(liveSession)end=Math.min(Date.now(),liveUntil);const dt=previousFrame?Math.min(50,now-previousFrame):16;previousFrame=now;if(rotating)cams[0].a+=.00048*dt;if(historySpin)cams[1].a+=.00048*dt;const sec=Math.max(0,Math.floor((end-first)/1000));historyPanel.querySelector('[data-duration]').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
  const cut=first+(end-first)*cursor/1000;draw(bio,cams[0],false,cut);draw(hist,cams[1],true,cut);
+ const currentDemo=demo?orbits.find(o=>o.t<=end&&o.t+o.d>end)||orbits.filter(o=>o.t<=end).at(-1):null;const top=document.querySelector('[data-pulse-top]');if(top){const value=top.querySelector('[data-demo-bpm]');if(value){value.hidden=!demo;value.textContent=demo?Math.round(currentDemo?.h||72)+' уд/мин · Демо':'';}const real=top.querySelector('[data-real-bpm]');if(real)real.hidden=demo;}
  const s=rows.filter(s=>Date.parse(s.observedAt)<=cut).at(-1);historyPanel.querySelector('[data-context]').textContent=demo?('Демо · '+Math.round((cut-first)/1000)+' с · '+Math.round(orbits.filter(o=>o.t<=cut).at(-1)?.h||72)+' уд/мин'):s?Math.round((cut-first)/1000)+' с · '+s.value+' уд/мин · '+(s.patternId||'Сквиш не зафиксирован'):'Нет измерений в сессии';
  raf=requestAnimationFrame(frame)}
  return {panel,historyPanel,sessionsPanel,start(){if(!raf){lastUpdate=-Infinity;previousFrame=0;raf=requestAnimationFrame(frame)}}};
