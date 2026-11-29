@@ -18,7 +18,7 @@ export function buildOrbits(samples,end){
  }
  return out;
 }
-export function createBioPanel(C,{getECG=()=>[]}={}){
+export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{}}={}){
  const panel=document.createElement('article');panel.className='st-card';
  panel.style.cssText='padding:12px;border-radius:18px';
  const historyPanel=document.createElement('article');historyPanel.className='st-card';historyPanel.style.cssText=panel.style.cssText;
@@ -63,7 +63,7 @@ export function createBioPanel(C,{getECG=()=>[]}={}){
  const ids=[...new Set(all.map(s=>s.sessionId))];const active=C.getActiveSession()?.id;
  if(!ids.includes(chosen))chosen=ids.includes(active)?active:ids.at(-1)||'';
  if(select.dataset.ids!==JSON.stringify(ids)){select.replaceChildren(...ids.map((id,i)=>new Option('Сессия '+(i+1),id)));select.dataset.ids=JSON.stringify(ids)}
- select.value=chosen;rows=all.filter(s=>s.sessionId===chosen).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
+ select.value=chosen;void loadECG(chosen);rows=all.filter(s=>s.sessionId===chosen).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
  first=Date.parse(rows[0]?.observedAt)||0;end=rows.length?(active===chosen?Math.min(Date.now(),Date.parse(rows.at(-1).observedAt)+15000):Date.parse(rows.at(-1).observedAt)):0;
  liveSession=!!rows.length&&active===chosen;liveUntil=liveSession?Date.parse(rows.at(-1).observedAt)+15000:end;
  orbits=buildOrbits(rows,liveUntil);
@@ -92,7 +92,7 @@ export function createBioPanel(C,{getECG=()=>[]}={}){
  const f=u*192-m,k=Math.min(192,m+1),tail=Array.from({length:4},(_,j)=>p[m*4+j]+(p[k*4+j]-p[m*4+j])*f),a=project(p,m*4,i,m/192),b=project(tail,0,i,u);g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=color(o.t+u*o.d,cut);g.stroke();if(i===count-1)head=b;
  }
  if(head){g.fillStyle='#fff5ef';g.shadowColor='#ff2627';g.shadowBlur=4;g.beginPath();g.arc(...head,Math.max(1,2/d),0,Math.PI*2);g.fill();g.shadowBlur=0}}
- if(history&&selectedObservation){const {from,to}=selectedObservation;g.save();g.strokeStyle='#ffc477';g.lineWidth=3/d;g.shadowColor='#ffc477';g.shadowBlur=8;for(let i=start;i<stop;i++){const o=orbits[i];if(o.t>to||o.t+o.d<from)continue;const p=points(o),m=Math.floor(Math.min(o.u,Math.max(0,(cut-o.t)/o.d))*192);g.beginPath();for(let j=0;j<=m;j++){const a=project(p,j*4,i,j/192);j?g.lineTo(...a):g.moveTo(...a)}g.stroke()}g.restore()}
+ if(history&&selectedObservation&&visible.pulse){const {from,to}=selectedObservation;g.save();g.strokeStyle='#ffc477';g.lineWidth=3/d;g.shadowColor='#ffc477';g.shadowBlur=8;for(let i=start;i<stop;i++){const o=orbits[i];if(o.t>to||o.t+o.d<from)continue;const p=points(o),m=Math.floor(Math.min(o.u,Math.max(0,(cut-o.t)/o.d))*192);g.beginPath();for(let j=0;j<=m;j++){const a=project(p,j*4,i,j/192);j?g.lineTo(...a):g.moveTo(...a)}g.stroke()}g.restore()}
  if(visible.ecg){const packets=demo?[]:getECG().filter(p=>p.sessionId===chosen);g.strokeStyle='#56e6d4';g.lineWidth=1.3/d;g.lineJoin='miter';for(let i=start;i<stop;i++){const o=orbits[i],u=Math.min(o.u,Math.max(0,(cut-o.t)/o.d)),n=Math.max(2,Math.ceil(o.d*.13)),A=heart(0),r=72/o.h;for(const side of [-1,1]){g.beginPath();let pen=false;for(let j=0;j<=Math.floor(u*n);j++){const v=j/n,signal=voltage(o.t+v*o.d,o,v,packets);if(signal===null){pen=false;continue}const q=heart(v*.5-.5),a=heart(Math.max(0,v-.001)*.5-.5),b=heart(Math.min(1,v+.001)*.5-.5),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;const x=side*(Math.abs(q[0]-A[0])*r*1.16+Math.abs(dy/l)*signal*.00048),y=(q[1]-A[1])*r*1.16+A[1]+.78-dx/l*signal*.00048;const p=project([0,y,0,x],0,i,v);pen?g.lineTo(...p):g.moveTo(...p);pen=true}g.stroke()}}}
  g.restore();
  }
