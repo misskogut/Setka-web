@@ -28,21 +28,22 @@ export function createBioPanel(C){
  const controls=panel.querySelector("[data-bio-controls]");
  function styleControls(){for(const b of controls.querySelectorAll("button")){const on=b.getAttribute("aria-pressed")==="true";b.style.cssText="font:inherit;font-size:11px;line-height:1.2;padding:5px 9px;min-height:28px;width:auto;flex:0 0 auto;border-radius:20px;border:1px solid "+(on?"#a58ad0":"#45414e")+";background:"+(on?"#332647":"transparent")+";color:"+(on?"#e3d2ff":"#aaa")+";box-shadow:none"}}
  styleControls();
- demoButton.onclick=()=>{demo=!demo;demoStart=Date.now()-45000;cursor=1000;slider.value="1000";demoButton.setAttribute("aria-pressed",String(demo));panel.querySelector("[data-demo-label]").hidden=!demo;select.disabled=demo;update();styleControls()};
- let rotating=true,pair=false,chosen='',cursor=1000,raf=0,rows=[],orbits=[],first=0,end=0,lastUpdate=0;
+ demoButton.onclick=()=>{demo=!demo;demoStart=Date.now();cursor=1000;slider.value="1000";demoButton.setAttribute("aria-pressed",String(demo));panel.querySelector("[data-demo-label]").hidden=!demo;select.disabled=demo;update();styleControls()};
+ let rotating=true,pair=false,chosen='',cursor=1000,raf=0,rows=[],orbits=[],first=0,end=0,lastUpdate=-Infinity,liveSession=false,liveUntil=0,previousFrame=0;
  const cams=[{a:0,b:0,z:1},{a:.25,b:.15,z:1}];
  spin.onclick=()=>{rotating=!rotating;spin.setAttribute('aria-pressed',String(rotating));styleControls()};
  stereo.onclick=()=>{pair=!pair;stereo.setAttribute('aria-pressed',String(pair));styleControls()};
- select.onchange=()=>{chosen=select.value;lastUpdate=0};slider.oninput=()=>cursor=+slider.value;
+ select.onchange=()=>{chosen=select.value;lastUpdate=-Infinity};slider.oninput=()=>cursor=+slider.value;
  function update(){
- if(demo){first=demoStart;end=Math.min(Date.now(),first+180000);rows=[];orbits=[];let t=first;while(t<end){const h=72+12*Math.sin((t-first)/14000)+5*Math.sin((t-first)/3900),d=60000/h;orbits.push({t,d,h,u:Math.min(1,(end-t)/d)});t+=d}return}
+ if(demo){first=demoStart;liveSession=true;liveUntil=first+180000;rows=[];orbits=[];let t=first;while(t<liveUntil){const h=72+12*Math.sin((t-first)/14000)+5*Math.sin((t-first)/3900),d=60000/h;orbits.push({t,d,h,u:Math.min(1,(liveUntil-t)/d)});t+=d}return}
  const all=(C.getData().physio?.samples||[]).filter(s=>s.sessionId&&s.metric==='heart_rate'&&s.sourceType==='ble_heart_rate'&&s.quality==='ok');
  const ids=[...new Set(all.map(s=>s.sessionId))];const active=C.getActiveSession()?.id;
  if(!ids.includes(chosen))chosen=ids.includes(active)?active:ids.at(-1)||'';
  if(select.dataset.ids!==JSON.stringify(ids)){select.replaceChildren(...ids.map((id,i)=>new Option('Сессия '+(i+1),id)));select.dataset.ids=JSON.stringify(ids)}
  select.value=chosen;rows=all.filter(s=>s.sessionId===chosen).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
  first=Date.parse(rows[0]?.observedAt)||0;end=rows.length?(active===chosen?Math.min(Date.now(),Date.parse(rows.at(-1).observedAt)+15000):Date.parse(rows.at(-1).observedAt)):0;
- orbits=buildOrbits(rows,end);
+ liveSession=!!rows.length&&active===chosen;liveUntil=liveSession?Date.parse(rows.at(-1).observedAt)+15000:end;
+ orbits=buildOrbits(rows,liveUntil);
  }
  function draw(c,cam,history,cut){
  const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
@@ -52,18 +53,20 @@ export function createBioPanel(C){
  for(let eye=0;eye<eyes;eye++){
  const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.12:0),scale=Math.min(ew,h)*.17*cam.z;
  g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();
+ let head=null;
  for(const o of orbits){if(o.t>=cut)break;const limit=Math.min(o.u,(cut-o.t)/o.d),n=Math.max(1,Math.ceil(limit*64));let prev;
- for(let j=0;j<=n;j++){const u=limit*j/n,[rx,ry]=heart(u),r=72/o.h,s=(o.t+u*o.d-first)/Math.max(1,end-first),x=rx*r,y=ry*r-1.4,theta=s*Math.PI;
- const X=history?(s-.5)*4.8:x*Math.cos(theta),Z=history?x:x*Math.sin(theta),xx=X*Math.cos(a)+Z*Math.sin(a),zz=Z*Math.cos(a)-X*Math.sin(a),p=[eye*ew+ew/2+scale*xx,h/2-scale*(y*Math.cos(cam.b)-zz*Math.sin(cam.b))];
- if(prev){g.beginPath();g.moveTo(...prev);g.lineTo(...p);g.strokeStyle=u>1/3&&u<2/3?'#b78bff':'#ff4265';g.globalAlpha=.3+.7*Math.exp(-Math.max(0,cut-o.t-u*o.d)/4000);g.lineWidth=.8;g.stroke()}prev=p;
+ for(let j=0;j<=n;j++){const u=limit*j/n,[rx,ry]=heart(u),r=72/o.h,s=(o.t+u*o.d-first)/Math.max(180000,end-first),x=rx*r,y=ry*r-1.4,theta=s*Math.PI;
+ const X=history?((o.t+u*o.d-first)/Math.max(1,end-first)-.5)*4.8:x*Math.cos(theta),Z=history?x:x*Math.sin(theta),xx=X*Math.cos(a)+Z*Math.sin(a),zz=Z*Math.cos(a)-X*Math.sin(a),p=[eye*ew+ew/2+scale*xx,h/2-scale*(y*Math.cos(cam.b)-zz*Math.sin(cam.b))];
+ if(prev){g.beginPath();g.moveTo(...prev);g.lineTo(...p);g.strokeStyle=u>1/3&&u<2/3?'#b78bff':'#ff4265';g.globalAlpha=.3+.7*Math.exp(-Math.max(0,cut-o.t-u*o.d)/4000);g.lineWidth=.8;g.stroke()}prev=p;head=p;
  }}
+ if(head){g.globalAlpha=1;g.fillStyle='#fff';g.shadowColor='#ff8bb0';g.shadowBlur=7;g.beginPath();g.arc(head[0],head[1],2.1,0,Math.PI*2);g.fill();g.shadowBlur=0;}
  g.restore();g.globalAlpha=1;
  }
  }
  for(const [i,c] of [bio,hist].entries()){let p=null;c.onpointerdown=e=>{p=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!p)return;cams[i].a+=(e.clientX-p[0])*.012;cams[i].b+=(e.clientY-p[1])*.012;p=[e.clientX,e.clientY];rotating=false;spin.setAttribute("aria-pressed","false");styleControls()};c.onpointerup=c.onpointercancel=()=>p=null;c.addEventListener('wheel',e=>{e.preventDefault();cams[i].z=Math.max(.2,Math.min(8,cams[i].z*Math.exp(-e.deltaY*.002)))},{passive:false})}
- function frame(now){if(!panel.isConnected){raf=0;return}if(now-lastUpdate>1000){update();lastUpdate=now}if(rotating)cams[0].a+=.008;if(historySpin)cams[1].a+=.008;const sec=Math.max(0,Math.floor((end-first)/1000));historyPanel.querySelector('[data-duration]').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+ function frame(now){if(!panel.isConnected){raf=0;return}if(now-lastUpdate>250){update();lastUpdate=now}if(liveSession)end=Math.min(Date.now(),liveUntil);const dt=previousFrame?Math.min(50,now-previousFrame):16;previousFrame=now;if(rotating)cams[0].a+=.00048*dt;if(historySpin)cams[1].a+=.00048*dt;const sec=Math.max(0,Math.floor((end-first)/1000));historyPanel.querySelector('[data-duration]').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
  const cut=first+(end-first)*cursor/1000;draw(bio,cams[0],false,cut);draw(hist,cams[1],true,cut);
  const s=rows.filter(s=>Date.parse(s.observedAt)<=cut).at(-1);historyPanel.querySelector('[data-context]').textContent=demo?('Демо · '+Math.round((cut-first)/1000)+' с · '+Math.round(orbits.filter(o=>o.t<=cut).at(-1)?.h||72)+' уд/мин'):s?Math.round((cut-first)/1000)+' с · '+s.value+' уд/мин · '+(s.patternId||'Сквиш не зафиксирован'):'Нет измерений в сессии';
  raf=requestAnimationFrame(frame)}
- return {panel,historyPanel,sessionsPanel,start(){if(!raf){lastUpdate=0;raf=requestAnimationFrame(frame)}}};
+ return {panel,historyPanel,sessionsPanel,start(){if(!raf){lastUpdate=-Infinity;previousFrame=0;raf=requestAnimationFrame(frame)}}};
 }
