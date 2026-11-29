@@ -48,6 +48,7 @@ function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open
 export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
  let server=null,control=null,data=null,listener=null,response=null,active=false,recording=false,db=null,frames=0,ecg=[],acc=null,battery=null,error='',captureId=null,pending=0,epoch=0,writeChain=Promise.resolve();
  let motion=null,motionAt=0;
+ let ecgPackets=[],ecgClock=null;
  let cloudStatus='local',cloudError='',uploaded=0,syncing=false,cloudCapture=false;
  const state=()=>({available:!!server,recording,active,frames,pending,ecg,acc,battery,error,captureId,cloudStatus,cloudError,uploaded,cloudCapture,motion,motionAt});
  async function syncCloud(){
@@ -75,7 +76,7 @@ export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
  }
  function receive(e){if(!recording)return;const v=e.target.value,frame=decodePolarFrame(v),receivedAt=new Date().toISOString(),ctx=context();
   const raw=Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength));
-  if(frame?.metric==='ecg')ecg=ecg.concat(frame.samples).slice(-520);
+  if(frame?.metric==='ecg'){ecg=ecg.concat(frame.samples).slice(-520);const ns=BigInt(frame.sensorTimeNs);if(!ecgClock)ecgClock={ns,ms:Date.parse(receivedAt)};const end=ecgClock.ms+Number(ns-ecgClock.ns)/1e6;ecgPackets.push({sessionId:ctx.sessionId,end,samples:frame.samples});}
   if(frame?.metric==='accelerometer'){acc=frame.samples.at(-1);motion=movement(frame.samples);motionAt=Date.now()}
   const row={id:crypto.randomUUID(),captureId,cloud:cloudCapture,cloudPending:cloudCapture?1:0,receivedAt,sourceType:'polar_pmd',sensorTimeNs:frame?.sensorTimeNs||null,metric:frame?.metric||'unsupported_frame',protocolId:ctx.protocolId||null,protocolStage:ctx.protocolStage||null,format:v.byteLength>=10?v.getUint8(9):null,rate:frame?.rate||null,raw,sessionId:ctx.sessionId||null,visitId:ctx.visitId||null,exposureId:ctx.exposureId||null,patternId:ctx.patternId||null,configKey:ctx.configKey||null,phase:ctx.phase||null};
   if(pending>=256){error='Хранилище не успевает записывать: запись остановлена';recording=false;void stop();emit();return}
@@ -83,7 +84,7 @@ export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
  }
  async function attach(gatt){server=gatt;error='';battery=null;const own=++epoch;try{const svc=await gatt.getPrimaryService('battery_service');const c=await svc.getCharacteristic('battery_level');const v=await c.readValue();if(own===epoch)battery=v.getUint8(0)}catch(_){}emit()}
  async function start({cloud=false}={}){
-  if(!server||active)return;const own=epoch;active=true;error='';frames=0;ecg=[];acc=null;captureId=crypto.randomUUID();cloudCapture=false;cloudStatus='local';cloudError='';uploaded=0;emit();
+  if(!server||active)return;const own=epoch;active=true;error='';frames=0;ecg=[];acc=null;ecgPackets=[];ecgClock=null;captureId=crypto.randomUUID();cloudCapture=false;cloudStatus='local';cloudError='';uploaded=0;emit();
   try{db=await openDB();if(cloud){const token=polarSession();if(!token)throw Error('Для серверной записи необходим аккаунт SETKA');await polarRequest('consent',{sessionToken:token,captureId,version:'polar-research-v1',accept:true});if(own!==epoch||token!==polarSession())throw Error('Аккаунт изменился');cloudCapture=true;cloudStatus='pending'}const svc=await server.getPrimaryService(PMD);if(own!==epoch)throw Error('Соединение закрыто');
    control=await svc.getCharacteristic(CONTROL);data=await svc.getCharacteristic(DATA);await control.startNotifications();await data.startNotifications();
    listener=receive;data.addEventListener('characteristicvaluechanged',listener);recording=true;
@@ -96,8 +97,8 @@ export function createPolarCapture({context=()=>({}),changed=()=>{}}={}){
   if(control&&!response){for(const type of [0,2])try{await command([3,type])}catch(_){}}
   for(const c of [data,control])try{await c?.stopNotifications()}catch(_){}data=null;control=null;active=false;await writeChain;emit();if(cloudCapture)void syncCloud();
  }
- function forgetCapture(){captureId=null;frames=0;ecg=[];acc=null;cloudCapture=false;cloudStatus='local';cloudError='';uploaded=0;emit()}
+ function forgetCapture(){captureId=null;frames=0;ecg=[];acc=null;ecgPackets=[];ecgClock=null;cloudCapture=false;cloudStatus='local';cloudError='';uploaded=0;emit()}
  function detach(){++epoch;server=null;recording=false;if(data&&listener)data.removeEventListener('characteristicvaluechanged',listener);data=null;control=null;listener=null;active=false;battery=null;emit()}
  async function exportCapture(){if(!captureId)return;await writeChain;const storage=db||await openDB(),rows=await new Promise((resolve,reject)=>{const r=storage.transaction('frames').objectStore('frames').getAll();r.onsuccess=()=>resolve(r.result.filter(x=>x.captureId===captureId));r.onerror=()=>reject(r.error)});const blob=new Blob([JSON.stringify({schema:'setka-polar-pmd-v1',captureId,frames:rows})],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SETKA-Polar-'+captureId+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
- return {attach,start,stop,detach,forgetCapture,state,exportCapture,syncCloud,revokeCloud};
+ return {attach,start,stop,detach,forgetCapture,state,exportCapture,syncCloud,revokeCloud,ecgPackets:()=>ecgPackets};
 }
