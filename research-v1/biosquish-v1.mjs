@@ -1,8 +1,11 @@
 export function playbackTime(first,end,anchor,elapsed){return anchor===null?end:Math.min(end,Math.max(first,anchor+Math.max(0,elapsed)))}
-export function heart(u){
- const p=(.7+.6*u)*2*Math.PI;
- return [-Math.sin(3*p)+Math.sin(2*p),-Math.cos(3*p)+Math.cos(2*p)+(1+Math.sqrt(5))/2];
-}
+export const BIO_VISUAL=Object.freeze({anchor:.5,gap:2.5,cool:3.3,floor:.58,gradient:.78,curve:1.25,glow:1,width:2,bioZoom:1.8,historyZoom:.74,cold:[170,80,255],hot:[255,38,39],segments:192,stereo:true});
+const segments=[[[100,65],[68,10],[18,34],[18,79]],[[18,79],[18,119],[65,157],[91,177]],[[91,177],[100,184],[109,177]],[[109,177],[135,157],[182,119],[182,79]],[[182,79],[182,34],[132,10],[100,65]]];
+const lut=[[0,0,0]];let length=0;
+for(const s of segments)for(let j=1;j<=400;j++){const t=j/400,a=1-t,p=[0,1].map(k=>s.length===3?a*a*s[0][k]+2*a*t*s[1][k]+t*t*s[2][k]:a*a*a*s[0][k]+3*a*a*t*s[1][k]+3*a*t*t*s[2][k]+t*t*t*s[3][k]),x=(p[0]-100)/55,y=(65-p[1])/55,q=lut.at(-1);length+=Math.hypot(x-q[0],y-q[1]);lut.push([x,y,length])}
+const shape=[];let k=1;for(let j=0;j<=4096;j++){const d=j/4096*length;while(k<lut.length-1&&lut[k][2]<d)k++;const a=lut[k-1],b=lut[k],f=(d-a[2])/(b[2]-a[2]||1);shape.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f])}
+export function heart(u){const q=((u+.5)%1+1)%1*4096,i=Math.floor(q),f=q-i,a=shape[i],b=shape[i+1];return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}
+export function smoothMax(a,b,k){const h=Math.max(k-Math.abs(a-b),0)/k;return Math.max(a,b)+h*h*k*.25}
 export function buildOrbits(samples,end){
  const rows=samples.filter(s=>s.metric==='heart_rate'&&s.sourceType==='ble_heart_rate'&&s.quality==='ok'&&Number.isFinite(+s.value)&&+s.value>0&&Number.isFinite(Date.parse(s.observedAt))).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
  const out=[];let t=rows.length?Date.parse(rows[0].observedAt):0,i=0;
@@ -20,7 +23,7 @@ export function createBioPanel(C){
  panel.style.cssText='padding:12px;border-radius:18px';
  const historyPanel=document.createElement('article');historyPanel.className='st-card';historyPanel.style.cssText=panel.style.cssText;
  const sessionsPanel=document.createElement('details');sessionsPanel.className='st-card';sessionsPanel.innerHTML='<summary>История сессий</summary><select aria-label="Сессия"></select>';
- panel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><b>Биосквиш</b><div data-bio-controls style="display:flex;gap:6px;align-items:center"><button type="button" title="Автовращение" aria-label="Автовращение" aria-pressed="true">↻</button><button type="button" title="Стереопара" aria-label="Стереопара" aria-pressed="false">◉◉</button><button type="button" aria-pressed="false">Демо</button></div></div><canvas style="width:100%;height:260px;touch-action:none"></canvas><div style="text-align:center;color:#999;font-size:12px">Визуализация сердечного ритма</div><small data-demo-label hidden style="color:#c9aaff">Демо · синтетический пульс, не сохраняется</small>';
+ panel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><b>Биосквиш</b><div data-bio-controls style="display:flex;gap:6px;align-items:center"><button type="button" title="Автовращение" aria-label="Автовращение" aria-pressed="true">↻</button><button type="button" title="Стереопара" aria-label="Стереопара" aria-pressed="true">◉◉</button><button type="button" aria-pressed="false">Демо</button></div></div><canvas style="width:100%;height:260px;touch-action:none"></canvas><div style="text-align:center;color:#999;font-size:12px">Визуализация сердечного ритма</div><small data-demo-label hidden style="color:#c9aaff">Демо · синтетический пульс, не сохраняется</small>';
  historyPanel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between"><b>Хронология</b><button type="button" data-history-spin aria-label="Автовращение хронологии" aria-pressed="false" style="border:0;background:transparent;color:#999;font-size:20px">↻</button></div><canvas style="width:100%;height:180px;touch-action:none"></canvas><input aria-label="Момент сессии" type="range" min="0" max="1000" value="1000" style="width:100%"><div style="display:flex;justify-content:space-between;color:#999;font-size:12px"><span>00:00</span><span data-duration>00:00</span></div><p class="st-muted" data-context></p>';
 
  const bio=panel.querySelector('canvas'),hist=historyPanel.querySelector('canvas'),[spin,stereo,demoButton]=panel.querySelectorAll('button'),select=sessionsPanel.querySelector('select'),slider=historyPanel.querySelector('input');
@@ -30,8 +33,8 @@ export function createBioPanel(C){
  function styleControls(){for(const b of controls.querySelectorAll("button")){const on=b.getAttribute("aria-pressed")==="true";b.style.cssText="font:inherit;font-size:11px;line-height:1.2;padding:5px 9px;min-height:28px;width:auto;flex:0 0 auto;border-radius:20px;border:1px solid "+(on?"#a58ad0":"#45414e")+";background:"+(on?"#332647":"transparent")+";color:"+(on?"#e3d2ff":"#aaa")+";box-shadow:none"}}
  styleControls();
  demoButton.onclick=()=>{demo=!demo;demoStart=Date.now();cursor=1000;playAt=null;slider.value="1000";demoButton.setAttribute("aria-pressed",String(demo));panel.querySelector("[data-demo-label]").hidden=!demo;select.disabled=demo;update();styleControls()};
- let rotating=true,pair=false,chosen='',cursor=1000,raf=0,rows=[],orbits=[],first=0,end=0,lastUpdate=-Infinity,liveSession=false,liveUntil=0,previousFrame=0,playAt=null,playWall=0;
- const cams=[{a:0,b:0,z:1},{a:.25,b:.15,z:1}];
+ let rotating=true,pair=true,chosen='',cursor=1000,raf=0,rows=[],orbits=[],first=0,end=0,lastUpdate=-Infinity,liveSession=false,liveUntil=0,previousFrame=0,playAt=null,playWall=0;
+ const cams=[{a:0,b:0,z:1.8},{a:0,b:.12,z:.74}];
  spin.onclick=()=>{rotating=!rotating;spin.setAttribute('aria-pressed',String(rotating));styleControls()};
  stereo.onclick=()=>{pair=!pair;stereo.setAttribute('aria-pressed',String(pair));styleControls()};
  select.onchange=()=>{chosen=select.value;playAt=null;cursor=1000;slider.value='1000';lastUpdate=-Infinity};slider.oninput=()=>{cursor=+slider.value;playAt=cursor===1000?null:first+(end-first)*cursor/1000;playWall=performance.now()};
@@ -46,24 +49,31 @@ export function createBioPanel(C){
  liveSession=!!rows.length&&active===chosen;liveUntil=liveSession?Date.parse(rows.at(-1).observedAt)+15000:end;
  orbits=buildOrbits(rows,liveUntil);
  }
+ const cache=new Map();let cacheFirst=-1;
+ function points(o){if(cacheFirst!==first){cache.clear();cacheFirst=first}const key=o.t+':'+o.h;let p=cache.get(key);if(p)return p;const A=heart(0),r=72/o.h;p=new Float32Array(193*4);for(let j=0;j<=192;j++){const u=j/192,q=heart(u),x=(q[0]-A[0])*r,y=(q[1]-A[1])*r+A[1]+.78,a=(o.t+u*o.d-first)*Math.PI/180000;p.set([x*Math.cos(a),y,x*Math.sin(a),x],j*4)}cache.set(key,p);return p}
+ function color(t,cut){const v=BIO_VISUAL,q=Math.exp(-Math.max(0,cut-t)/3300),s=Math.pow(Math.max(0,Math.min(1,(t-first)/Math.max(1,cut-first))),v.curve)*v.gradient,f=s+(1-s)*q**.65,h=q**3.5;return 'rgb('+v.cold.map((x,i)=>Math.round((x*v.floor*(1-f)+v.hot[i]*f)*(1-h)+[255,245,235][i]*h)).join(',')+')'}
  function draw(c,cam,history,cut){
  const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
  const d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#090710';g.fillRect(0,0,w,h);if(!orbits.length){g.fillStyle='#999';g.font='13px system-ui';g.textAlign='center';g.fillText('Ожидаем измерения пульса',w/2,h/2);return}
- const eyes=pair&&!history?2:1;
- for(let eye=0;eye<eyes;eye++){
- const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.12:0),length=Math.max(0,cut-first)*4.8/180000,fit=history?Math.min(1.8,Math.min(ew,h)*.84/(Math.min(ew,h)*.17*Math.max(2.8,length+2.8))):1,scale=Math.min(ew,h)*.17*cam.z*fit;
- g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();
+ const eyes=pair&&!history?2:1;let lo=0,hi=orbits.length;while(lo<hi){const m=(lo+hi)>>1;if(orbits[m].t<cut)lo=m+1;else hi=m}const count=lo;if(!count)return;
+ const last=orbits[count-1],progress=count-1+Math.min(last.u,Math.max(0,(cut-last.t)/last.d)),natural=15*cam.z/1.75,free=natural/Math.sqrt(1+(progress*natural/(w*.76))**2),step=smoothMax(free,2.5,.65),travel=smoothMax(0,progress*step-w*.76,w*.06),center=progress/2+travel/(2*step);
+ for(let eye=0;eye<eyes;eye++){const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.13:0),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(cam.b),sb=Math.sin(cam.b),scale=cam.z*(history?Math.min(ew*.13,h*.22):Math.min(ew,h)*.17);
+ g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();g.lineJoin='round';g.lineCap='round';g.lineWidth=2;
+ let start=0,stop=count;if(history&&Math.abs(ca)>.12){const margin=(ew/2+6*scale)/(Math.abs(ca)*step);start=Math.max(0,Math.floor(center-margin));stop=Math.min(count,Math.ceil(center+margin))}
  let head=null;
- for(const o of orbits){if(o.t>=cut)break;const limit=Math.min(o.u,(cut-o.t)/o.d),n=Math.max(1,Math.ceil(limit*64));let prev;
- for(let j=0;j<=n;j++){const u=limit*j/n,[rx,ry]=heart(u),r=72/o.h,s=(o.t+u*o.d-first)/180000,x=rx*r,y=ry*r-1.4,theta=s*Math.PI;
- const X=history?(o.t+u*o.d-first)*4.8/180000-length/2:x*Math.cos(theta),Z=history?x:x*Math.sin(theta),xx=X*Math.cos(a)+Z*Math.sin(a),zz=Z*Math.cos(a)-X*Math.sin(a),p=[eye*ew+ew/2+scale*xx,h/2-scale*(y*Math.cos(cam.b)-zz*Math.sin(cam.b))];
- if(j===0||j===1||Math.floor((u-limit/n)*3)!==Math.floor(u*3)){if(j>1){g.stroke()}g.beginPath();g.moveTo(...(prev||p));g.strokeStyle=u>1/3&&u<2/3?'#b78bff':'#ff4265';g.globalAlpha=.3+.7*Math.exp(-Math.max(0,cut-o.t-u*o.d)/4000);g.lineWidth=.8;}g.lineTo(...p);if(j===n)g.stroke();prev=p;head=p;
- }}
- if(head){g.globalAlpha=1;g.fillStyle='#fff';g.shadowColor='#ff8bb0';g.shadowBlur=7;g.beginPath();g.arc(head[0],head[1],2.1,0,Math.PI*2);g.fill();g.shadowBlur=0;}
- g.restore();g.globalAlpha=1;
+ function project(p,j,i,u){const x=history?(i+u-center)*step/scale:p[j],y=p[j+1],z=history?p[j+3]:p[j+2];return [eye*ew+ew/2+scale*(x*ca+z*sa),h/2-scale*(y*cb-(z*ca-x*sa)*sb)]}
+ let old=start;while(old<stop&&cut-orbits[old].t-orbits[old].d>33000)old++;
+ const batch=Math.max(1,Math.ceil((old-start)/256));
+ for(let b=start;b<old;b+=batch){const end=Math.min(old,b+batch);g.beginPath();for(let i=b;i<end;i++){const o=orbits[i],p=points(o),m=Math.floor(o.u*192);for(let j=0;j<=m;j++){const a=project(p,j*4,i,j/192);j?g.lineTo(...a):g.moveTo(...a)}}g.strokeStyle=color((orbits[b].t+orbits[end-1].t+orbits[end-1].d)/2,cut);g.stroke()}
+ for(let i=old;i<stop;i++){const o=orbits[i],p=points(o),u=Math.min(o.u,Math.max(0,(cut-o.t)/o.d)),m=Math.floor(u*192);
+ for(let j=0;j<m;j+=12){const k=Math.min(m,j+12),a=project(p,j*4,i,j/192),b=project(p,k*4,i,k/192),ta=o.t+j/192*o.d,tb=o.t+k/192*o.d,q=Math.exp(-Math.max(0,cut-(ta+tb)/2)/3300);g.beginPath();g.moveTo(...a);for(let z=j+1;z<=k;z++)g.lineTo(...project(p,z*4,i,z/192));g.strokeStyle='rgba(255,38,39,'+(.09*q*q)+')';g.lineWidth=2+Math.min(history?step*.55:4,4);g.stroke();const grad=g.createLinearGradient(...a,...b);grad.addColorStop(0,color(ta,cut));grad.addColorStop(1,color(tb,cut));g.strokeStyle=grad;g.lineWidth=2;g.stroke()}
+ const f=u*192-m,k=Math.min(192,m+1),tail=Array.from({length:4},(_,j)=>p[m*4+j]+(p[k*4+j]-p[m*4+j])*f),a=project(p,m*4,i,m/192),b=project(tail,0,i,u);g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=color(o.t+u*o.d,cut);g.stroke();if(i===count-1)head=b;
+ }
+ if(head){g.fillStyle='#fff5ef';g.shadowColor='#ff2627';g.shadowBlur=8;g.beginPath();g.arc(...head,1.8,0,Math.PI*2);g.fill();g.shadowBlur=0}g.restore();
  }
  }
+
  for(const [i,c] of [bio,hist].entries()){
  const points=new Map();let distance=0;
  const span=()=>{const [a,b]=points.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0};
