@@ -2,7 +2,7 @@ import {createBioPanel} from './research-v1/biosquish-v1.mjs';
 import {createPolarExperiment} from './research-v1/polar-experiment-v1.mjs';
 import {parseHeartRateMeasurement,realHeartRates,isRealPhysio} from './research-v1/physiology.mjs?v=1.4.0';
 
-import {PMD,isPolarH10,createPolarCapture,hrvWindows,polarSession} from './research-v1/polar-h10.mjs?v=1';
+import {PMD,isPolarH10,createPolarCapture,hrvWindows,polarSession} from './research-v1/polar-h10.mjs?v=2';
 
 export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date.now(),changed=()=>{},samplesReceived=()=>{}}){
   let device=null,characteristic=null,generation=0,status='idle',last=null,error='',listener=null,disconnectListener=null,connectionId=null;
@@ -63,7 +63,7 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
 if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
   const C=window.SetkaStandaloneV34,S=window.SetkaApp,esc=C.esc;
   let experiment=null;
-  const bio=createBioPanel(C);
+  const bio=createBioPanel(C,{getECG:()=>controller.polar.ecgPackets()});
   let advancedOpen=false;
   const context=()=>{
     C.patternExposure?.refresh?.();
