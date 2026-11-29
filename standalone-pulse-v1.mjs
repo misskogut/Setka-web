@@ -64,6 +64,7 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
   const C=window.SetkaStandaloneV34,S=window.SetkaApp,esc=C.esc;
   let experiment=null;
   const bio=createBioPanel(C);
+  let advancedOpen=false;
   const context=()=>{
     C.patternExposure?.refresh?.();
     const session=C.getActiveSession(),exposure=C.patternExposure?.current?.(),st=S.getState?.(),protectedScreen=window.__SETKA_REPLAY_CAPTURE_V1__?.restricted?.();
@@ -93,15 +94,16 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
       action.innerHTML=`<b>${state.status==='connected'?'Отключить пульсометр':'Подключить пульсометр'}</b><span>${busy?'Подождём подключения':'Bluetooth-датчик со стандартной передачей пульса'}</span>`;
       action.disabled=busy;action.onclick=()=>state.status==='connected'?controller.disconnect():controller.connect();root.appendChild(action);
     }else{
-      const card=document.createElement('article');card.className='st-card';card.innerHTML='<b>Подключение на этом устройстве</b><p class="st-muted">Этот браузер не поддерживает подключение пульсометра. На iPhone можно открыть SETKA в Bluefy — браузере с доступом к Bluetooth. На Android и компьютере подойдёт Chrome с такой поддержкой.</p><a class="st-secondary" style="display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:13px" href="https://apps.apple.com/us/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener noreferrer">Bluefy для iPhone</a>';root.appendChild(card);
+      const card=document.createElement('article');card.className='st-card';card.innerHTML='<b>Подключение на этом устройстве</b><p class="st-muted">Для подключения на iPhone открой SETKA в Bluefy.</p><a class="st-secondary" style="display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:13px" href="https://apps.apple.com/us/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener noreferrer">Bluefy для iPhone</a>';root.appendChild(card);
     }
-    const help=document.createElement('details');help.className='st-card';help.open=helpOpen;help.innerHTML='<summary>Как подключить датчик</summary><p class="st-muted">1. Надень и включи пульсометр.<br>2. Разреши браузеру Bluetooth.<br>3. Нажми «Подключить пульсометр» и выбери устройство.<br>4. Сверни эту карточку и открой паттерн. Измерения сохранят время, сессию и просматриваемую конфигурацию.</p><p class="st-muted">Нужен датчик, передающий пульс по стандартному Bluetooth-протоколу. Apple Watch и браслеты с закрытым протоколом напрямую к этой веб-версии не подключаются.</p>';root.appendChild(help);
-    const summary=document.createElement('article');summary.className='st-card';summary.innerHTML=history.length?`<b>Сохранённые измерения датчика</b><p class="st-muted">${history.length} измерений · среднее ${average} уд/мин.<br>Последнее: ${esc(history.at(-1).value)} уд/мин · ${esc(C.dt(history.at(-1).observedAt))}.</p>`:'<b>Пока нет показаний датчика</b><p class="st-muted">Здесь появятся только настоящие измерения. SETKA работает и без пульсометра.</p>';root.appendChild(summary);
+    const help=document.createElement('details');help.className='st-card';help.open=helpOpen;help.innerHTML='<summary>Как подключить датчик</summary><p class="st-muted">1. Надень и включи пульсометр.<br>2. Разреши браузеру Bluetooth.<br>3. Нажми «Подключить пульсометр» и выбери устройство.<br>4. Сверни эту карточку и открой паттерн. Измерения сохранят время, сессию и просматриваемую конфигурацию.</p><p class="st-muted">Нужен датчик, передающий пульс по стандартному Bluetooth-протоколу. Apple Watch и браслеты с закрытым протоколом напрямую к этой веб-версии не подключаются.</p>';
+    const summary=document.createElement('article');summary.className='st-card';summary.innerHTML=history.length?`<b>Сохранённые измерения датчика</b><p class="st-muted">${history.length} измерений · среднее ${average} уд/мин.<br>Последнее: ${esc(history.at(-1).value)} уд/мин · ${esc(C.dt(history.at(-1).observedAt))}.</p>`:'<b>Пока нет показаний датчика</b><p class="st-muted">Здесь появятся только настоящие измерения. SETKA работает и без пульсометра.</p>';
+    root.appendChild(bio.panel);bio.start();
+    const advanced=document.createElement('details');advanced.className='st-card';advanced.open=advancedOpen;advanced.ontoggle=()=>{advancedOpen=advanced.open};advanced.innerHTML='<summary>Расширенные измерения</summary>';root.appendChild(advanced);advanced.append(help,summary);
     if(history.length){
       const measured=history.filter(x=>x.sessionId===C.getActiveSession()?.id).length;
-      const card=document.createElement('article');card.className='st-card';card.innerHTML=`<b>Связь с использованием SETKA</b><p class="st-muted">${C.getActiveSession()?`${measured} измерений в текущей сессии.`:'Во время следующей сессии измерения будут связаны с её историей.'} Время измерения позволяет сопоставить пульс с реально открытым паттерном и его настройками. Это наблюдение, без автоматического вывода о причине изменения.</p>`;root.appendChild(card);
+      const card=document.createElement('article');card.className='st-card';card.innerHTML=`<b>Связь с использованием SETKA</b><p class="st-muted">${C.getActiveSession()?`${measured} измерений в текущей сессии.`:'Во время следующей сессии измерения будут связаны с её историей.'} Время измерения позволяет сопоставить пульс с реально открытым паттерном и его настройками. Это наблюдение, без автоматического вывода о причине изменения.</p>`;advanced.appendChild(card);
     }
-    root.appendChild(bio.panel);bio.start();
     renderPolar();
   }
   // Append one optional panel without changing the existing sheet or gameplay geometry.
@@ -110,7 +112,7 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
     if(root.contains(document.activeElement)&&document.activeElement?.matches?.('select,input'))return;
     const st=controller.state(),p=controller.polar.state();
     const connectedPolar=isPolarH10(st.deviceName)&&st.status==='connected';
-    let panel=root.querySelector('[data-setka-polar]');if(!panel){panel=document.createElement('article');panel.className='st-card';panel.dataset.setkaPolar='1';root.appendChild(panel)}
+    let panel=root.querySelector('[data-setka-polar]');if(!panel){panel=document.createElement('article');panel.className='st-card';panel.dataset.setkaPolar='1';(root.querySelector('details.st-card:last-child')||root).appendChild(panel)}
     const rr=hrvWindows(C.getData().physio?.samples||[]).filter(x=>Date.now()-Date.parse(x.end)<120000).at(-1);
     const hrv=rr?rr.rmssd.toFixed(1)+' мс':'—';
     const peak=Math.max(1,...p.ecg.map(Math.abs));
