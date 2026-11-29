@@ -16,8 +16,14 @@ export function buildOrbits(samples,end){
 }
 export function createBioPanel(C){
  const panel=document.createElement('article');panel.className='st-card';
- panel.innerHTML='<b>Биосквиш</b><canvas style="width:100%;height:260px;touch-action:none"></canvas><div data-bio-controls style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap"><button type="button" aria-pressed="true">↻ Автовращение</button><button type="button" aria-pressed="false">◉◉ Стереопара</button><button type="button" aria-pressed="false">Демо</button></div><small data-demo-label hidden style="color:#c9aaff">Демо · синтетический пульс, не сохраняется</small><p>Хронология · 3D</p><canvas style="width:100%;height:200px;touch-action:none"></canvas><input aria-label="Момент сессии" type="range" min="0" max="1000" value="1000" style="width:100%"><p class="st-muted" data-context></p><details><summary>История сессий</summary><select aria-label="Сессия"></select></details>';
- const [bio,hist]=panel.querySelectorAll('canvas'),[spin,stereo,demoButton]=panel.querySelectorAll('button'),select=panel.querySelector('select'),slider=panel.querySelector('input');
+ panel.style.cssText='padding:12px;border-radius:18px';
+ const historyPanel=document.createElement('article');historyPanel.className='st-card';historyPanel.style.cssText=panel.style.cssText;
+ const sessionsPanel=document.createElement('details');sessionsPanel.className='st-card';sessionsPanel.innerHTML='<summary>История сессий</summary><select aria-label="Сессия"></select>';
+ panel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><b>Биосквиш</b><div data-bio-controls style="display:flex;gap:6px;align-items:center"><button type="button" title="Автовращение" aria-label="Автовращение" aria-pressed="true">↻</button><button type="button" title="Стереопара" aria-label="Стереопара" aria-pressed="false">◉◉</button><button type="button" aria-pressed="false">Демо</button></div></div><canvas style="width:100%;height:260px;touch-action:none"></canvas><div style="text-align:center;color:#999;font-size:12px">Визуализация сердечного ритма</div><small data-demo-label hidden style="color:#c9aaff">Демо · синтетический пульс, не сохраняется</small>';
+ historyPanel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between"><b>Хронология</b><button type="button" data-history-spin aria-label="Автовращение хронологии" aria-pressed="false" style="border:0;background:transparent;color:#999;font-size:20px">↻</button></div><canvas style="width:100%;height:180px;touch-action:none"></canvas><input aria-label="Момент сессии" type="range" min="0" max="1000" value="1000" style="width:100%"><div style="display:flex;justify-content:space-between;color:#999;font-size:12px"><span>00:00</span><span data-duration>00:00</span></div><p class="st-muted" data-context></p>';
+
+ const bio=panel.querySelector('canvas'),hist=historyPanel.querySelector('canvas'),[spin,stereo,demoButton]=panel.querySelectorAll('button'),select=sessionsPanel.querySelector('select'),slider=historyPanel.querySelector('input');
+ let historySpin=false;const hs=historyPanel.querySelector('[data-history-spin]');hs.onclick=()=>{historySpin=!historySpin;hs.setAttribute('aria-pressed',String(historySpin));hs.style.color=historySpin?'#d4baff':'#999'};
  let demo=false,demoStart=0;
  const controls=panel.querySelector("[data-bio-controls]");
  function styleControls(){for(const b of controls.querySelectorAll("button")){const on=b.getAttribute("aria-pressed")==="true";b.style.cssText="font:inherit;font-size:11px;line-height:1.2;padding:5px 9px;min-height:28px;width:auto;flex:0 0 auto;border-radius:20px;border:1px solid "+(on?"#a58ad0":"#45414e")+";background:"+(on?"#332647":"transparent")+";color:"+(on?"#e3d2ff":"#aaa")+";box-shadow:none"}}
@@ -55,9 +61,9 @@ export function createBioPanel(C){
  }
  }
  for(const [i,c] of [bio,hist].entries()){let p=null;c.onpointerdown=e=>{p=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!p)return;cams[i].a+=(e.clientX-p[0])*.012;cams[i].b+=(e.clientY-p[1])*.012;p=[e.clientX,e.clientY];rotating=false;spin.setAttribute("aria-pressed","false");styleControls()};c.onpointerup=c.onpointercancel=()=>p=null;c.addEventListener('wheel',e=>{e.preventDefault();cams[i].z=Math.max(.2,Math.min(8,cams[i].z*Math.exp(-e.deltaY*.002)))},{passive:false})}
- function frame(now){if(!panel.isConnected){raf=0;return}if(now-lastUpdate>1000){update();lastUpdate=now}if(rotating)cams[0].a+=.008;
+ function frame(now){if(!panel.isConnected){raf=0;return}if(now-lastUpdate>1000){update();lastUpdate=now}if(rotating)cams[0].a+=.008;if(historySpin)cams[1].a+=.008;const sec=Math.max(0,Math.floor((end-first)/1000));historyPanel.querySelector('[data-duration]').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
  const cut=first+(end-first)*cursor/1000;draw(bio,cams[0],false,cut);draw(hist,cams[1],true,cut);
- const s=rows.filter(s=>Date.parse(s.observedAt)<=cut).at(-1);panel.querySelector('[data-context]').textContent=demo?('Демо · '+Math.round((cut-first)/1000)+' с · '+Math.round(orbits.filter(o=>o.t<=cut).at(-1)?.h||72)+' уд/мин'):s?Math.round((cut-first)/1000)+' с · '+s.value+' уд/мин · '+(s.patternId||'Сквиш не зафиксирован'):'Нет измерений в сессии';
+ const s=rows.filter(s=>Date.parse(s.observedAt)<=cut).at(-1);historyPanel.querySelector('[data-context]').textContent=demo?('Демо · '+Math.round((cut-first)/1000)+' с · '+Math.round(orbits.filter(o=>o.t<=cut).at(-1)?.h||72)+' уд/мин'):s?Math.round((cut-first)/1000)+' с · '+s.value+' уд/мин · '+(s.patternId||'Сквиш не зафиксирован'):'Нет измерений в сессии';
  raf=requestAnimationFrame(frame)}
- return {panel,start(){if(!raf){lastUpdate=0;raf=requestAnimationFrame(frame)}}};
+ return {panel,historyPanel,sessionsPanel,start(){if(!raf){lastUpdate=0;raf=requestAnimationFrame(frame)}}};
 }
