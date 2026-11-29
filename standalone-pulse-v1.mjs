@@ -6,9 +6,9 @@ import {PMD,isPolarH10,createPolarCapture,hrvWindows,polarSession} from './resea
 
 export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date.now(),changed=()=>{},samplesReceived=()=>{}}){
   let device=null,characteristic=null,generation=0,status='idle',last=null,error='',listener=null,disconnectListener=null,connectionId=null;
-  const polar=createPolarCapture({context,changed:()=>{}});
+  const captureContext=()=>({...context(),connectionId});const polar=createPolarCapture({context:captureContext,changed:()=>{}});
   const emit=()=>changed(state());
-  const state=()=>({status,error,deviceName:device?.name||null,last,live:status==='connected'&&!error&&last&&now()-Date.parse(last.observedAt)<=15000&&isRealPhysio(last)});
+  const state=()=>({status,error,connectionId:status==='connected'?connectionId:null,deviceName:device?.name||null,last,live:status==='connected'&&!error&&last&&now()-Date.parse(last.observedAt)<=15000&&isRealPhysio(last)});
   function cleanup(){
     polar.detach();
     if(characteristic&&listener)characteristic.removeEventListener('characteristicvaluechanged',listener);
@@ -19,7 +19,7 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
   }
   function receive(event){
     const parsed=parseHeartRateMeasurement(event.target?.value);if(!parsed){error='Датчик прислал неполное измерение. Ожидаем следующее.';emit();return}
-    const at=new Date(now()).toISOString(),ctx=context(),measurementId=C.id('measurement');
+    const at=new Date(now()).toISOString(),ctx=captureContext(),measurementId=C.id('measurement');
     const quality=parsed.contactSupported&&!parsed.contactDetected?'no_contact':parsed.bpm>0?'ok':'invalid';
     const common={observedAt:at,sourceType:'ble_heart_rate',sourceId:device?.id||null,deviceName:device?.name||'Пульсометр',quality,
       sessionId:ctx.sessionId||null,phase:ctx.phase||'free',visitId:ctx.visitId||null,exposureId:ctx.exposureId||null,
@@ -63,7 +63,7 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
 if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
   const C=window.SetkaStandaloneV34,S=window.SetkaApp,esc=C.esc;
   let experiment=null;
-  const bio=createBioPanel(C,{getECG:()=>controller.polar.ecgPackets(),loadECG:id=>controller.polar.loadECG(id)});
+  const bio=createBioPanel(C,{getECG:()=>controller.polar.ecgPackets(),loadECG:id=>controller.polar.loadECG(id),getConnection:()=>controller.state().connectionId});
   let advancedOpen=false;
   const context=()=>{
     C.patternExposure?.refresh?.();
