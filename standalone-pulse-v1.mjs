@@ -63,7 +63,7 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
 if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
   const C=window.SetkaStandaloneV34,S=window.SetkaApp,esc=C.esc;
   let experiment=null;
-  const bio=createBioPanel(C,{getECG:()=>controller.polar.ecgPackets()});
+  const bio=createBioPanel(C,{getECG:()=>controller.polar.ecgPackets(),loadECG:id=>controller.polar.loadECG(id)});
   let advancedOpen=false;
   const context=()=>{
     C.patternExposure?.refresh?.();
