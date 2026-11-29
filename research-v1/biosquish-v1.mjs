@@ -66,7 +66,7 @@ export function createBioPanel(C){
  const last=orbits[count-1],progress=count-1+Math.min(last.u,Math.max(0,(cut-last.t)/last.d)),natural=Math.max(2.5,15*cam.z/1.75)*(.8+density[1]*.065),minStep=2.5+density[1]*.055,free=natural/Math.sqrt(1+(progress*natural/(w*.76))**2),step=smoothMax(free,minStep,.65),travel=smoothMax(0,progress*step-w*.76,w*.06),center=progress/2+travel/(2*step);
  const angularStart=.5+density[0]*.3,angularFloor=.1+density[0]*.035,angularStep=smoothMax(angularStart/Math.sqrt(1+(progress*angularStart/180)**2),angularFloor,.1)*Math.PI/180;
  for(let eye=0;eye<eyes;eye++){const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.13:0),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(cam.b),sb=Math.sin(cam.b),scale=cam.z*(history?Math.min(ew*.13,h*.22):Math.min(ew,h)*.17);
- g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();g.lineJoin='round';g.lineCap='round';g.lineWidth=2;
+ g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();g.lineJoin='round';g.lineCap='round';g.lineWidth=BIO_VISUAL.width/d;
  let start=0,stop=count;if(history&&Math.abs(ca)>.12){const margin=(ew/2+6*scale)/(Math.abs(ca)*step);start=Math.max(0,Math.floor(center-margin));stop=Math.min(count,Math.ceil(center+margin))}
  let head=null;
  function project(p,j,i,u){const theta=(i+u)*angularStep,x=history?(i+u-center)*step/scale:p[j+3]*Math.cos(theta),y=p[j+1],z=history?p[j+3]:p[j+3]*Math.sin(theta);return [eye*ew+ew/2+scale*(x*ca+z*sa),h/2-scale*(y*cb-(z*ca-x*sa)*sb)]}
@@ -74,10 +74,10 @@ export function createBioPanel(C){
  const batch=Math.max(1,Math.ceil((old-start)/256));
  for(let b=start;b<old;b+=batch){const end=Math.min(old,b+batch);g.beginPath();for(let i=b;i<end;i++){const o=orbits[i],p=points(o),m=Math.floor(o.u*192);for(let j=0;j<=m;j++){const a=project(p,j*4,i,j/192);j?g.lineTo(...a):g.moveTo(...a)}}g.strokeStyle=color((orbits[b].t+orbits[end-1].t+orbits[end-1].d)/2,cut);g.stroke()}
  for(let i=old;i<stop;i++){const o=orbits[i],p=points(o),u=Math.min(o.u,Math.max(0,(cut-o.t)/o.d)),m=Math.floor(u*192);
- for(let j=0;j<m;j+=12){const k=Math.min(m,j+12),a=project(p,j*4,i,j/192),b=project(p,k*4,i,k/192),ta=o.t+j/192*o.d,tb=o.t+k/192*o.d,q=Math.exp(-Math.max(0,cut-(ta+tb)/2)/3300);g.beginPath();g.moveTo(...a);for(let z=j+1;z<=k;z++)g.lineTo(...project(p,z*4,i,z/192));g.strokeStyle='rgba(255,38,39,'+(.09*q*q)+')';g.lineWidth=2+Math.min(history?step*.55:4,4);g.stroke();const grad=g.createLinearGradient(...a,...b);grad.addColorStop(0,color(ta,cut));grad.addColorStop(1,color(tb,cut));g.strokeStyle=grad;g.lineWidth=2;g.stroke()}
+ for(let j=0;j<m;j+=12){const k=Math.min(m,j+12),a=project(p,j*4,i,j/192),b=project(p,k*4,i,k/192),ta=o.t+j/192*o.d,tb=o.t+k/192*o.d,q=Math.exp(-Math.max(0,cut-(ta+tb)/2)/3300);g.beginPath();g.moveTo(...a);for(let z=j+1;z<=k;z++)g.lineTo(...project(p,z*4,i,z/192));g.strokeStyle='rgba(255,38,39,'+(.09*q*q)+')';g.lineWidth=(BIO_VISUAL.width+Math.min(history?step*d*.55:2,2))/d;g.stroke();const grad=g.createLinearGradient(...a,...b);grad.addColorStop(0,color(ta,cut));grad.addColorStop(1,color(tb,cut));g.strokeStyle=grad;g.lineWidth=BIO_VISUAL.width/d;g.stroke()}
  const f=u*192-m,k=Math.min(192,m+1),tail=Array.from({length:4},(_,j)=>p[m*4+j]+(p[k*4+j]-p[m*4+j])*f),a=project(p,m*4,i,m/192),b=project(tail,0,i,u);g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=color(o.t+u*o.d,cut);g.stroke();if(i===count-1)head=b;
  }
- if(head){g.fillStyle='#fff5ef';g.shadowColor='#ff2627';g.shadowBlur=8;g.beginPath();g.arc(...head,1.8,0,Math.PI*2);g.fill();g.shadowBlur=0}g.restore();
+ if(head){g.fillStyle='#fff5ef';g.shadowColor='#ff2627';g.shadowBlur=4;g.beginPath();g.arc(...head,Math.max(1,2/d),0,Math.PI*2);g.fill();g.shadowBlur=0}g.restore();
  }
  }
 
