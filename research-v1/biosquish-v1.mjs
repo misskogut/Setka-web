@@ -6,7 +6,7 @@ export function heart(u){
 export function buildOrbits(samples,end){
  const rows=samples.filter(s=>s.metric==='heart_rate'&&s.sourceType==='ble_heart_rate'&&s.quality==='ok'&&Number.isFinite(+s.value)&&+s.value>0&&Number.isFinite(Date.parse(s.observedAt))).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
  const out=[];let t=rows.length?Date.parse(rows[0].observedAt):0,i=0;
- while(i<rows.length&&t<end&&out.length<20000){
+ while(i<rows.length&&t<end&&out.length<1000000){
  while(i+1<rows.length&&Date.parse(rows[i+1].observedAt)<=t)i++;
  const s=rows[i],at=Date.parse(s.observedAt);
  if(t>=at+15000){if(++i>=rows.length)break;t=Date.parse(rows[i].observedAt);continue}
@@ -36,7 +36,7 @@ export function createBioPanel(C){
  stereo.onclick=()=>{pair=!pair;stereo.setAttribute('aria-pressed',String(pair));styleControls()};
  select.onchange=()=>{chosen=select.value;playAt=null;cursor=1000;slider.value='1000';lastUpdate=-Infinity};slider.oninput=()=>{cursor=+slider.value;playAt=cursor===1000?null:first+(end-first)*cursor/1000;playWall=performance.now()};
  function update(){
- if(demo){if(first===demoStart&&orbits.length)return;first=demoStart;liveSession=true;liveUntil=first+180000;rows=[];orbits=[];let t=first;while(t<liveUntil){const h=72+12*Math.sin((t-first)/14000)+5*Math.sin((t-first)/3900),d=60000/h;orbits.push({t,d,h,u:Math.min(1,(liveUntil-t)/d)});t+=d}return}
+ if(demo){if(first!==demoStart||!orbits.length){first=demoStart;rows=[];orbits=[];}liveSession=true;liveUntil=Date.now()+2000;let t=orbits.length?orbits.at(-1).t+orbits.at(-1).d:first;while(t<liveUntil){const h=72+12*Math.sin((t-first)/14000)+5*Math.sin((t-first)/3900),d=60000/h;orbits.push({t,d,h,u:1});t+=d}return}
  const all=(C.getData().physio?.samples||[]).filter(s=>s.sessionId&&s.metric==='heart_rate'&&s.sourceType==='ble_heart_rate'&&s.quality==='ok');
  const ids=[...new Set(all.map(s=>s.sessionId))];const active=C.getActiveSession()?.id;
  if(!ids.includes(chosen))chosen=ids.includes(active)?active:ids.at(-1)||'';
@@ -56,7 +56,7 @@ export function createBioPanel(C){
  g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();
  let head=null;
  for(const o of orbits){if(o.t>=cut)break;const limit=Math.min(o.u,(cut-o.t)/o.d),n=Math.max(1,Math.ceil(limit*64));let prev;
- for(let j=0;j<=n;j++){const u=limit*j/n,[rx,ry]=heart(u),r=72/o.h,s=(o.t+u*o.d-first)/Math.max(180000,end-first),x=rx*r,y=ry*r-1.4,theta=s*Math.PI;
+ for(let j=0;j<=n;j++){const u=limit*j/n,[rx,ry]=heart(u),r=72/o.h,s=(o.t+u*o.d-first)/180000,x=rx*r,y=ry*r-1.4,theta=s*Math.PI;
  const X=history?((o.t+u*o.d-first)/Math.max(1,end-first)-.5)*4.8:x*Math.cos(theta),Z=history?x:x*Math.sin(theta),xx=X*Math.cos(a)+Z*Math.sin(a),zz=Z*Math.cos(a)-X*Math.sin(a),p=[eye*ew+ew/2+scale*xx,h/2-scale*(y*Math.cos(cam.b)-zz*Math.sin(cam.b))];
  if(j===0||j===1||Math.floor((u-limit/n)*3)!==Math.floor(u*3)){if(j>1){g.stroke()}g.beginPath();g.moveTo(...(prev||p));g.strokeStyle=u>1/3&&u<2/3?'#b78bff':'#ff4265';g.globalAlpha=.3+.7*Math.exp(-Math.max(0,cut-o.t-u*o.d)/4000);g.lineWidth=.8;}g.lineTo(...p);if(j===n)g.stroke();prev=p;head=p;
  }}
