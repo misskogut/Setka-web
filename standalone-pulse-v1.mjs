@@ -5,10 +5,10 @@ import {parseHeartRateMeasurement,realHeartRates,isRealPhysio} from './research-
 import {PMD,isPolarH10,createPolarCapture,hrvWindows,polarSession} from './research-v1/polar-h10.mjs?v=2';
 
 export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date.now(),changed=()=>{},samplesReceived=()=>{}}){
-  let device=null,characteristic=null,generation=0,status='idle',last=null,error='',listener=null,disconnectListener=null,connectionId=null;
+  let device=null,characteristic=null,generation=0,status='idle',last=null,error='',listener=null,disconnectListener=null,connectionId=null,connectedAt=0;
   const captureContext=()=>({...context(),connectionId});const polar=createPolarCapture({context:captureContext,changed:()=>{}});
   const emit=()=>changed(state());
-  const state=()=>({status,error,connectionId:status==='connected'?connectionId:null,deviceName:device?.name||null,last,live:status==='connected'&&!error&&last&&now()-Date.parse(last.observedAt)<=15000&&isRealPhysio(last)});
+  const state=()=>({status,error,connectedAt,connectionId:status==='connected'?connectionId:null,deviceName:device?.name||null,last,live:status==='connected'&&!error&&last&&now()-Date.parse(last.observedAt)<=15000&&isRealPhysio(last)});
   function cleanup(){
     polar.detach();
     if(characteristic&&listener)characteristic.removeEventListener('characteristicvaluechanged',listener);
@@ -47,7 +47,7 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
       const selected=await service.getCharacteristic('heart_rate_measurement');if(own!==generation)return false;characteristic=selected;
       listener=event=>{if(own===generation)receive(event)};characteristic.addEventListener('characteristicvaluechanged',listener);
       await selected.startNotifications();if(own!==generation){try{await selected.stopNotifications()}catch(_){}return false}
-      status='connected';const d=C.getData();d.physio=d.physio||{samples:[],sources:[]};
+      status='connected';connectedAt=now();const d=C.getData();d.physio=d.physio||{samples:[],sources:[]};
       if(!d.physio.sources.some(s=>s.sourceId===device.id))d.physio.sources.push({id:C.id('source'),sourceType:'ble_heart_rate',sourceId:device.id,deviceName:device.name||'Пульсометр',firstSeenAt:new Date(now()).toISOString()});
       if(isPolarH10(device.name))void (async()=>{await polar.attach(server);if(own!==generation)return;try{await server.getPrimaryService(PMD)}catch(_){return}if(own!==generation)return;if(window.confirm('Включить доступные измерения ЭКГ и движения с локальным сохранением на устройстве?'))await polar.start()})();
       C.save();C.recordEvent('sensor_connected',{sourceType:'ble_heart_rate',deviceName:device.name||null},false);emit();return true;
@@ -80,15 +80,17 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
   const controller=createPulseController({C,bluetooth:navigator.bluetooth,context,changed:()=>render(),samplesReceived:detail=>window.dispatchEvent(new CustomEvent('setka:physio-sample',{detail}))});
   experiment=createPolarExperiment({C,S,controller,context});
   const supported=typeof navigator.bluetooth?.requestDevice==='function'&&window.isSecureContext;
+  const elapsed=state=>{const n=Math.max(0,Math.floor((Date.now()-state.connectedAt)/1000));return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':')};
+  function updateSensorTimer(){const state=controller.state(),on=state.status==='connected',timer=document.getElementById('st34Timer');if(timer){let badge=document.getElementById('st34SensorTimer');if(!badge){badge=document.createElement('div');badge.id='st34SensorTimer';badge.style.cssText='position:absolute;z-index:139;left:50%;transform:translateX(-50%);height:27px;padding:0 10px;border:1px solid #ffffff30;border-radius:14px;background:#0009;align-items:center;gap:6px;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none';badge.innerHTML='<span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z M3 11h5l2-4 3 8 2-4h6"/></svg>';timer.after(badge)}badge.style.top=getComputedStyle(timer).top;badge.style.display=on&&S.getState()?.view==='game'?'flex':'none';badge.style.color=state.live?'#c9aaff':'#999';badge.firstElementChild.textContent=on?elapsed(state):'';timer.style.visibility=on?'hidden':''}const top=document.querySelector('[data-sensor-elapsed]');if(top){top.hidden=!on;top.textContent=on?elapsed(state):''}const hr=document.getElementById('st34HrPill');if(hr)hr.classList.remove('show')}
+  setInterval(updateSensorTimer,500);
   function render(){
-    const state=controller.state(),hr=document.getElementById('st34HrPill');
-    if(hr){hr.textContent=state.live?`♥ ${state.last.value} уд/мин`:'';hr.classList.toggle('show',!!state.live&&S.getState()?.view==='game')}
+    const state=controller.state();updateSensorTimer();
     const root=document.getElementById('stPulseReal');if(!root||document.querySelector('#st34Layer .st-title')?.textContent!=='Пульс')return;
     if(root.contains(document.activeElement)&&document.activeElement?.matches?.('select,input'))return;
     const helpOpen=root.querySelector("details")?.open===true;
     const history=realHeartRates(C.getData().physio?.samples),average=history.length?Math.round(history.reduce((n,x)=>n+Number(x.value),0)/history.length):null;
     const label={idle:'Датчик не подключён',selecting:'Выбери пульсометр в окне Bluetooth',connecting:'Подключаем датчик…',connected:state.live?'Показания поступают':'Ожидаем измерение от датчика',disconnected:'Связь с датчиком прервалась'}[state.status];
-    root.innerHTML=`<article class="st-card" data-pulse-top style="padding:14px;border-radius:18px"><div style="display:flex;align-items:center;justify-content:space-between"><div class="st-muted">Текущий пульс</div><svg data-device-heart width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" opacity=".5" stroke-width="1.7"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path d="M3 11h5l2-4 3 8 2-4h6"/></svg></div><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0"><div data-real-bpm style="font-size:30px;font-weight:650">${state.live?esc(state.last.value):'—'} <span style="font-size:14px;font-weight:400;color:#aaa">уд/мин</span></div><div data-demo-bpm hidden style="font-size:24px;font-weight:650;color:#c9aaff"></div></div><button type="button" data-connect style="width:100%;border:1px solid #555;border-radius:30px;background:transparent;color:inherit;padding:12px;font:inherit">${state.status==='connected'?'Отключить устройство':['selecting','connecting'].includes(state.status)?'Подключение…':'Подключить устройство'}</button><div data-pulse-status class="st-muted" style="font-size:12px;margin-top:6px" ${!state.error&&!state.deviceName?'hidden':''}>${esc(state.error||state.deviceName||'')}</div></article>`;
+    root.innerHTML=`<article class="st-card" data-pulse-top style="padding:14px;border-radius:18px"><div style="display:flex;align-items:center;justify-content:space-between"><div class="st-muted">Текущий пульс</div><span data-sensor-elapsed style="margin-left:auto;margin-right:8px;color:#c9aaff;font-variant-numeric:tabular-nums;font-size:12px" hidden></span><svg data-device-heart width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" opacity=".5" stroke-width="1.7"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path d="M3 11h5l2-4 3 8 2-4h6"/></svg></div><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0"><div data-real-bpm style="font-size:30px;font-weight:650">${state.live?esc(state.last.value):'—'} <span style="font-size:14px;font-weight:400;color:#aaa">уд/мин</span></div><div data-demo-bpm hidden style="font-size:24px;font-weight:650;color:#c9aaff"></div></div><button type="button" data-connect style="width:100%;border:1px solid #555;border-radius:30px;background:transparent;color:inherit;padding:12px;font:inherit">${state.status==='connected'?'Завершить запись':['selecting','connecting'].includes(state.status)?'Подключение…':'Подключить устройство'}</button><div data-pulse-status class="st-muted" style="font-size:12px;margin-top:6px" ${!state.error&&!state.deviceName?'hidden':''}>${esc(state.error||state.deviceName||'')}</div></article>`;
     const top=document.querySelector('#st34Layer');
     if(top&&!top.querySelector('[data-pulse-info]')){
     const button=document.createElement('button');button.type='button';button.className='st34-metric-help';button.dataset.pulseInfo='1';button.textContent='i';button.setAttribute('aria-label','Информация о пульсе');button.style.cssText='position:absolute;top:16px;right:16px;z-index:5';top.append(button);
@@ -140,6 +142,7 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
   window.addEventListener('pagehide',()=>{if(controller.polar.state().active)controller.disconnect()});
   for(const event of ['setka:view','setka:v40-private-corpus-restored','setka:v40-account'])window.addEventListener(event,render);
   setInterval(()=>controller.refresh(),5000);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)C.save()});
   window.addEventListener('pagehide',()=>C.save());
   window.dispatchEvent(new Event('setka:pulse-ready'));
 }
