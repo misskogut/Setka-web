@@ -16,7 +16,7 @@ export function buildOrbits(samples,end){
 }
 export function createBioPanel(C){
  const panel=document.createElement('article');panel.className='st-card';
- panel.innerHTML='<b>Bio-Squish · ЧСС</b><p class="st-muted">Расчётные витки по измеренной ЧСС, не отдельные зарегистрированные удары.</p><select aria-label="Сессия"></select><canvas style="width:100%;height:260px;touch-action:none"></canvas><button class="st-secondary">Автовращение</button><button class="st-secondary">Стереопара</button><p>Хронология · 3D</p><canvas style="width:100%;height:200px;touch-action:none"></canvas><input aria-label="Момент сессии" type="range" min="0" max="1000" value="1000" style="width:100%"><p class="st-muted" data-context></p>';
+ panel.innerHTML='<b>Биосквиш</b><canvas style="width:100%;height:260px;touch-action:none"></canvas><button class="st-secondary">Автовращение</button><button class="st-secondary">Стереопара</button><p>Хронология · 3D</p><canvas style="width:100%;height:200px;touch-action:none"></canvas><input aria-label="Момент сессии" type="range" min="0" max="1000" value="1000" style="width:100%"><p class="st-muted" data-context></p><details><summary>История сессий</summary><select aria-label="Сессия"></select></details>';
  const [bio,hist]=panel.querySelectorAll('canvas'),[spin,stereo]=panel.querySelectorAll('button'),select=panel.querySelector('select'),slider=panel.querySelector('input');
  let rotating=true,pair=false,chosen='',cursor=1000,raf=0,rows=[],orbits=[],first=0,end=0,lastUpdate=0;
  const cams=[{a:0,b:0,z:1},{a:.25,b:.15,z:1}];
@@ -35,7 +35,7 @@ export function createBioPanel(C){
  function draw(c,cam,history,cut){
  const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
  const d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
- const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#090710';g.fillRect(0,0,w,h);
+ const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#090710';g.fillRect(0,0,w,h);if(!orbits.length){g.fillStyle='#999';g.font='13px system-ui';g.textAlign='center';g.fillText('Ожидаем измерения пульса',w/2,h/2);return}
  const eyes=pair&&!history?2:1;
  for(let eye=0;eye<eyes;eye++){
  const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.12:0),scale=Math.min(ew,h)*.17*cam.z;
