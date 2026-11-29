@@ -82,8 +82,8 @@ export function createBioPanel(C,{getECG=()=>[]}={}){
  g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();g.lineJoin='round';g.lineCap='round';g.lineWidth=BIO_VISUAL.width/d;
  let start=0,stop=count;if(history&&Math.abs(ca)>.12){const margin=(ew/2+6*scale)/(Math.abs(ca)*step);start=Math.max(0,Math.floor(center-margin));stop=Math.min(count,Math.ceil(center+margin))}
  let head=null;
- if(visible.pulse){
  function project(p,j,i,u){const theta=(i+u)*angularStep,x=history?(i+u-center)*step/scale:p[j+3]*Math.cos(theta),y=p[j+1],z=history?p[j+3]:p[j+3]*Math.sin(theta);return [eye*ew+ew/2+scale*(x*ca+z*sa),h/2-scale*(y*cb-(z*ca-x*sa)*sb)]}
+ if(visible.pulse){
  let old=start;while(old<stop&&cut-orbits[old].t-orbits[old].d>33000)old++;
  const batch=Math.max(1,Math.ceil((old-start)/256));
  for(let b=start;b<old;b+=batch){const end=Math.min(old,b+batch);g.beginPath();for(let i=b;i<end;i++){const o=orbits[i],p=points(o),m=Math.floor(o.u*192);for(let j=0;j<=m;j++){const a=project(p,j*4,i,j/192);j?g.lineTo(...a):g.moveTo(...a)}}g.strokeStyle=color((orbits[b].t+orbits[end-1].t+orbits[end-1].d)/2,cut);g.stroke()}
