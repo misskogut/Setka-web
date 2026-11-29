@@ -63,7 +63,7 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
 if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
   const C=window.SetkaStandaloneV34,S=window.SetkaApp,esc=C.esc;
   let experiment=null;
-  const bio=createBioPanel(C,{getECG:()=>controller.polar.ecgPackets(),loadECG:id=>controller.polar.loadECG(id),getConnection:()=>controller.state().connectionId});
+  const bio=createBioPanel(C,{getECG:()=>controller.polar.ecgPackets(),loadECG:id=>controller.polar.loadECG(id),getConnection:()=>controller.state().connectionId,getContext:()=>context(),drawReplay:(canvas,config,frame,id)=>{try{const registry=window.SetkaPatternRegistryV1;if(!registry?.has(id)||!Number.isFinite(frame))return false;const g=canvas.getContext('2d');g.setTransform(1,0,0,1,0,0);registry.render(g,canvas.width,canvas.height,config,frame,false,id);return true}catch(_){return false}}});
   let advancedOpen=false;
   const context=()=>{
     C.patternExposure?.refresh?.();
