@@ -1,3 +1,4 @@
+export function playbackTime(first,end,anchor,elapsed){return anchor===null?end:Math.min(end,Math.max(first,anchor+Math.max(0,elapsed)))}
 export function heart(u){
  const p=(.7+.6*u)*2*Math.PI;
  return [-Math.sin(3*p)+Math.sin(2*p),-Math.cos(3*p)+Math.cos(2*p)+(1+Math.sqrt(5))/2];
@@ -35,7 +36,7 @@ export function createBioPanel(C){
  stereo.onclick=()=>{pair=!pair;stereo.setAttribute('aria-pressed',String(pair));styleControls()};
  select.onchange=()=>{chosen=select.value;playAt=null;cursor=1000;slider.value='1000';lastUpdate=-Infinity};slider.oninput=()=>{cursor=+slider.value;playAt=cursor===1000?null:first+(end-first)*cursor/1000;playWall=performance.now()};
  function update(){
- if(demo){first=demoStart;liveSession=true;liveUntil=first+180000;rows=[];orbits=[];let t=first;while(t<liveUntil){const h=72+12*Math.sin((t-first)/14000)+5*Math.sin((t-first)/3900),d=60000/h;orbits.push({t,d,h,u:Math.min(1,(liveUntil-t)/d)});t+=d}return}
+ if(demo){if(first===demoStart&&orbits.length)return;first=demoStart;liveSession=true;liveUntil=first+180000;rows=[];orbits=[];let t=first;while(t<liveUntil){const h=72+12*Math.sin((t-first)/14000)+5*Math.sin((t-first)/3900),d=60000/h;orbits.push({t,d,h,u:Math.min(1,(liveUntil-t)/d)});t+=d}return}
  const all=(C.getData().physio?.samples||[]).filter(s=>s.sessionId&&s.metric==='heart_rate'&&s.sourceType==='ble_heart_rate'&&s.quality==='ok');
  const ids=[...new Set(all.map(s=>s.sessionId))];const active=C.getActiveSession()?.id;
  if(!ids.includes(chosen))chosen=ids.includes(active)?active:ids.at(-1)||'';
@@ -64,9 +65,9 @@ export function createBioPanel(C){
  }
  }
  for(const [i,c] of [bio,hist].entries()){let p=null;c.onpointerdown=e=>{p=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!p)return;cams[i].a+=(e.clientX-p[0])*.012;cams[i].b+=(e.clientY-p[1])*.012;p=[e.clientX,e.clientY];rotating=false;spin.setAttribute("aria-pressed","false");styleControls()};c.onpointerup=c.onpointercancel=()=>p=null;c.addEventListener('wheel',e=>{e.preventDefault();cams[i].z=Math.max(.2,Math.min(8,cams[i].z*Math.exp(-e.deltaY*.002)))},{passive:false})}
- function frame(now){if(!panel.isConnected){raf=0;return}if(now-lastUpdate>250){update();lastUpdate=now}if(liveSession)end=Math.min(Date.now(),liveUntil);const dt=previousFrame?Math.min(50,now-previousFrame):16;previousFrame=now;if(rotating)cams[0].a+=.00048*dt;if(historySpin)cams[1].a+=.00048*dt;const sec=Math.max(0,Math.floor((end-first)/1000));historyPanel.querySelector('[data-duration]').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
- let cut=end;if(playAt!==null){cut=Math.min(end,Math.max(first,playAt+Math.max(0,now-playWall)));if(cut>=end&&liveSession)playAt=null;}cursor=end>first?Math.round(1000*(cut-first)/(end-first)):1000;if(document.activeElement!==slider)slider.value=String(cursor);draw(bio,cams[0],false,cut);draw(hist,cams[1],true,cut);
- const currentDemo=demo?orbits.find(o=>o.t<=end&&o.t+o.d>end)||orbits.filter(o=>o.t<=end).at(-1):null;const top=document.querySelector('[data-pulse-top]');if(top){const value=top.querySelector('[data-demo-bpm]');if(value){value.hidden=!demo;value.textContent=demo?Math.round(currentDemo?.h||72)+' уд/мин · Демо':'';}const real=top.querySelector('[data-real-bpm]');if(real)real.hidden=demo;}
+ function frame(now){if(!panel.isConnected){raf=0;return}if(now-lastUpdate>250){update();lastUpdate=now}if(liveSession)end=Math.min(Date.now(),liveUntil);const dt=previousFrame?Math.max(0,now-previousFrame):16;previousFrame=now;if(rotating)cams[0].a+=.00048*dt;if(historySpin)cams[1].a+=.00048*dt;const sec=Math.max(0,Math.floor((end-first)/1000));historyPanel.querySelector('[data-duration]').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+ const cut=playbackTime(first,end,playAt,now-playWall);if(playAt!==null&&cut>=end&&liveSession)playAt=null;cursor=end>first?Math.round(1000*(cut-first)/(end-first)):1000;if(document.activeElement!==slider)slider.value=String(cursor);draw(bio,cams[0],false,cut);draw(hist,cams[1],true,cut);
+ const currentDemo=demo?orbits.find(o=>o.t<=cut&&o.t+o.d>cut)||orbits.filter(o=>o.t<=cut).at(-1):null;const top=document.querySelector('[data-pulse-top]');if(top){const value=top.querySelector('[data-demo-bpm]');if(value){value.hidden=!demo;value.textContent=demo?Math.round(currentDemo?.h||72)+' уд/мин · Демо':'';}const real=top.querySelector('[data-real-bpm]');if(real)real.hidden=demo;}
  const s=rows.filter(s=>Date.parse(s.observedAt)<=cut).at(-1);historyPanel.querySelector('[data-context]').textContent=demo?('Демо · '+Math.round((cut-first)/1000)+' с · '+Math.round(orbits.filter(o=>o.t<=cut).at(-1)?.h||72)+' уд/мин'):s?Math.round((cut-first)/1000)+' с · '+s.value+' уд/мин · '+(s.patternId||'Сквиш не зафиксирован'):'Нет измерений в сессии';
  raf=requestAnimationFrame(frame)}
  return {panel,historyPanel,sessionsPanel,start(){if(!raf){lastUpdate=-Infinity;previousFrame=0;raf=requestAnimationFrame(frame)}}};
