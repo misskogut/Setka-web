@@ -28,22 +28,25 @@ export function createBioPanel(C){
 
  const bio=panel.querySelector('canvas'),hist=historyPanel.querySelector('canvas'),[spin,stereo,demoButton]=panel.querySelectorAll('button'),select=sessionsPanel.querySelector('select'),slider=historyPanel.querySelector('input');
  const density=[4,3];
- function addDensity(card,index){const wrap=document.createElement('div');wrap.style.cssText='padding:6px 0 10px;color:#aaa;font-size:12px';wrap.innerHTML='<div style="text-align:center">Расстояние между '+(index?'витками':'орбитами')+'</div><input type="range" min="0" max="100" step="1" value="'+density[index]+'" aria-label="Расстояние между '+(index?'витками':'орбитами')+'" style="width:100%;accent-color:#b99ce8"><div style="display:flex;justify-content:space-between"><span>Сжать</span><span>Растянуть</span></div>';card.querySelector('canvas').after(wrap);wrap.querySelector('input').oninput=e=>{density[index]=+e.target.value}}
+ function addDensity(card,index){const wrap=document.createElement('div');wrap.style.cssText='padding:6px 0 10px;color:#aaa;font-size:12px';wrap.innerHTML='<input type="range" min="0" max="100" step="1" value="'+density[index]+'" aria-label="Расстояние между '+(index?'витками':'орбитами')+'" style="width:100%;accent-color:#b99ce8"><div style="display:flex;justify-content:space-between"><span>Сжать</span><span>Растянуть</span></div>';card.querySelector('canvas').after(wrap);wrap.querySelector('input').oninput=e=>{density[index]=+e.target.value}}
  addDensity(panel,0);addDensity(historyPanel,1);
+ const bioTime=document.createElement('div');bioTime.innerHTML='<input aria-label="Момент сессии" type="range" min="0" max="1000" value="1000" style="width:100%"><div style="display:flex;justify-content:space-between;color:#999;font-size:12px"><span>00:00</span><span data-duration>00:00</span></div>';panel.querySelector('canvas').nextElementSibling.after(bioTime);
+ const sessionTime=bioTime.cloneNode(true);sessionsPanel.append(sessionTime);
+ const sliders=[slider,bioTime.querySelector('input'),sessionTime.querySelector('input')];
 
 
 
- let historySpin=false;const hs=historyPanel.querySelector('[data-history-spin]');hs.onclick=()=>{historySpin=!historySpin;hs.setAttribute('aria-pressed',String(historySpin));hs.style.color=historySpin?'#d4baff':'#999'};
+ let historySpin=false;const hs=historyPanel.querySelector('[data-history-spin]');hs.onclick=()=>{historySpin=!historySpin;hs.setAttribute('aria-pressed',String(historySpin));styleControls()};
  let demo=false,demoStart=0;
- const controls=panel.querySelector("[data-bio-controls]");
- function styleControls(){for(const b of controls.querySelectorAll("button")){const on=b.getAttribute("aria-pressed")==="true";b.style.cssText="font:inherit;font-size:11px;line-height:1.2;padding:5px 9px;min-height:28px;width:auto;flex:0 0 auto;border-radius:20px;border:1px solid "+(on?"#a58ad0":"#45414e")+";background:"+(on?"#332647":"transparent")+";color:"+(on?"#e3d2ff":"#aaa")+";box-shadow:none"}}
+ const controls=panel.querySelector("[data-bio-controls]");demoButton.remove();
+ function styleControls(){for(const b of [spin,stereo,hs,demoButton]){const on=b.getAttribute("aria-pressed")==="true";b.style.cssText="font:inherit;font-size:11px;line-height:1.2;padding:5px 9px;min-height:28px;width:auto;flex:0 0 auto;border-radius:20px;border:1px solid "+(on?"#a58ad0":"#45414e")+";background:"+(on?"#332647":"transparent")+";color:"+(on?"#e3d2ff":"#aaa")+";box-shadow:none";if(b===spin||b===hs)b.style.cssText+=";width:30px;height:30px;padding:0;font-size:18px;display:grid;place-items:center"}}
  styleControls();
  demoButton.onclick=()=>{demo=!demo;demoStart=Date.now();cursor=1000;playAt=null;slider.value="1000";demoButton.setAttribute("aria-pressed",String(demo));panel.querySelector("[data-demo-label]").hidden=!demo;select.disabled=demo;update();styleControls()};
  let rotating=true,pair=false,chosen='',cursor=1000,raf=0,rows=[],orbits=[],first=0,end=0,lastUpdate=-Infinity,liveSession=false,liveUntil=0,previousFrame=0,playAt=null,playWall=0;
  const cams=[{a:0,b:0,z:1.8},{a:0,b:.12,z:.74}];
  spin.onclick=()=>{rotating=!rotating;spin.setAttribute('aria-pressed',String(rotating));styleControls()};
  stereo.onclick=()=>{pair=!pair;stereo.setAttribute('aria-pressed',String(pair));styleControls()};
- select.onchange=()=>{chosen=select.value;playAt=null;cursor=1000;slider.value='1000';lastUpdate=-Infinity};slider.oninput=()=>{cursor=+slider.value;playAt=cursor===1000?null:first+(end-first)*cursor/1000;playWall=performance.now()};
+ select.onchange=()=>{chosen=select.value;playAt=null;cursor=1000;slider.value='1000';lastUpdate=-Infinity};for(const range of sliders)range.oninput=()=>{cursor=+range.value;for(const other of sliders)other.value=String(cursor);playAt=cursor===1000?null:first+(end-first)*cursor/1000;playWall=performance.now()};
  function update(){
  if(demo){if(first!==demoStart||!orbits.length){first=demoStart;rows=[];orbits=[];}liveSession=true;liveUntil=Date.now()+2000;let t=orbits.length?orbits.at(-1).t+orbits.at(-1).d:first;while(t<liveUntil){const h=72+12*Math.sin((t-first)/14000)+5*Math.sin((t-first)/3900),d=60000/h;orbits.push({t,d,h,u:1});t+=d}return}
  const all=(C.getData().physio?.samples||[]).filter(s=>s.sessionId&&s.metric==='heart_rate'&&s.sourceType==='ble_heart_rate'&&s.quality==='ok');
@@ -85,14 +88,14 @@ export function createBioPanel(C){
  const points=new Map();let distance=0;
  const span=()=>{const [a,b]=points.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0};
  c.onpointerdown=e=>{points.set(e.pointerId,{x:e.clientX,y:e.clientY});c.setPointerCapture(e.pointerId);distance=span()};
- c.onpointermove=e=>{const p=points.get(e.pointerId);if(!p)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size>=2){const next=span();if(distance>0&&next>0)cams[i].z=Math.max(.2,Math.min(8,cams[i].z*next/distance));distance=next;return}cams[i].a+=(e.clientX-p.x)*.012;cams[i].b+=(e.clientY-p.y)*.012;if(i===0){rotating=false;spin.setAttribute("aria-pressed","false");styleControls()}else{historySpin=false;hs.setAttribute("aria-pressed","false");hs.style.color="#999"}};
+ c.onpointermove=e=>{const p=points.get(e.pointerId);if(!p)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size>=2){const next=span();if(distance>0&&next>0)cams[i].z=Math.max(.2,Math.min(8,cams[i].z*next/distance));distance=next;return}cams[i].a+=(e.clientX-p.x)*.012;cams[i].b+=(e.clientY-p.y)*.012;if(i===0){rotating=false;spin.setAttribute("aria-pressed","false");styleControls()}else{historySpin=false;hs.setAttribute("aria-pressed","false");styleControls()}};
  c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{points.delete(e.pointerId);distance=span()};
  c.addEventListener('wheel',e=>{e.preventDefault();cams[i].z=Math.max(.2,Math.min(8,cams[i].z*Math.exp(-e.deltaY*.002)))},{passive:false});
  }
- function frame(now){if(!panel.isConnected){raf=0;return}if(now-lastUpdate>250){update();lastUpdate=now}if(liveSession)end=Math.min(Date.now(),liveUntil);const dt=previousFrame?Math.max(0,now-previousFrame):16;previousFrame=now;if(rotating)cams[0].a+=.00048*dt;if(historySpin)cams[1].a+=.00048*dt;const sec=Math.max(0,Math.floor((end-first)/1000));historyPanel.querySelector('[data-duration]').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
- const cut=playbackTime(first,end,playAt,now-playWall);if(playAt!==null&&cut>=end&&liveSession)playAt=null;cursor=end>first?Math.round(1000*(cut-first)/(end-first)):1000;if(document.activeElement!==slider)slider.value=String(cursor);draw(bio,cams[0],false,cut);draw(hist,cams[1],true,cut);
+ function frame(now){if(!panel.isConnected){raf=0;return}if(now-lastUpdate>250){update();lastUpdate=now}if(liveSession)end=Math.min(Date.now(),liveUntil);const dt=previousFrame?Math.max(0,now-previousFrame):16;previousFrame=now;if(rotating)cams[0].a+=.00048*dt;if(historySpin)cams[1].a+=.00048*dt;const sec=Math.max(0,Math.floor((end-first)/1000));for(const label of [historyPanel,bioTime,sessionTime].map(x=>x.querySelector('[data-duration]')))label.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+ const cut=playbackTime(first,end,playAt,now-playWall);if(playAt!==null&&cut>=end&&liveSession)playAt=null;cursor=end>first?Math.round(1000*(cut-first)/(end-first)):1000;for(const range of sliders)if(document.activeElement!==range)range.value=String(cursor);draw(bio,cams[0],false,cut);draw(hist,cams[1],true,cut);
  const currentDemo=demo?orbits.find(o=>o.t<=cut&&o.t+o.d>cut)||orbits.filter(o=>o.t<=cut).at(-1):null;const top=document.querySelector('[data-pulse-top]');if(top){const value=top.querySelector('[data-demo-bpm]');if(value){value.hidden=!demo;value.textContent=demo?Math.round(currentDemo?.h||72)+' уд/мин · Демо':'';}const real=top.querySelector('[data-real-bpm]');if(real)real.hidden=demo;}
  const s=rows.filter(s=>Date.parse(s.observedAt)<=cut).at(-1);historyPanel.querySelector('[data-context]').textContent=demo?('Демо · '+Math.round((cut-first)/1000)+' с · '+Math.round(orbits.filter(o=>o.t<=cut).at(-1)?.h||72)+' уд/мин'):s?Math.round((cut-first)/1000)+' с · '+s.value+' уд/мин · '+(s.patternId||'Сквиш не зафиксирован'):'Нет измерений в сессии';
  raf=requestAnimationFrame(frame)}
- return {panel,historyPanel,sessionsPanel,start(){if(!raf){lastUpdate=-Infinity;previousFrame=0;raf=requestAnimationFrame(frame)}}};
+ return {panel,historyPanel,sessionsPanel,demoButton,start(){if(!raf){lastUpdate=-Infinity;previousFrame=0;raf=requestAnimationFrame(frame)}}};
 }
