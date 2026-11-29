@@ -1,3 +1,4 @@
+import {createBioPanel} from './research-v1/biosquish-v1.mjs';
 import {createPolarExperiment} from './research-v1/polar-experiment-v1.mjs';
 import {parseHeartRateMeasurement,realHeartRates,isRealPhysio} from './research-v1/physiology.mjs?v=1.4.0';
 
@@ -62,6 +63,7 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
 if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
   const C=window.SetkaStandaloneV34,S=window.SetkaApp,esc=C.esc;
   let experiment=null;
+  const bio=createBioPanel(C);
   const context=()=>{
     C.patternExposure?.refresh?.();
     const session=C.getActiveSession(),exposure=C.patternExposure?.current?.(),st=S.getState?.(),protectedScreen=window.__SETKA_REPLAY_CAPTURE_V1__?.restricted?.();
@@ -99,6 +101,7 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
       const measured=history.filter(x=>x.sessionId===C.getActiveSession()?.id).length;
       const card=document.createElement('article');card.className='st-card';card.innerHTML=`<b>Связь с использованием SETKA</b><p class="st-muted">${C.getActiveSession()?`${measured} измерений в текущей сессии.`:'Во время следующей сессии измерения будут связаны с её историей.'} Время измерения позволяет сопоставить пульс с реально открытым паттерном и его настройками. Это наблюдение, без автоматического вывода о причине изменения.</p>`;root.appendChild(card);
     }
+    root.appendChild(bio.panel);bio.start();
     renderPolar();
   }
   // Append one optional panel without changing the existing sheet or gameplay geometry.
