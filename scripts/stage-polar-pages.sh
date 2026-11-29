@@ -12,6 +12,12 @@ git archive "$revision" | tar -x -C polar
   cd polar
   GITHUB_SHA="$revision" sh scripts/build-polar-preview.sh
 )
+# Version both levels of the Pulse module graph for every release.
+sed -i -E "s@standalone-pulse-v1\.mjs(\?[^\"]*)?\"@standalone-pulse-v1.mjs?rev=$revision\"@g" polar/standalone-v34.html polar/standalone-v34-cycle-logo3d.html
+sed -i -E "s@biosquish-v1\.mjs(\?[^']*)?'@biosquish-v1.mjs?rev=$revision'@g" polar/standalone-pulse-v1.mjs
+grep -Fq "standalone-pulse-v1.mjs?rev=$revision" polar/standalone-v34-cycle-logo3d.html
+grep -Fq "biosquish-v1.mjs?rev=$revision" polar/standalone-pulse-v1.mjs
+node --check polar/research-v1/biosquish-v1.mjs
 test -s polar/standalone-v34.html
 test -s polar/standalone-v34-cycle-logo3d.html
 test -s polar/standalone-research-admin-v1.html
