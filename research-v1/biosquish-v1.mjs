@@ -52,20 +52,19 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  if(!demo)return getECG().filter(p=>(p.connectionId||p.sessionId)===chosen);
  const id=(selectedDemo||recordingDemo)?.id||'demo',key=id+':'+first;
  const n=Math.max(0,Math.min(130*3600,Math.floor((liveUntil-first)*.13)));
- const next=orbits.map(o=>[o.t,o.d,o.h]);
  let common=0;
- if(key===demoPacketKey)while(common<next.length&&common<demoPacketOrbits.length&&next[common].every((v,j)=>v===demoPacketOrbits[common][j]))common++;
+ if(key===demoPacketKey)while(common<orbits.length&&common<demoPacketOrbits.length){const o=orbits[common],p=demoPacketOrbits[common];if(o.t!==p[0]||o.d!==p[1]||o.h!==p[2])break;common++}
  let keep=0;
  if(key===demoPacketKey&&common>0){
- const boundary=Math.min(next[common]?.[0]??Infinity,demoPacketOrbits[common]?.[0]??Infinity);
+ const boundary=Math.min(orbits[common]?.t??Infinity,demoPacketOrbits[common]?.[0]??Infinity);
  keep=Math.max(0,Math.min(Math.floor(n/130),Math.floor(demoPacketCount/130),Math.floor((boundary-first)/1000)));
- if(common===next.length&&common===demoPacketOrbits.length&&n===demoPacketCount)return demoPackets;
+ if(common===orbits.length&&common===demoPacketOrbits.length&&n===demoPacketCount)return demoPackets;
  }
  demoPackets.length=keep;let i=0;
  const start=keep*130;
  while(i+1<orbits.length&&orbits[i+1].t<=first+start*1000/130)i++;
  for(let k=start;k<n;k+=130){const samples=[];const stop=Math.min(n,k+130);for(let j=k;j<stop;j++){const t=first+j*1000/130;while(i+1<orbits.length&&orbits[i+1].t<=t)i++;const o=orbits[i];samples.push(o?demoVoltage(Math.max(0,Math.min(1,(t-o.t)/o.d)),o):0)}demoPackets.push({connectionId:id,synthetic:true,sourceType:'synthetic_bio_demo',rate:130,end:first+(stop-1)*1000/130,samples})}
- demoPacketKey=key;demoPacketOrbits=next;demoPacketCount=n;return demoPackets
+ demoPacketKey=key;demoPacketOrbits.length=common;for(let k=common;k<orbits.length;k++){const o=orbits[k];demoPacketOrbits.push([o.t,o.d,o.h])}demoPacketCount=n;return demoPackets
  }
  function voltage(t,o,u,packets){let l=0,h=packets.length;while(l<h){const m=(l+h)>>1;if(packets[m].end<t)l=m+1;else h=m}const p=packets[l];if(!p)return null;const j=(t-p.end)*.13+p.samples.length-1;if(j<0||j>p.samples.length-1)return null;const k=Math.floor(j),f=j-k;return p.samples[k]*(1-f)+(p.samples[Math.min(k+1,p.samples.length-1)])*f}
  // Monotonic ECG queries reuse the packet cursor; interpolation remains identical.
