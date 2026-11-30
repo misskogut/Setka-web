@@ -69,11 +69,11 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
     C.patternExposure?.refresh?.();
     const session=C.getActiveSession(),exposure=C.patternExposure?.current?.(),st=S.getState?.(),protectedScreen=window.__SETKA_REPLAY_CAPTURE_V1__?.restricted?.();
     const music=window.SetkaMusicV1?.state?.(),musicKey=music?JSON.stringify((music.active||[]).filter(x=>x.level>0).map(x=>[x.id,x.level]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))):null;
-    const shown=!!exposure&&st?.view==='game'&&!document.hidden&&!protectedScreen;
+    const synthetic=!!window.__SETKA_SYNTHETIC_GAMEPLAY_V1__;const shown=(synthetic||!!exposure)&&st?.view==='game'&&!document.hidden&&!protectedScreen;
     return {...experiment?.protocolContext(),musicKey,musicContext:music?{mode:music.mode,speed:music.speed,active:music.active.map(({id,level,angle,radius,spatialized,positionSeconds})=>({id,level,angle,radius,spatialized,positionSeconds}))}:null,sessionId:session?.id||null,phase:session?.phase||'free',sessionElapsedMs:session?Math.max(0,Date.now()-Date.parse(session.startedAt)):null,
-      visitId:C.patternExposure?.visitId||null,exposureId:shown?exposure.exposureId:null,patternVisible:shown,
-      patternId:shown?exposure.patternId:null,patternVersion:shown?S.getPatterns?.().find(p=>p.id===exposure.patternId)?.version??null:null,
-      configKey:shown?exposure.configKey:null,frame:shown&&Number.isFinite(st.frame)?st.frame:null,
+      visitId:C.patternExposure?.visitId||null,exposureId:shown&&!synthetic?exposure.exposureId:null,patternVisible:shown,
+      patternId:shown?(synthetic?st.patternId:exposure.patternId):null,patternVersion:shown?S.getPatterns?.().find(p=>p.id===(synthetic?st.patternId:exposure.patternId))?.version??null:null,
+      configKey:shown?(synthetic?st.configKey:exposure.configKey):null,frame:shown&&Number.isFinite(st.frame)?st.frame:null,
       config:shown?JSON.parse(JSON.stringify(st.config)):null,
       view:protectedScreen?'protected':document.hidden?'background':document.getElementById('st34Layer')&&!document.getElementById('st34Layer').classList.contains('hidden')?'overlay':st?.view||null};
   };
