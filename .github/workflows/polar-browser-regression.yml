@@ -69,6 +69,20 @@ jobs:
             const stereo=root.getByRole('button',{name:'Стереопара',exact:true}).first();
             await stereo.click({timeout:5000});
             assert.equal(await stereo.getAttribute('aria-pressed'),'true');
+            const metrics=await page.evaluate(async()=>{
+              const frames=[];let prev=performance.now();const start=prev;
+              const heapBefore=performance.memory?.usedJSHeapSize??null;
+              await new Promise(resolve=>{function tick(t){frames.push(t-prev);prev=t;if(t-start>=5000)resolve();else requestAnimationFrame(tick)}requestAnimationFrame(tick)});
+              const sorted=frames.slice().sort((a,b)=>a-b);
+              return {fps:frames.length*1000/(prev-start),p95FrameMs:sorted[Math.floor(sorted.length*.95)],heapBefore,heapAfter:performance.memory?.usedJSHeapSize??null};
+            });
+            console.log('Polar rendering metrics',JSON.stringify(metrics));
+            assert.ok(metrics.fps>0);
+            await root.locator('details').first().evaluate(el=>el.open=true);
+            const sound=root.getByRole('slider',{name:'Хронология звука',exact:true});
+            await sound.evaluate(el=>{el.value='250';el.dispatchEvent(new Event('input',{bubbles:true}))});
+            const audio=root.getByRole('button',{name:/Воспроизвести звук/});
+            await audio.waitFor({state:'visible'});
             await demo.click({timeout:5000});
             assert.equal(await demo.getAttribute('aria-pressed'),'false');
             await page.waitForTimeout(3000);
