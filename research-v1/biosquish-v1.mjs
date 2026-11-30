@@ -1,4 +1,4 @@
-import {createBioGpuStrokes,packBioArchive} from './bio-gpu-projection.mjs';
+import {createBioGpuStrokes,createBioArchiveBuffer} from './bio-gpu-projection.mjs';
 export function* ecgExtrema(limit,stride,read){
  for(let start=0;start<=limit;start+=stride){
  let group=[];const flush=()=>{if(!group.length)return [];let min=group[0],max=min;for(const p of group){if(p[1]<min[1])min=p;if(p[1]>max[1])max=p}const out=[...new Map([group[0],min,max,group.at(-1)].map(p=>[p[0],p])).values()].sort((a,b)=>a[0]-b[0]);group=[];return out};
@@ -149,11 +149,19 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  function gpuArchive(c,g,orbits,points,start,old,stride,batch,cut,paintColor,view){
  if(!globalThis.SETKA_BIO_GPU_EXPERIMENT||view.overview||old<=start)return false;
  let state=gpuArchives.get(c);try{
- if(!state){const surface=document.createElement('canvas'),renderer=createBioGpuStrokes(surface);if(!renderer)return false;state={surface,renderer,key:''};gpuArchives.set(c,state)}
+ if(!state){const surface=document.createElement('canvas'),renderer=createBioGpuStrokes(surface);if(!renderer)return false;state={surface,renderer,key:'',geometry:createBioArchiveBuffer(),packed:null};gpuArchives.set(c,state)}
  const {surface,renderer}=state;if(surface.width!==c.width||surface.height!==c.height){surface.width=c.width;surface.height=c.height}
  const colors=[];for(let b=start;b<old;b+=batch){const e=Math.min(old,b+batch),rgb=paintColor((orbits[b].t+orbits[e-1].t+orbits[e-1].d)/2).match(/\d+/g).map(x=>Number(x)/255);for(let i=b;i<e;i++)colors[i]=[...rgb,1]}
- const key=JSON.stringify([view.epoch,start,old,stride,orbits.slice(start,old).map(o=>[o.t,o.d,o.h,o.u]),colors]);
- if(state.key!==key){const packed=packBioArchive(orbits,points,{start,stop:old,stride,color:(o,i)=>colors[i]});if(!renderer.upload(packed.vertices,packed.batches))throw Error('GPU upload failed');state.key=key}
+ const {entries,built}=state.geometry.update(orbits,points,{start,stop:old,stride,epoch:view.epoch});
+ const previous=state.packed;
+ if(!previous||built||previous.entries.length!==entries.length||entries.some((e,i)=>e!==previous.entries[i])){
+ const vertices=new Float32Array(entries.reduce((n,e)=>n+e.vertices.length,0)),batches=[];let offset=0;
+ for(const e of entries){vertices.set(e.vertices,offset);batches.push({start:offset/3,count:e.vertices.length/3});offset+=e.vertices.length}
+ state.packed={entries,vertices,batches};state.key='';
+ }
+ const key=JSON.stringify(colors.slice(start,old));
+ if(state.key!==key){const {vertices,batches}=state.packed;if(!renderer.upload(vertices,batches.map((b,i)=>({...b,color:colors[start+i]}))))throw Error('GPU upload failed');state.key=key}
+
  if(!renderer.draw({...view,views:[{origin:view.origin,rotation:view.rotation,left:view.left,right:view.right}]}))throw Error('GPU draw failed');g.drawImage(surface,0,0,view.width,view.height);return true;
  }catch(e){state?.renderer.dispose();gpuArchives.delete(c);return false}
  }
