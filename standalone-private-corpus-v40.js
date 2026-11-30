@@ -20,7 +20,7 @@
   function scopeMatches(s){const owner=window.SetkaDataScopeV1?.id;return !owner||!!s?.testerId&&owner==="tester:"+String(s.testerId)}
   function sameSession(token){return !pageClosing&&session()?.token===token}
   function did(){return C.sandbox?.deviceId||null}
-  function stateFingerprint(d={}){return digest([(d.symptoms||[]).map(x=>[x.id,x.name,x.active,x.lastIntensity,x.updatedAt,x.createdAt]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),(d.checkins||[]).map(x=>[x.id,x.symptomId,x.intensity,x.phase,x.observedAt,x.sessionId]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);}
+  function stateFingerprint(d={}){return digest([(d.symptoms||[]).map(x=>[x.id,x.name,x.active,x.lastIntensity,x.updatedAt,x.createdAt]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),(d.checkins||[]).map(x=>[x.id,x.symptomId,x.intensity,x.phase,x.observedAt,x.sessionId,x.contextRef,x.updatedAt]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);}
   function status(){
     let value=lastStatus;try{value=value||JSON.parse(localStorage.getItem(STATUS_KEY)||"null")}catch(_){}
     const token=session()?.token||null;
@@ -125,7 +125,7 @@
     // Event-count heuristics alone cannot detect these changes reliably (not all
     // in-place mutations append events or survive capped event history).
     const symptomsDigest=digest((d.symptoms||[]).map(v=>[v.id,v.name,v.active,v.lastIntensity,v.updatedAt,v.createdAt]));
-    const checkinsDigest=digest((d.checkins||[]).map(v=>[v.id,v.symptomId,v.intensity,v.phase,v.observedAt,v.sessionId]));
+    const checkinsDigest=digest((d.checkins||[]).map(v=>[v.id,v.symptomId,v.intensity,v.phase,v.observedAt,v.sessionId,v.contextRef,v.updatedAt]));
     return [d.version||34,s.length,sessionsDigest,n.length,notesDigest,
       (d.symptoms||[]).length,symptomsDigest,(d.checkins||[]).length,checkinsDigest,
       e.length,last(e).id||"",x.length,last(x).exposureId||"",last(x).durationMs||0,
