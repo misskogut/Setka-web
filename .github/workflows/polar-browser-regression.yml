@@ -79,14 +79,23 @@ jobs:
               return {fps:frames.length*1000/(prev-start),p95FrameMs:sorted[Math.floor(sorted.length*.95)],heapBefore,heapAfter:performance.memory?.usedJSHeapSize??null};
             });
             console.log('Polar rendering metrics',JSON.stringify(metrics));
+            const cdp=await page.context().newCDPSession(page);
+            await cdp.send('Profiler.enable');
+            await cdp.send('Profiler.setSamplingInterval',{interval:1000});
             const soak=[];
             for(let i=0;i<5;i++){
               await page.waitForTimeout(60000);
+              await cdp.send('Profiler.start');
               const sample=await page.evaluate(async()=>{
                 const start=performance.now();let frames=0,maxGap=0,last=start;
                 await new Promise(resolve=>{function tick(t){frames++;maxGap=Math.max(maxGap,t-last);last=t;if(t-start>=2000)resolve();else requestAnimationFrame(tick)}requestAnimationFrame(tick)});
                 return {fps:frames*1000/(last-start),maxGap,heap:performance.memory?.usedJSHeapSize??null};
               });
+              const {profile}=await cdp.send('Profiler.stop');
+              const nodes=new Map(profile.nodes.map(n=>[n.id,n]));
+              const totals=new Map();
+              for(const id of profile.samples||[]){const f=nodes.get(id)?.callFrame;if(!f)continue;const key=(f.functionName||'(anonymous)')+' '+f.url+':'+(f.lineNumber+1);totals.set(key,(totals.get(key)||0)+1)}
+              console.log('Polar CPU profile minute '+(i+1),JSON.stringify([...totals].sort((a,b)=>b[1]-a[1]).slice(0,20)));
               const before=Date.now();
               const prior=await stereo.getAttribute('aria-pressed');
               await stereo.click({timeout:5000});
