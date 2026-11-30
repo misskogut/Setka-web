@@ -161,7 +161,10 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  const key=[view.epoch,start,old,batch,stride].join(':');
  if(state.key!==key){const {batches}=state.packed;const timed=batches.map((item,i)=>{const b=start+Math.floor(i/batch)*batch,e=Math.min(old,b+batch),time=((orbits[b].t+orbits[e-1].t+orbits[e-1].d)/2-view.first)/1000;return {...item,color:[time,0,0,1]}});if(!renderer.uploadColors(timed))throw Error('GPU upload failed');state.key=key}
 
- if(!renderer.draw({...view,timeColor:true,clock:(cut-view.first)/1000,views:[{origin:view.origin,rotation:view.rotation,left:view.left,right:view.right}]}))throw Error('GPU draw failed');g.drawImage(surface,0,0,view.width,view.height);return true;
+ const stereo=view.eyes===2,ew=view.width/view.eyes;
+ const views=stereo?[{origin:view.origin,rotation:view.rotation,left:view.left,right:view.right},{origin:[view.origin[0]+ew,view.origin[1]],rotation:[view.rotation[0]*Math.cos(.13)-view.rotation[1]*Math.sin(.13),view.rotation[1]*Math.cos(.13)+view.rotation[0]*Math.sin(.13)],left:ew,right:view.width}]:[{origin:view.origin,rotation:view.rotation,left:view.left,right:view.right}];
+ if(!stereo||view.left===0){state.stereoReady=false;if(!renderer.draw({...view,timeColor:true,clock:(cut-view.first)/1000,views}))throw Error('GPU draw failed');state.stereoReady=stereo}else if(!state.stereoReady)return false;
+ g.drawImage(surface,0,0,view.width,view.height);return true;
  }catch(e){state?.renderer?.dispose();gpuArchives.set(c,{failed:true});return false}
  }
 const canvasPaint=new WeakMap(),ecgArchiveGeometry=new Map();let ecgArchiveEpoch='';const ecgPacketIds=new WeakMap();let ecgPacketSerial=0;
