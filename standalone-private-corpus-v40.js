@@ -100,7 +100,8 @@
     const cycleContract=window.SETKA_ALMA_CYCLE_CONTRACT_V1,owner=cycleOwner();
     const cycle=cycleContract?.merge(d.settings?.almaCycleV1,payload.settings?.almaCycleV1,owner);
     const deleted=C.mergeNoteDeletions?.(d.settings,payload.settings)||{...(payload.settings?.noteDeletionsV1||{}),...(d.settings?.noteDeletionsV1||{})};
-    d.settings={...cycleSettings(payload.settings),...cycleSettings(d.settings),noteDeletionsV1:deleted};
+    const demos=new Map();for(const x of [...(Array.isArray(payload.settings?.bioDemoArchiveV1)?payload.settings.bioDemoArchiveV1:[]),...(Array.isArray(d.settings?.bioDemoArchiveV1)?d.settings.bioDemoArchiveV1:[])]){if(!x?.id||x.synthetic!==true||x.sourceType!=='synthetic_bio_demo'||!Number.isFinite(x.start)||!Number.isFinite(x.end)||x.end<x.start||!Array.isArray(x.events)||x.events.length>3601)continue;const old=demos.get(x.id);if(!old||x.end>=old.end)demos.set(x.id,x)}
+    d.settings={...cycleSettings(payload.settings),...cycleSettings(d.settings),noteDeletionsV1:deleted,bioDemoArchiveV1:[...demos.values()].sort((a,b)=>a.start-b.start)};
     d.notes=C.filterDeletedNotes?C.filterDeletedNotes(d.notes,deleted):d.notes.filter(n=>!Object.prototype.hasOwnProperty.call(deleted,String(n.id)));
     const sharedCycle=cycleContract?.cloud(cycle,owner);
     if(sharedCycle){d.settings.almaCycleV1=sharedCycle;window.SETKA_ALMA_CYCLE_LINK_V1?.receive(sharedCycle);}
