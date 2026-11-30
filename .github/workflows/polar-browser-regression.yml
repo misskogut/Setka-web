@@ -2,6 +2,8 @@ name: Polar browser regression
 on:
   push:
     branches: [polar]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
