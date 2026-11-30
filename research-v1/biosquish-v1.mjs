@@ -157,10 +157,10 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  if(!previous||built||previous.entries.length!==entries.length||entries.some((e,i)=>e!==previous.entries[i])){
  const vertices=new Float32Array(entries.reduce((n,e)=>n+e.vertices.length,0)),batches=[];let offset=0;
  for(const e of entries){vertices.set(e.vertices,offset);batches.push({start:offset/3,count:e.vertices.length/3});offset+=e.vertices.length}
- state.packed={entries,vertices,batches};state.key='';
+ if(!renderer.uploadGeometry(vertices,batches))throw Error('GPU geometry upload failed');state.packed={entries,vertices,batches};state.key='';
  }
  const key=JSON.stringify(colors.slice(start,old));
- if(state.key!==key){const {vertices,batches}=state.packed;if(!renderer.upload(vertices,batches.map((b,i)=>({...b,color:colors[start+i]}))))throw Error('GPU upload failed');state.key=key}
+ if(state.key!==key){const {vertices,batches}=state.packed;if(!renderer.uploadColors(batches.map((b,i)=>({...b,color:colors[start+i]}))))throw Error('GPU upload failed');state.key=key}
 
  if(!renderer.draw({...view,views:[{origin:view.origin,rotation:view.rotation,left:view.left,right:view.right}]}))throw Error('GPU draw failed');g.drawImage(surface,0,0,view.width,view.height);return true;
  }catch(e){state?.renderer.dispose();gpuArchives.delete(c);return false}
