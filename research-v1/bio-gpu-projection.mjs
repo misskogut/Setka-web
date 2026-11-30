@@ -89,3 +89,16 @@ export function packBioStrokeInstances(vertices,batches){
  out.set(vertices.subarray(i*3,i*3+6),k);out.set(b.colors?.[i-b.start]||b.color,k+6);out.set(b.colors?.[i-b.start+1]||b.color,k+10);k+=14;
  }return out;
 }
+
+ // Incremental archive geometry, independent of camera and color.
+export function createBioArchiveBuffer(){
+ let entries=[],stride=0,epoch=null;
+ return {update(orbits,points,{start=0,stop=orbits.length,stride:nextStride=1,epoch:nextEpoch=null}={}){
+ if(!Number.isInteger(nextStride)||nextStride<1)throw Error('Invalid stride');
+ if(epoch!==nextEpoch||stride!==nextStride){entries=[];epoch=nextEpoch;stride=nextStride}
+ let built=0;const next=[];
+ for(let i=start;i<stop;i++){const o=orbits[i],key=[i,o.t,o.d,o.h,o.u].join(':');let e=entries[i-start];
+ if(!e||e.key!==key){const p=points(o),m=Math.floor(o.u*192),n=Math.floor(m/stride)+1+(m%stride?1:0),vertices=new Float32Array(n*3);let k=0;const add=j=>{vertices[k++]=p[j*4+3];vertices[k++]=p[j*4+1];vertices[k++]=i+j/192};for(let j=0;j<=m;j+=stride)add(j);if(m%stride)add(m);e={key,vertices};built++}next.push(e)}
+ entries=next;return {entries,built};
+ },clear(){entries=[];epoch=null;stride=0}};
+}
