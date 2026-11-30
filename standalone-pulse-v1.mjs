@@ -1,4 +1,4 @@
-import {createBioPanel} from './research-v1/biosquish-v1.mjs?v=20261201-ecg-budget';
+import {createBioPanel} from './research-v1/biosquish-v1.mjs?v=20261201-orbit-stroke';
 import {createPolarExperiment} from './research-v1/polar-experiment-v1.mjs';
 import {parseHeartRateMeasurement,realHeartRates,isRealPhysio} from './research-v1/physiology.mjs?v=1.4.0';
 
