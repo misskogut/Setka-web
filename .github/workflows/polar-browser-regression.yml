@@ -77,6 +77,24 @@ jobs:
               return {fps:frames.length*1000/(prev-start),p95FrameMs:sorted[Math.floor(sorted.length*.95)],heapBefore,heapAfter:performance.memory?.usedJSHeapSize??null};
             });
             console.log('Polar rendering metrics',JSON.stringify(metrics));
+            const soak=[];
+            for(let i=0;i<5;i++){
+              await page.waitForTimeout(60000);
+              const sample=await page.evaluate(async()=>{
+                const start=performance.now();let frames=0,maxGap=0,last=start;
+                await new Promise(resolve=>{function tick(t){frames++;maxGap=Math.max(maxGap,t-last);last=t;if(t-start>=2000)resolve();else requestAnimationFrame(tick)}requestAnimationFrame(tick)});
+                return {fps:frames*1000/(last-start),maxGap,heap:performance.memory?.usedJSHeapSize??null};
+              });
+              const before=Date.now();
+              const prior=await stereo.getAttribute('aria-pressed');
+              await stereo.click({timeout:5000});
+              assert.notEqual(await stereo.getAttribute('aria-pressed'),prior);
+              soak.push({...sample,minute:i+1,interactionMs:Date.now()-before});
+            }
+            console.log('Polar five-minute soak',JSON.stringify(soak));
+            assert.ok(soak.every(x=>x.fps>0));
+            assert.equal(await demo.getAttribute('aria-pressed'),'true');
+
             assert.ok(metrics.fps>0);
             await root.locator('details').first().evaluate(el=>el.open=true);
             const sound=root.getByRole('slider',{name:'Хронология звука',exact:true});
