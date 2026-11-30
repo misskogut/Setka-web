@@ -68,3 +68,16 @@ uniform bool glow;
 out vec4 pixel;
 void main(){float a=glow?exp(-4.0*edge*edge):1.0-smoothstep(0.75,1.0,abs(edge));pixel=vec4(ink.rgb,ink.a*a);}
 `;
+
+export function createBioGpuStrokes(canvas){
+ const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)return null;
+ const compile=(type,src)=>{const shader=gl.createShader(type);gl.shaderSource(shader,src);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){const error=gl.getShaderInfoLog(shader);gl.deleteShader(shader);throw Error(error)}return shader};
+ const vs=compile(gl.VERTEX_SHADER,BIO_STROKE_VERTEX),fs=compile(gl.FRAGMENT_SHADER,BIO_STROKE_FRAGMENT),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);if(!gl.getProgramParameter(program,gl.LINK_STATUS)){const error=gl.getProgramInfoLog(program);gl.deleteProgram(program);throw Error(error)}
+ const vao=gl.createVertexArray(),buffer=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ for(const [index,size,offset] of [[0,3,0],[1,3,12],[2,2,24],[3,4,32]]){gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,size,gl.FLOAT,false,48,offset)}
+ const u=Object.fromEntries(['viewport','origin','rotation','tilt','scale','angularStep','step','center','history','width','glow'].map(n=>[n,gl.getUniformLocation(program,n)]));let count=0,disposed=false;
+ return {upload(vertices,batches){if(disposed||gl.isContextLost())return false;const data=packBioStrokeSegments(vertices,batches);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);count=data.length/12;return true},
+ draw({width,height,origin,rotation,tilt,scale,angularStep,step,center,history=false,views=null,lineWidth=1.5,glowWidth=0}){if(disposed||gl.isContextLost())return false;gl.viewport(0,0,canvas.width,canvas.height);gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);gl.bindVertexArray(vao);gl.uniform2f(u.viewport,width,height);gl.uniform2fv(u.tilt,tilt);gl.uniform1f(u.scale,scale);gl.uniform1f(u.angularStep,angularStep);gl.uniform1f(u.step,step);gl.uniform1f(u.center,center);gl.uniform1i(u.history,history?1:0);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.SCISSOR_TEST);
+ for(const view of views||[{origin,rotation,left:0,right:width}]){const left=Math.round(view.left/width*canvas.width),right=Math.round(view.right/width*canvas.width);gl.scissor(left,0,right-left,canvas.height);gl.uniform2fv(u.origin,view.origin);gl.uniform2fv(u.rotation,view.rotation);if(glowWidth>0){gl.uniform1i(u.glow,1);gl.uniform1f(u.width,glowWidth);gl.drawArrays(gl.TRIANGLES,0,count)}gl.uniform1i(u.glow,0);gl.uniform1f(u.width,lineWidth);gl.drawArrays(gl.TRIANGLES,0,count)}gl.disable(gl.SCISSOR_TEST);return true},
+ dispose(){if(disposed)return;disposed=true;gl.deleteBuffer(buffer);gl.deleteVertexArray(vao);gl.deleteProgram(program)}};
+}
