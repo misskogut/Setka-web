@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {PMD} from '../research-v1/polar-h10.mjs';
 import {createPulseController} from '../standalone-pulse-v1.mjs';
 import {parseHeartRateMeasurement,physioKind,relatePhysio,pulseByConfiguration} from '../research-v1/physiology.mjs';
 import {buildData} from '../research-v1/model.mjs';
@@ -13,7 +14,7 @@ function fixture({requestError,connectGate}={}){
   const device=new EventTarget();device.id='fixture-only';device.name='Изолированный датчик';
   device.gatt={connect:async()=>{if(connectGate)await connectGate;return {getPrimaryService:async service=>{assert.equal(service,'heart_rate');return {getCharacteristic:async name=>{assert.equal(name,'heart_rate_measurement');return characteristic}}}}},disconnect:()=>{}};
   const data={physio:{samples:records,sources:[]}};
-  const bluetooth={requestDevice:async options=>{requests++;assert.deepEqual(options,{filters:[{services:['heart_rate']}]});if(requestError)throw requestError;return device}};
+  const bluetooth={requestDevice:async options=>{requests++;assert.deepEqual(options,{filters:[{services:['heart_rate']}],optionalServices:['battery_service',PMD]});if(requestError)throw requestError;return device}};
   const C={id:prefix=>`${prefix}-${++counter}`,getData:()=>data,addPhysioSample:x=>records.push(x),save:()=>{},recordEvent:(...args)=>events.push(args)};
   const controller=createPulseController({C,bluetooth,now:()=>clock,context:()=>({sessionId:'s1',visitId:'v1',exposureId:'e1',patternVisible:true,patternId:'rgb-glitch-rings',configKey:'exact-key',frame:123.5,phase:'measured'})});
   const send=bytes=>{characteristic.value=packet(bytes);characteristic.dispatchEvent(new Event('characteristicvaluechanged'))};
