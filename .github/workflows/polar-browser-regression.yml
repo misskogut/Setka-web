@@ -46,6 +46,31 @@ jobs:
             assert.ok(result.extrema.some(x=>x[1]===100));
             assert.ok(result.extrema.some(x=>x[1]===-90));
             assert.ok(result.extrema.some(x=>x[1]===null));
+            // Isolated panel integration, independent of navigation and user accounts.
+            await page.goto('http://127.0.0.1:8765/research-v1/biosquish-v1.mjs');
+            await page.goto('http://127.0.0.1:8765/standalone-v34.html');
+            await page.evaluate(async()=>{
+              const {createBioPanel}=await import('/research-v1/biosquish-v1.mjs');
+              const data={physio:{samples:[]},settings:{}};
+              const C={getData:()=>data,noteStatePicker:()=>document.createElement('div'),save:()=>{},whenSaved:()=>Promise.resolve(),recordEvent:()=>{},getActiveSession:()=>null,id:()=>String(Date.now()),localOffset:()=>0};
+              const root=document.createElement('div');
+              root.id='polar-test-root';
+              root.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#111;overflow:auto';
+              const p=createBioPanel(C);
+              root.append(p.demoButton,p.panel,p.historyPanel,p.sessionsPanel);
+              document.body.append(root);
+              p.start();
+            });
+            const root=page.locator('#polar-test-root');
+            const demo=root.getByRole('button',{name:'Демо',exact:true});
+            await demo.click({timeout:5000});
+            await page.waitForTimeout(5000);
+            assert.equal(await demo.getAttribute('aria-pressed'),'true');
+            const stereo=root.getByRole('button',{name:'Стереопара',exact:true}).first();
+            await stereo.click({timeout:5000});
+            assert.equal(await stereo.getAttribute('aria-pressed'),'true');
+            await demo.click({timeout:5000});
+            assert.equal(await demo.getAttribute('aria-pressed'),'false');
             await page.waitForTimeout(3000);
             assert.deepEqual(errors,[]);
           } finally {await browser.close()}
