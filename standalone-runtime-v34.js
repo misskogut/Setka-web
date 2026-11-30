@@ -67,7 +67,7 @@
     return exposure;
   }
   function openExposure(reason="state",state=Setka.getState?.()){
-    const st=canonicalState(state),covered=document.getElementById("st34Layer")&&!document.getElementById("st34Layer").classList.contains("hidden");if(document.hidden||covered||document.getElementById("instructionsModal")?.classList.contains("open")||!st){closeExposure(reason);return}
+    if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__){closeExposure('synthetic-demo');return}const st=canonicalState(state),covered=document.getElementById("st34Layer")&&!document.getElementById("st34Layer").classList.contains("hidden");if(document.hidden||covered||document.getElementById("instructionsModal")?.classList.contains("open")||!st){closeExposure(reason);return}
     const s=activeSession(),sessionId=s?.id||null,context=contextOf(s),requestKey=s?.requestKey||null,sessionType=s?(context==="exploration"?"exploration":"outcome"):null;
     if(current&&current.configKey===st.configKey&&current.sessionId===sessionId&&current.context===context)return;
     closeExposure(reason);
