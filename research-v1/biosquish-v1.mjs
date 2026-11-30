@@ -68,7 +68,7 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  }
  function voltage(t,o,u,packets){let l=0,h=packets.length;while(l<h){const m=(l+h)>>1;if(packets[m].end<t)l=m+1;else h=m}const p=packets[l];if(!p)return null;const j=(t-p.end)*.13+p.samples.length-1;if(j<0||j>p.samples.length-1)return null;const k=Math.floor(j),f=j-k;return p.samples[k]*(1-f)+(p.samples[Math.min(k+1,p.samples.length-1)])*f}
  // Monotonic ECG queries reuse the packet cursor; interpolation remains identical.
- function voltageReader(packets){let l=0,last=-Infinity;return t=>{if(t<last)l=0;last=t;while(l<packets.length&&packets[l].end<t)l++;const p=packets[l];if(!p)return null;const j=(t-p.end)*.13+p.samples.length-1;if(j<0||j>p.samples.length-1)return null;const k=Math.floor(j),f=j-k;return p.samples[k]*(1-f)+p.samples[Math.min(k+1,p.samples.length-1)]*f}}
+ function voltageReader(packets){let l=0,last=-Infinity;return t=>{if(t<last){let lo=0,hi=packets.length;while(lo<hi){const m=(lo+hi)>>1;if(packets[m].end<t)lo=m+1;else hi=m}l=lo}last=t;while(l<packets.length&&packets[l].end<t)l++;const p=packets[l];if(!p)return null;const j=(t-p.end)*.13+p.samples.length-1;if(j<0||j>p.samples.length-1)return null;const k=Math.floor(j),f=j-k;return p.samples[k]*(1-f)+p.samples[Math.min(k+1,p.samples.length-1)]*f}}
 
 
  const bioTime=document.createElement('div');bioTime.innerHTML='<input aria-label="Момент сессии" type="range" min="0" max="1000" value="1000" style="width:100%"><div style="display:flex;justify-content:space-between;color:#999;font-size:12px"><span>00:00</span><span data-duration>00:00</span></div>';panel.querySelector('canvas').nextElementSibling.nextElementSibling.after(bioTime);
