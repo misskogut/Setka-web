@@ -139,7 +139,7 @@
     const head=document.createElement("div");
     head.innerHTML=`<div class="st34-note-text">${esc(n.text)}</div>${context.length?`<div class="st34-note-meta">${esc(context.join(" · "))}</div>`:""}`;
     noteActions(card,head,n);
-    card.appendChild(head);
+    card.appendChild(head);if(n.contextRef?.type==="physio_connection"){const link=document.createElement("div");link.className="st34-note-meta";const sec=Math.floor(Math.max(0,Number(n.contextRef.offsetMs)||0)/1000);link.textContent="Пульс · "+Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")+" · "+new Date(n.contextRef.observedAt).toLocaleString();card.appendChild(link);}
     if(C.noteStatePicker){
       const chips=document.createElement("div");chips.className="st34-note-state-chips";
       const row=()=>C.getData().notes.find(x=>String(x.id)===String(n.id))||n;
