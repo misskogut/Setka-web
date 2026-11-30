@@ -148,11 +148,9 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  const archivePaths=new WeakMap();const gpuArchives=new WeakMap();
  function gpuArchive(c,g,orbits,points,start,old,stride,batch,cut,paintColor,view){
  if(!globalThis.SETKA_BIO_GPU_EXPERIMENT||view.overview||old<=start)return false;
- let state=gpuArchives.get(c);try{
- if(!state){const surface=document.createElement('canvas'),renderer=createBioGpuStrokes(surface);if(!renderer)return false;state={surface,renderer,key:'',geometry:createBioArchiveBuffer(),packed:null};gpuArchives.set(c,state)}
+ let state=gpuArchives.get(c);if(state?.failed)return false;try{
+ if(!state){const surface=document.createElement('canvas'),renderer=createBioGpuStrokes(surface);if(!renderer){gpuArchives.set(c,{failed:true});return false}state={surface,renderer,key:'',geometry:createBioArchiveBuffer(),packed:null};gpuArchives.set(c,state)}
  const {surface,renderer}=state;if(surface.width!==c.width||surface.height!==c.height){surface.width=c.width;surface.height=c.height}
- const colors=[];for(let b=start;b<old;b+=batch){const e=Math.min(old,b+batch),time=((orbits[b].t+orbits[e-1].t+orbits[e-1].d)/2-view.first)/1000;for(let i=b;i<e;i++)colors[i]=[time,0,0,1]}
-
  const {entries,built}=state.geometry.update(orbits,points,{start,stop:old,stride,epoch:view.epoch});
  const previous=state.packed;
  if(!previous||built||previous.entries.length!==entries.length||entries.some((e,i)=>e!==previous.entries[i])){
@@ -160,11 +158,11 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  for(const e of entries){vertices.set(e.vertices,offset);batches.push({start:offset/3,count:e.vertices.length/3});offset+=e.vertices.length}
  if(!renderer.uploadGeometry(vertices,batches))throw Error('GPU geometry upload failed');state.packed={entries,vertices,batches};state.key='';
  }
- const key=JSON.stringify(colors.slice(start,old));
- if(state.key!==key){const {vertices,batches}=state.packed;if(!renderer.uploadColors(batches.map((b,i)=>({...b,color:colors[start+i]}))))throw Error('GPU upload failed');state.key=key}
+ const key=[view.epoch,start,old,batch,stride].join(':');
+ if(state.key!==key){const {batches}=state.packed;const timed=batches.map((item,i)=>{const b=start+Math.floor(i/batch)*batch,e=Math.min(old,b+batch),time=((orbits[b].t+orbits[e-1].t+orbits[e-1].d)/2-view.first)/1000;return {...item,color:[time,0,0,1]}});if(!renderer.uploadColors(timed))throw Error('GPU upload failed');state.key=key}
 
  if(!renderer.draw({...view,timeColor:true,clock:(cut-view.first)/1000,views:[{origin:view.origin,rotation:view.rotation,left:view.left,right:view.right}]}))throw Error('GPU draw failed');g.drawImage(surface,0,0,view.width,view.height);return true;
- }catch(e){state?.renderer.dispose();gpuArchives.delete(c);return false}
+ }catch(e){state?.renderer?.dispose();gpuArchives.set(c,{failed:true});return false}
  }
 const canvasPaint=new WeakMap(),ecgArchiveGeometry=new Map();let ecgArchiveEpoch='';const ecgPacketIds=new WeakMap();let ecgPacketSerial=0;
  function ecgArchiveKey(o,limit,stride,packets){let lo=0,hi=packets.length;while(lo<hi){const m=(lo+hi)>>1;if(packets[m].end<o.t)lo=m+1;else hi=m}const ids=[];for(let k=lo;k<packets.length;k++){const p=packets[k];if(!ecgPacketIds.has(p))ecgPacketIds.set(p,++ecgPacketSerial);ids.push(ecgPacketIds.get(p));if(p.end>=o.t+o.d)break}return [o.t,o.d,o.h,limit,stride,...ids].join(':')}
