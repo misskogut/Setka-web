@@ -94,7 +94,7 @@ jobs:
               soak.push({...sample,minute:i+1,interactionMs:Date.now()-before});
             }
             console.log('Polar five-minute soak',JSON.stringify(soak));
-            assert.ok(soak.every(x=>x.fps>0));
+            assert.ok(soak.every(x=>x.fps>=30 && x.interactionMs<=1000), 'Performance regression: '+JSON.stringify(soak));
             assert.equal(await demo.getAttribute('aria-pressed'),'true');
 
             assert.ok(metrics.fps>0);
