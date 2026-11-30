@@ -112,13 +112,13 @@ export function packBioColors(batches){const out=new Float32Array(batches.reduce
 
  // ECG geometry is already sampled by the signal-preserving CPU pipeline.
  // Keep each side and each uninterrupted run separate.
-export function packBioEcgArchive(entries){
+export function packBioEcgArchive(entries,position=(index,u)=>index+u){
  const vertices=[],batches=[];
  for(const {index,geometry,color=[86/255,230/255,212/255,1]} of entries){
   for(const side of [-1,1]){
    let start=vertices.length/3;
    const flush=()=>{const count=vertices.length/3-start;if(count>=2)batches.push({start,count,color});else vertices.length=start*3;start=vertices.length/3};
-   for(const p of geometry){if(!p){flush();continue}const [u,x,y]=p;if(!Number.isFinite(u)||!Number.isFinite(x)||!Number.isFinite(y)){flush();continue}vertices.push(side*x,y,index+u)}
+   for(const p of geometry){if(!p){flush();continue}const [u,x,y]=p;if(!Number.isFinite(u)||!Number.isFinite(x)||!Number.isFinite(y)){flush();continue}vertices.push(side*x,y,position(index,u))}
    flush();
   }
  }
