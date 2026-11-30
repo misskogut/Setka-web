@@ -148,6 +148,8 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  function points(o){if(cacheFirst!==first){cache.clear();cacheFirst=first}const key=o.t+':'+o.h;let p=cache.get(key);if(p)return p;const A=heart(0),r=72/o.h;p=new Float32Array(193*4);for(let j=0;j<=192;j++){const u=j/192,q=heart(u),x=(q[0]-A[0])*r,y=(q[1]-A[1])*r+A[1]+.78,a=(o.t+u*o.d-first)*Math.PI/180000;p.set([x*Math.cos(a),y,x*Math.sin(a),x],j*4)}if(cache.size>=MAX_GEOMETRY_CACHE)cache.delete(cache.keys().next().value);cache.set(key,p);return p}
  function color(t,cut){const v=BIO_VISUAL,q=Math.exp(-Math.max(0,cut-t)/3300),s=Math.pow(Math.max(0,Math.min(1,(t-first)/Math.max(1,cut-first))),v.curve)*v.gradient,f=s+(1-s)*q**.65,h=q**3.5;return 'rgb('+v.cold.map((x,i)=>Math.round((x*v.floor*(1-f)+v.hot[i]*f)*(1-h)+[255,245,235][i]*h)).join(',')+')'}
  const archivePaths=new WeakMap();const gpuArchives=new WeakMap();
+ function hideGpuLayer(c){const state=gpuArchives.get(c);if(state?.surface)state.surface.style.visibility='hidden';}
+ function mountGpuLayer(c,surface){if(surface.parentNode)return;const wrap=document.createElement('div');wrap.style.cssText='position:relative;width:100%;isolation:isolate;background:#090710';c.before(wrap);wrap.append(surface,c);surface.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0';c.style.position='relative';c.style.zIndex='1';c.style.background='transparent';surface.setAttribute('aria-hidden','true');}
  function gpuArchive(c,g,orbits,points,start,old,stride,batch,cut,paintColor,view){
  if(!globalThis.SETKA_BIO_GPU_EXPERIMENT||view.overview||old<=start)return false;
  let state=gpuArchives.get(c);if(state?.failed)return false;try{
@@ -166,8 +168,8 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  const stereo=view.eyes===2,ew=view.width/view.eyes;
  const views=stereo?[{origin:view.origin,rotation:view.rotation,left:view.left,right:view.right},{origin:[view.origin[0]+ew,view.origin[1]],rotation:[view.rotation[0]*Math.cos(.13)-view.rotation[1]*Math.sin(.13),view.rotation[1]*Math.cos(.13)+view.rotation[0]*Math.sin(.13)],left:ew,right:view.width}]:[{origin:view.origin,rotation:view.rotation,left:view.left,right:view.right}];
  if(!stereo||view.left===0){state.stereoReady=false;if(!renderer.draw({...view,timeColor:true,clock:(cut-view.first)/1000,views}))throw Error('GPU draw failed');state.stereoReady=stereo}else if(!state.stereoReady)return false;
- g.drawImage(surface,0,0,view.width,view.height);return true;
- }catch(e){state?.renderer?.dispose();gpuArchives.set(c,{failed:true});return false}
+ const fresh=!surface.parentNode;mountGpuLayer(c,surface);if(fresh)g.clearRect(0,0,view.width,view.height);surface.style.visibility='visible';return true;
+ }catch(e){hideGpuLayer(c);state?.renderer?.dispose();gpuArchives.set(c,{failed:true});return false}
  }
 const canvasPaint=new WeakMap(),ecgArchiveGeometry=new Map();let ecgArchiveEpoch='';const ecgPacketIds=new WeakMap();let ecgPacketSerial=0;
  function ecgArchiveKey(o,limit,stride,packets){let lo=0,hi=packets.length;while(lo<hi){const m=(lo+hi)>>1;if(packets[m].end<o.t)lo=m+1;else hi=m}const ids=[];for(let k=lo;k<packets.length;k++){const p=packets[k];if(!ecgPacketIds.has(p))ecgPacketIds.set(p,++ecgPacketSerial);ids.push(demo?ecgPacketIds.get(p):JSON.stringify([p.end,p.samples]));if(p.end>=o.t+o.d)break}return [o.t,o.d,o.h,limit,stride,...ids].join(':')}
@@ -175,7 +177,7 @@ const canvasPaint=new WeakMap(),ecgArchiveGeometry=new Map();let ecgArchiveEpoch
  if(!c.isConnected||!c.getClientRects().length)return;const rect=c.getBoundingClientRect();if(rect.bottom<0||rect.top>innerHeight||rect.right<0||rect.left>innerWidth)return;const stamp=[first,end,Math.floor(cut/16),cam.a,cam.b,cam.z,cam.x,cam.y,visible.pulse,visible.ecg,pair,String(density),selectedObservation?.id,c.clientWidth,c.clientHeight].join('|');if(canvasPaint.get(c)===stamp)return;canvasPaint.set(c,stamp);
  const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
  const d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
- const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#090710';g.fillRect(0,0,w,h);if(!orbits.length){g.fillStyle='#999';g.font='13px system-ui';g.textAlign='center';g.fillText('Ожидаем измерения пульса',w/2,h/2);return}
+ const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);hideGpuLayer(c);g.clearRect(0,0,w,h);if(!globalThis.SETKA_BIO_GPU_EXPERIMENT||!c.parentElement?.style.isolation){g.fillStyle='#090710';g.fillRect(0,0,w,h)}if(!orbits.length){g.fillStyle='#999';g.font='13px system-ui';g.textAlign='center';g.fillText('Ожидаем измерения пульса',w/2,h/2);return}
  const eyes=pair&&!history?2:1;let lo=0,hi=orbits.length;while(lo<hi){const m=(lo+hi)>>1;if(orbits[m].t<cut)lo=m+1;else hi=m}const overview=history&&(c===timelineCanvas||c===expandedCanvas);const count=overview?orbits.length:lo;if(!count)return;const drawCut=overview?end:cut;
  const last=orbits[count-1],progress=count-1+Math.min(last.u,Math.max(0,(drawCut-last.t)/last.d)),natural=Math.max(2.5,15*cam.z/1.75)*(.8+density[1]*.065),minStep=2.5+density[1]*.055,free=natural/Math.sqrt(1+(progress*natural/(w*.76))**2),step=overview?Math.max(.001,w*.76/Math.max(1,progress)):smoothMax(free,minStep,.65),travel=overview?0:smoothMax(0,progress*step-w*.76,w*.06),center=progress/2+travel/(2*step);
  const angularStart=.5+density[0]*.3,angularFloor=.1+density[0]*.035,angularStep=smoothMax(angularStart/Math.sqrt(1+(progress*angularStart/180)**2),angularFloor,.1)*Math.PI/180;
