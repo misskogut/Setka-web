@@ -109,3 +109,18 @@ export function createBioArchiveBuffer(){
 
 export function packBioGeometry(vertices,batches){const out=new Float32Array(batches.reduce((n,b)=>n+Math.max(0,b.count-1),0)*6);let k=0;for(const b of batches)for(let i=b.start;i<b.start+b.count-1;i++){out.set(vertices.subarray(i*3,i*3+6),k);k+=6}return out}
 export function packBioColors(batches){const out=new Float32Array(batches.reduce((n,b)=>n+Math.max(0,b.count-1),0)*8);let k=0;for(const b of batches)for(let i=0;i<b.count-1;i++){out.set(b.colors?.[i]||b.color,k);out.set(b.colors?.[i+1]||b.color,k+4);k+=8}return out}
+
+ // ECG geometry is already sampled by the signal-preserving CPU pipeline.
+ // Keep each side and each uninterrupted run separate.
+export function packBioEcgArchive(entries){
+ const vertices=[],batches=[];
+ for(const {index,geometry,color=[86/255,230/255,212/255,1]} of entries){
+  for(const side of [-1,1]){
+   let start=vertices.length/3;
+   const flush=()=>{const count=vertices.length/3-start;if(count>=2)batches.push({start,count,color});else vertices.length=start*3;start=vertices.length/3};
+   for(const p of geometry){if(!p){flush();continue}const [u,x,y]=p;if(!Number.isFinite(u)||!Number.isFinite(x)||!Number.isFinite(y)){flush();continue}vertices.push(side*x,y,index+u)}
+   flush();
+  }
+ }
+ return {vertices:new Float32Array(vertices),batches};
+}
