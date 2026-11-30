@@ -130,7 +130,7 @@ if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
     if(p.captureId&&!p.active){const e=document.createElement('button');e.className='st-secondary';e.textContent='Экспорт записи JSON';e.onclick=()=>controller.polar.exportCapture().catch(err=>window.alert(String(err?.message||err)));panel.appendChild(e)}
     experiment.render(panel);
   }
-  C.pulse={...controller,supported,render,realHeartRates};
+  C.pulse={...controller,supported,render,realHeartRates,openMoment:ref=>bio.openMoment(ref)};
   setInterval(renderPolar,1000);
   // Retry only when the participant explicitly opted in; server filters by the authenticated owner.
   const syncPolar=()=>{if(polarSession()&&navigator.onLine)void controller.polar.syncCloud()};
