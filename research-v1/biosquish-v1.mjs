@@ -6,10 +6,10 @@ for(const s of segments)for(let j=1;j<=400;j++){const t=j/400,a=1-t,p=[0,1].map(
 const shape=[];let k=1;for(let j=0;j<=4096;j++){const d=j/4096*length;while(k<lut.length-1&&lut[k][2]<d)k++;const a=lut[k-1],b=lut[k],f=(d-a[2])/(b[2]-a[2]||1);shape.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f])}
 export function heart(u){const q=((u+.5)%1+1)%1*4096,i=Math.floor(q),f=q-i,a=shape[i],b=shape[i+1];return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}
 export function smoothMax(a,b,k){const h=Math.max(k-Math.abs(a-b),0)/k;return Math.max(a,b)+h*h*k*.25}
-export function buildOrbits(samples,end,{synthetic=false}={}){
+export function buildOrbits(samples,end,{synthetic=false,start=null,maxCount=1000000}={}){
  const rows=samples.filter(s=>s.metric==='heart_rate'&&(synthetic?s.sourceType==='synthetic_bio_demo'&&s.synthetic===true:s.sourceType==='ble_heart_rate'&&s.synthetic!==true)&&s.quality==='ok'&&Number.isFinite(+s.value)&&+s.value>0&&Number.isFinite(Date.parse(s.observedAt))).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
- const out=[];let t=rows.length?Date.parse(rows[0].observedAt):0,i=0;
- while(i<rows.length&&t<end&&out.length<1000000){
+ const out=[];let t=start??(rows.length?Date.parse(rows[0].observedAt):0),i=0;
+ while(i<rows.length&&t<end&&out.length<maxCount){
  while(i+1<rows.length&&Date.parse(rows[i+1].observedAt)<=t)i++;
  const s=rows[i],at=Date.parse(s.observedAt);
  if(t>=at+15000){if(++i>=rows.length)break;t=Date.parse(rows[i].observedAt);continue}
@@ -90,12 +90,13 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  const next=rows.map(sig);
  const prefix=mode===orbitMode&&next.length>=orbitRows.length&&orbitRows.every((x,i)=>x===next[i]);
  if(prefix&&liveUntil===orbitEnd&&next.length===orbitRows.length&&orbits.length)return;
- // Retain completed beats; rebuild only the tail affected by a new sample or end time.
- if(prefix&&orbits.length&&liveUntil>=orbitEnd&&next.length===orbitRows.length){
- const last=orbits.at(-1);
- if(last.u<1&&liveUntil<=last.t+last.d&&liveUntil<=Date.parse(last.sample.observedAt)+15000){
- orbits[orbits.length-1]={...last,u:Math.min(1,(liveUntil-last.t)/last.d)};
- }else orbits=buildOrbits(rows,liveUntil,{synthetic});
+ if(prefix&&orbits.length&&liveUntil>=orbitEnd){
+ const boundary=Math.min(orbitEnd,next.length>orbitRows.length?Date.parse(rows[orbitRows.length].observedAt):Infinity);
+ let keep=orbits.length;
+ while(keep>0&&(orbits[keep-1].t+orbits[keep-1].d>boundary||orbits[keep-1].u<1))keep--;
+ const start=keep?orbits[keep-1].t+orbits[keep-1].d:first;
+ const tail=buildOrbits(rows,liveUntil,{synthetic,start,maxCount:1000000-keep});
+ orbits.length=keep;for(const o of tail)orbits.push(o);
  }else orbits=buildOrbits(rows,liveUntil,{synthetic});
  orbitRows=next;orbitEnd=liveUntil;orbitMode=mode;
  }
