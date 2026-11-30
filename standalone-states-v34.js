@@ -118,9 +118,9 @@
     let state=(d.symptoms||[]).find(x=>x.id===choice.stateId||x.name?.toLowerCase()===name.toLowerCase());
     if(!state){state={id:id("sym"),name,active:true,lastIntensity:0,createdAt:clock,updatedAt:clock};d.symptoms.push(state)}
     const old=linkedStateRows(d,n).find(x=>x.state.id===state.id);if(old)return old.check;
-    const at=Number.isFinite(Date.parse(n.observedAt))?n.observedAt:clock;
+    const context=n.contextRef?.type==="physio_connection"?n.contextRef:null;const at=Number.isFinite(Date.parse(context?.observedAt))?context.observedAt:Number.isFinite(Date.parse(n.observedAt))?n.observedAt:clock;
     const latest=(d.checkins||[]).filter(x=>x.symptomId===state.id).reduce((max,x)=>Math.max(max,Date.parse(x.observedAt)||0),0);
-    const check={id:id("check"),symptomId:state.id,sessionId:null,phase:"standalone",intensity:v,observedAt:at,localOffsetMinutes:n.localOffsetMinutes??offset};
+    const check={id:id("check"),symptomId:state.id,sessionId:null,phase:"standalone",intensity:v,observedAt:at,localOffsetMinutes:n.localOffsetMinutes??offset,...(context?{contextRef:{...context}}:{})};
     d.checkins.push(check);n.stateCheckinIds=[...(Array.isArray(n.stateCheckinIds)?n.stateCheckinIds:[]),check.id];
     n.updatedAt=clock;
     if(Date.parse(at)>=latest){state.lastIntensity=v;state.updatedAt=clock}
