@@ -125,6 +125,7 @@ function filterDeletedNotes(notes,deleted){
   function elapsed(){return activeSession?Math.max(0,Date.now()-Date.parse(activeSession.startedAt)):0}
   function stateSnapshot(){try{const s=Setka.getState?.(),rect=app.getBoundingClientRect();return s?{view:s.view,libraryPage:s.libraryPage,patternId:s.patternId,patternVersion:s.patternVersion||1,sourceType:s.sourceType,sourceId:s.sourceId,communityId:s.communityId||null,config:s.config?clone(s.config):null,configKey:s.configKey||null,frame:s.frame!=null&&Number.isFinite(Number(s.frame))?Number(s.frame):null,favoriteId:s.favoriteId||null,viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio||1},registryRevision:window.SetkaPatternRegistryV1?.revision?.()||null,configSchemaVersion:2,rendererVersion:"setka-pattern-contract-2",canvasRect:{left:rect.left,top:rect.top,width:rect.width,height:rect.height}}:null}catch(_){return null}}
   function recordEvent(type,payload={},sessionScoped=true,batched=false){
+    if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__)return null;
     const now=Date.now(),sid=sessionScoped?activeSession?.id||null:null;
     const e={id:id("evt"),type,wallAt:new Date(now).toISOString(),sessionId:sid,phase:currentPhase(),tMs:sid?Math.max(0,now-Date.parse(activeSession.startedAt)):null,payload};
     data.events.push(e);if(data.events.length>5000)data.events.splice(0,data.events.length-5000);
