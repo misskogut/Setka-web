@@ -229,7 +229,7 @@ function install(){
  mixer.changed=message=>{if(message)status=message;if(visible)redraw()};
  mixer.moved=()=>{if(visible&&selected==="orbits")orbit.updatePositions()};
  window.SetkaMusicV1={replaySource:id=>tracks.find(t=>t.id===id)?.audio_url||null,catalog:()=>tracks.map(({id,title,name})=>({id,title:title||name||id})),state:()=>({visible,gameOpen:!!gameHost,filter:selected,mode:mixer.mode,speed:mixer.speed,offlineSnapshot:musicSnapshotActive,tracks:tracks.length,active:[...mixer.items.values()].map(s=>({id:s.id,level:s.level,angle:s.angle,radius:s.radius,earlyReflections:s.nativeOnly?0:s.reflections?.length||0,spatialized:!s.nativeOnly,positionSeconds:Number.isFinite(s.el?.currentTime)?s.el.currentTime:null}))}),
-  diagnostics:()=>mixer.diagnostics(),reload,stopAll:()=>mixer.stopAll(),
+  demoLevel:(id,level)=>{const track=tracks.find(t=>t.id===id);if(!track)return false;mixer.change(track,Math.max(0,Math.min(3,Math.round(level))));return true},diagnostics:()=>mixer.diagnostics(),reload,stopAll:()=>mixer.stopAll(),
   openInGame,closeInGame};
  window.dispatchEvent(new Event("setka:music-ready"));
  window.addEventListener("pageshow",()=>{if(visible)reload()});
