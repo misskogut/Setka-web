@@ -125,6 +125,15 @@ jobs:
               soak.push({...sample,minute:i+1,interactionMs:Date.now()-before});
             }
             console.log('Polar five-minute soak',JSON.stringify(soak));
+            if(process.env.BIO_RENDERER==='gpu'){
+              const layers=await root.evaluate(el=>Array.from(el.querySelectorAll('canvas[aria-hidden="true"]')).map(c=>{
+                const front=c.parentElement.querySelector('canvas:not([aria-hidden])');
+                const a=c.getBoundingClientRect(),b=front?.getBoundingClientRect();
+                return {visible:getComputedStyle(c).visibility==='visible',pointer:getComputedStyle(c).pointerEvents,aligned:!!b&&Math.abs(a.x-b.x)<1&&Math.abs(a.y-b.y)<1&&Math.abs(a.width-b.width)<1&&Math.abs(a.height-b.height)<1,gl:!!c.getContext('webgl2')};
+              }));
+              console.log('GPU composited layers',JSON.stringify(layers));
+              assert.ok(layers.some(x=>x.visible&&x.aligned&&x.gl&&x.pointer==='none'),'GPU layer not active or misaligned');
+            }
 
             assert.equal(await demo.getAttribute('aria-pressed'),'true');
 
