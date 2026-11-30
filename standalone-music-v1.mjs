@@ -11,6 +11,7 @@ let musicSnapshotActive=false;
 const mixer=new SetkaMusicMixer();
 // Only real audio playback events are counted; no identifying listener data.
 mixer.onTrackEvent=event=>{
+ if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__)return;
  if(typeof navigator!=="undefined"&&navigator.webdriver===true&&
   typeof location!=="undefined"&&/^(?:misskogut\.github\.io|(?:www\.)?setka-app\.com)$/.test(location.hostname))return;
  // Only the audio element's real "playing" callback can emit a guest
