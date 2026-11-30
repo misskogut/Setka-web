@@ -34,3 +34,37 @@ export function packBioArchive(orbits,points,{start=0,stop=orbits.length,stride=
  }
  return {vertices:new Float32Array(vertices),batches};
 }
+
+// Expand each segment into two triangles in screen space in the vertex shader.
+// Separate segments preserve discontinuities and permit endpoint gradients.
+export function packBioStrokeSegments(vertices,batches){
+ const out=[];
+ for(const b of batches){for(let i=b.start;i<b.start+b.count-1;i++){
+ const a=vertices.subarray(i*3,i*3+3),z=vertices.subarray((i+1)*3,(i+1)*3+3);
+ const c0=b.colors?.[i-b.start]||b.color,c1=b.colors?.[i-b.start+1]||b.color;
+ for(const [along,side] of [[0,-1],[0,1],[1,-1],[1,-1],[0,1],[1,1]])out.push(...a,...z,along,side,...(along?c1:c0));
+ }}
+ return new Float32Array(out);
+}
+export const BIO_STROKE_VERTEX=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 a;
+layout(location=1) in vec3 b;
+layout(location=2) in vec2 corner;
+layout(location=3) in vec4 color;
+uniform vec2 viewport,origin,rotation,tilt;
+uniform float scale,angularStep,step,center,width;
+uniform bool history;
+out vec4 ink;
+out float edge;
+vec2 project(vec3 v){float theta=v.z*angularStep;float x=history?(v.z-center)*step/scale:v.x*cos(theta);float z=history?v.x:v.x*sin(theta);return origin+scale*vec2(x*rotation.x+z*rotation.y,-(v.y*tilt.x-(z*rotation.x-x*rotation.y)*tilt.y));}
+void main(){vec2 p=project(a),q=project(b),delta=q-p;vec2 normal=vec2(-delta.y,delta.x)/max(length(delta),0.00001);vec2 pos=mix(p,q,corner.x)+normal*corner.y*width*0.5;gl_Position=vec4(pos.x/viewport.x*2.0-1.0,1.0-pos.y/viewport.y*2.0,0,1);ink=color;edge=corner.y;}
+`;
+export const BIO_STROKE_FRAGMENT=`#version 300 es
+precision highp float;
+in vec4 ink;
+in float edge;
+uniform bool glow;
+out vec4 pixel;
+void main(){float a=glow?exp(-4.0*edge*edge):1.0-smoothstep(0.75,1.0,abs(edge));pixel=vec4(ink.rgb,ink.a*a);}
+`;
