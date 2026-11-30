@@ -71,8 +71,8 @@ jobs:
               console.log('GPU shader smoke test',JSON.stringify(gpu));assert.equal(gpu.error,0);assert.ok(gpu.pixel[0]>100&&gpu.pixel[3]>100);
             }
             // Isolated panel integration, independent of navigation and user accounts.
-            await page.goto('http://127.0.0.1:8765/research-v1/biosquish-v1.mjs');
-            await page.goto('http://127.0.0.1:8765/standalone-v34.html');
+            await page.route('**/polar-isolated-test.html',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:#111"></body>'}));
+            await page.goto('http://127.0.0.1:8765/polar-isolated-test.html');
             await page.evaluate(async()=>{
               const {createBioPanel}=await import('/research-v1/biosquish-v1.mjs');
               const data={physio:{samples:[]},settings:{}};
