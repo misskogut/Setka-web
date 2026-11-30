@@ -23,8 +23,14 @@ Deno.serve(async req=>{
  try{
   const raw=await req.text();if(raw.length>300000)return reply({error:'request_too_large'},413);
   const b=JSON.parse(raw);
-  if(b.action==='admin-list'||b.action==='admin-frames'||b.action==='admin-replay-window'){
+  if(b.action==='admin-list'||b.action==='admin-frames'||b.action==='admin-replay-window'||b.action==='admin-connection-window'){
    if(!await admin(b.adminKey))return reply({error:'invalid_admin_key'},403);
+   if(b.action==='admin-connection-window'){
+    const tester=limited(b.testerId),connection=limited(b.connectionId),from=Date.parse(b.from),to=Date.parse(b.to);
+    if(!tester||!connection||!Number.isFinite(from)||!Number.isFinite(to)||to<=from||to-from>15000)return reply({error:'invalid_window'},400);
+    const frames=await db.from('setka_polar_frames_v1').select('id,received_at,sensor_time_ns,metric,raw_b64,context,setka_polar_captures_v1!inner(tester_id,revoked_at)').eq('setka_polar_captures_v1.tester_id',tester).is('setka_polar_captures_v1.revoked_at',null).eq('context->>connectionId',connection).eq('metric','ecg').gte('received_at',new Date(from).toISOString()).lt('received_at',new Date(to).toISOString()).order('received_at').limit(301);
+    if(frames.error)throw frames.error;return reply({items:frames.data.slice(0,300),truncated:frames.data.length>300});
+   }
    if(b.action==='admin-replay-window'){
     const tester=limited(b.testerId),session=limited(b.sessionId),from=Date.parse(b.from),to=Date.parse(b.to);
     if(!tester||!session||!Number.isFinite(from)||!Number.isFinite(to)||to<=from||to-from>15000)return reply({error:'invalid_window'},400);
@@ -60,7 +66,7 @@ Deno.serve(async req=>{
   const rows=[];
   for(const f of b.frames){
    if(!uuid(f.id)||f.captureId!==b.captureId||!Array.isArray(f.raw)||f.raw.length<1||f.raw.length>2048||!f.raw.every((v:any)=>Number.isInteger(v)&&v>=0&&v<=255)||!['ecg','accelerometer','unsupported_frame'].includes(f.metric)||!Number.isFinite(Date.parse(f.receivedAt)))return reply({error:'invalid_frame'},400);
-   rows.push({id:f.id,capture_id:b.captureId,received_at:new Date(f.receivedAt).toISOString(),sensor_time_ns:typeof f.sensorTimeNs==='string'&&/^\d{1,20}$/.test(f.sensorTimeNs)?f.sensorTimeNs:null,metric:f.metric,raw_b64:btoa(String.fromCharCode(...f.raw)),context:{sessionId:limited(f.sessionId),visitId:limited(f.visitId),exposureId:limited(f.exposureId),patternId:limited(f.patternId),configKey:limited(f.configKey),phase:limited(f.phase),protocolId:limited(f.protocolId),protocolStage:limited(f.protocolStage),rate:Number.isFinite(f.rate)?f.rate:null,format:Number.isFinite(f.format)?f.format:null,clockBasis:'notification_received_at'}});
+   rows.push({id:f.id,capture_id:b.captureId,received_at:new Date(f.receivedAt).toISOString(),sensor_time_ns:typeof f.sensorTimeNs==='string'&&/^\d{1,20}$/.test(f.sensorTimeNs)?f.sensorTimeNs:null,metric:f.metric,raw_b64:btoa(String.fromCharCode(...f.raw)),context:{connectionId:limited(f.connectionId),sessionId:limited(f.sessionId),visitId:limited(f.visitId),exposureId:limited(f.exposureId),patternId:limited(f.patternId),configKey:limited(f.configKey),phase:limited(f.phase),protocolId:limited(f.protocolId),protocolStage:limited(f.protocolStage),rate:Number.isFinite(f.rate)?f.rate:null,format:Number.isFinite(f.format)?f.format:null,clockBasis:'notification_received_at'}});
   }
   // UUID collisions with another capture are never acknowledged as successful.
   const ids=rows.map(r=>r.id);const existing=await db.from('setka_polar_frames_v1').select('id,capture_id').in('id',ids);if(existing.error)throw existing.error;if(existing.data.some(r=>r.capture_id!==b.captureId))return reply({error:'frame_conflict'},409);
