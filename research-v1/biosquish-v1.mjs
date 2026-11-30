@@ -83,12 +83,21 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  spin.onclick=()=>{rotating=!rotating;spin.setAttribute('aria-pressed',String(rotating));styleControls()};
  stereo.onclick=()=>{pair=!pair;stereo.setAttribute('aria-pressed',String(pair));styleControls()};
  select.onchange=()=>{stopReplayAudio();audioEnabled=false;audioToggle.textContent='▶ Воспроизвести звук';soundSelection=null;select.dataset.manual='1';chosen=select.value;selectedDemo=demoRecords.find(x=>x.id===chosen)||null;demo=!!selectedDemo||!!recordingDemo;if(selectedDemo){demoStart=selectedDemo.start;orbits=[];rows=[]}panel.querySelector('[data-demo-label]').hidden=!demo;selectedObservation=null;observationKey='';playAt=null;paused=false;cursor=1000;slider.value='1000';lastUpdate=-Infinity};for(const range of sliders)range.oninput=()=>{selectedObservation=null;soundSelection=null;cursor=+range.value;for(const other of sliders)other.value=String(cursor);playAt=first+(end-first)*cursor/1000;paused=true;playWall=performance.now()};
- let orbitInput=null;
+ let orbitRows=[],orbitEnd=0,orbitMode='';
  function refreshOrbits(synthetic){
- const last=rows.at(-1),head=rows[0];
- const key=JSON.stringify([synthetic,chosen,first,liveUntil,rows.length,head?.id,last?.id,last?.value,last?.observedAt,synthetic?null:rows.map(x=>[x.id,x.observedAt,x.value,x.quality,x.sourceType,x.synthetic])]);
- if(orbitInput===key&&orbits.length)return;
- orbitInput=key;orbits=buildOrbits(rows,liveUntil,{synthetic});
+ const mode=JSON.stringify([synthetic,chosen,first]);
+ const sig=x=>JSON.stringify([x.id,x.observedAt,x.value,x.quality,x.sourceType,x.synthetic]);
+ const next=rows.map(sig);
+ const prefix=mode===orbitMode&&next.length>=orbitRows.length&&orbitRows.every((x,i)=>x===next[i]);
+ if(prefix&&liveUntil===orbitEnd&&next.length===orbitRows.length&&orbits.length)return;
+ // Retain completed beats; rebuild only the tail affected by a new sample or end time.
+ if(prefix&&orbits.length&&liveUntil>=orbitEnd&&next.length===orbitRows.length){
+ const last=orbits.at(-1);
+ if(last.u<1&&liveUntil<=last.t+last.d&&liveUntil<=Date.parse(last.sample.observedAt)+15000){
+ orbits[orbits.length-1]={...last,u:Math.min(1,(liveUntil-last.t)/last.d)};
+ }else orbits=buildOrbits(rows,liveUntil,{synthetic});
+ }else orbits=buildOrbits(rows,liveUntil,{synthetic});
+ orbitRows=next;orbitEnd=liveUntil;orbitMode=mode;
  }
  let lastArchiveRefresh=-Infinity;function update(){
  if(!recordingDemo&&performance.now()-lastArchiveRefresh>3000){lastArchiveRefresh=performance.now();restoreDemos();}
