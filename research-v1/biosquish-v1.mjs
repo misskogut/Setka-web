@@ -101,7 +101,10 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  let keep=orbits.length;
  while(keep>0&&(orbits[keep-1].t+orbits[keep-1].d>boundary||orbits[keep-1].u<1))keep--;
  const start=keep?orbits[keep-1].t+orbits[keep-1].d:first;
- const tail=buildOrbits(rows,liveUntil,{synthetic,start,maxCount:1000000-keep});
+ // Keep the last valid predecessor and all subsequent samples; fall back for unordered input.
+ let offset=0,ordered=true,previous=-Infinity;
+ for(let k=0;k<rows.length;k++){const x=rows[k],at=Date.parse(x.observedAt);if(!Number.isFinite(at)||at<previous){ordered=false;break}previous=at;if(at<=start&&x.metric==='heart_rate'&&(synthetic?x.sourceType==='synthetic_bio_demo'&&x.synthetic===true:x.sourceType==='ble_heart_rate'&&x.synthetic!==true)&&x.quality==='ok'&&Number.isFinite(+x.value)&&+x.value>0)offset=k;if(at>start)break}
+ const tail=buildOrbits(ordered&&rows.every((x,k)=>k===0||Date.parse(x.observedAt)>=Date.parse(rows[k-1].observedAt))?rows.slice(offset):rows,liveUntil,{synthetic,start,maxCount:1000000-keep});
  orbits.length=keep;for(const o of tail)orbits.push(o);
  }else orbits=buildOrbits(rows,liveUntil,{synthetic});
  orbitRows=next;orbitEnd=liveUntil;orbitMode=mode;
