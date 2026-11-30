@@ -1,10 +1,11 @@
 name: Polar browser regression
 on:
-  push:
-    branches: [polar]
   pull_request:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: polar-browser-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
