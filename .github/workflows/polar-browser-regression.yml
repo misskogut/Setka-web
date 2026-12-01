@@ -88,7 +88,7 @@ jobs:
               const root=document.createElement('div');
               root.id='polar-test-root';
               root.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#111;overflow:auto';
-              const p=createBioPanel(C,{drawReplay:(canvas)=>{const g=canvas.getContext('2d');g.fillStyle='#ff55cc';g.fillRect(0,0,canvas.width,canvas.height);return true}});
+              const p=createBioPanel(C,{drawReplay:(canvas)=>{const g=canvas.getContext('2d');g.fillStyle='#ff55cc';g.fillRect(0,0,canvas.width,canvas.height);return true}});globalThis.__polarBioDebug=()=>p.debugState();
               root.append(p.demoButton,p.panel,p.historyPanel,p.sessionsPanel);
               document.body.append(root);
               globalThis.__polarStartPanel=p.start;
@@ -118,6 +118,7 @@ jobs:
             assert.ok(bioPixels>100,'Expanded Bio-Squish canvas stayed blank');
             const expandedRange=page.locator('dialog input[type="range"]');
             await expandedRange.evaluate(el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}))});
+            console.log('Bio state after seek',JSON.stringify(await page.evaluate(()=>globalThis.__polarBioDebug())));
             await page.waitForTimeout(180);
             const resume=page.locator('dialog button').last();
             assert.equal(await resume.getAttribute('aria-label'),'Продолжить воспроизведение','Expanded playback control did not expose resume');
@@ -126,6 +127,7 @@ jobs:
             const before=Number(await expandedRange.inputValue());
             await page.waitForTimeout(700);
             const after=Number(await expandedRange.inputValue());
+            console.log('Bio state after playback',JSON.stringify(await page.evaluate(()=>globalThis.__polarBioDebug())),{before,after});
             assert.ok(after>before,'Timeline playback did not advance after seeking');
             await page.locator('dialog button[aria-label="Закрыть"],dialog button').first().click().catch(()=>{});
             await root.getByRole('button',{name:'Развернуть Сквиш'}).click();
