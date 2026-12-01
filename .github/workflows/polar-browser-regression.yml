@@ -117,7 +117,8 @@ jobs:
             const expandedRange=page.locator('dialog input[type="range"]');
             await expandedRange.evaluate(el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}))});
             await page.waitForTimeout(180);
-            const resume=page.locator('dialog button[aria-label="Продолжить воспроизведение"]');
+            const resume=page.locator('dialog button').last();
+            assert.equal(await resume.getAttribute('aria-label'),'Продолжить воспроизведение','Expanded playback control did not expose resume');
             await resume.click({timeout:5000});
             assert.equal(await resume.getAttribute('aria-label'),'Пауза','Expanded playback control did not enter playing state');
             const before=Number(await expandedRange.inputValue());
