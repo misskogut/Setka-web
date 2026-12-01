@@ -119,8 +119,9 @@ jobs:
             await page.waitForTimeout(180);
             const resume=page.locator('dialog button[aria-label="Продолжить воспроизведение"]');
             await resume.click({timeout:5000});
+            assert.equal(await resume.getAttribute('aria-label'),'Пауза','Expanded playback control did not enter playing state');
             const before=Number(await expandedRange.inputValue());
-            await page.waitForTimeout(350);
+            await page.waitForTimeout(700);
             const after=Number(await expandedRange.inputValue());
             assert.ok(after>before,'Timeline playback did not advance after seeking');
             await page.locator('dialog button[aria-label="Закрыть"],dialog button').first().click().catch(()=>{});
