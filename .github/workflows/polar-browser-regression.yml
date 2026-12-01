@@ -135,6 +135,8 @@ jobs:
             await expandedSquish.waitFor({state:'visible'});
             const squishPixels=await expandedSquish.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>35||d[i+1]>35||d[i+2]>35)n++;return n});
             assert.ok(squishPixels>100,'Expanded recorded squish canvas stayed blank');
+            await page.locator('dialog').evaluate(el=>el.close());
+            await page.waitForTimeout(50);
             await demo.click({timeout:5000});
             await page.waitForTimeout(5000);
             assert.equal(await demo.getAttribute('aria-pressed'),'true');
