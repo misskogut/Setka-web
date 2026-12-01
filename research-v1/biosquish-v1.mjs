@@ -26,6 +26,7 @@ export function buildOrbits(samples,end,{synthetic=false,start=null,maxCount=100
  return out;
 }
 export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=>null,getContext=()=>({}),drawReplay=()=>false,readOnly=false}={}){
+ let paused=false;
  const panel=document.createElement('article');panel.className='st-card';
  panel.style.cssText='padding:12px;border-radius:18px';
  const historyPanel=document.createElement('article');historyPanel.className='st-card';historyPanel.style.cssText=panel.style.cssText;
@@ -107,7 +108,7 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  function styleControls(){for(const b of [spin,stereo,hs,demoButton]){const on=b.getAttribute("aria-pressed")==="true";b.style.cssText="font:inherit;font-size:11px;line-height:1.2;padding:5px 9px;min-height:28px;width:auto;flex:0 0 auto;border-radius:20px;border:1px solid "+(on?"#a58ad0":"#45414e")+";background:"+(on?"#332647":"transparent")+";color:"+(on?"#e3d2ff":"#aaa")+";box-shadow:none";if(b===spin||b===hs)b.style.cssText+=";width:30px;height:30px;padding:0;font-size:18px;display:grid;place-items:center"}}
  styleControls();
  demoButton.onclick=()=>{if(recordingDemo){captureDemo();recordingDemo=null;demo=false;selectedDemo=null;saveDemo()}else{demo=true;selectedDemo=null;recordingDemo={id:'demo-'+Date.now(),start:Date.now(),end:Date.now(),events:[]};demoRecords.push(recordingDemo);captureDemo()}selectedObservation=null;observationKey='';demoStart=Date.now();cursor=1000;playAt=null;slider.value="1000";demoButton.setAttribute("aria-pressed",String(demo));panel.querySelector("[data-demo-label]").hidden=!demo;select.disabled=false;update();styleControls()};
- let rotating=true,pair=false,chosen='',cursor=1000,raf=0,rows=[],orbits=[],first=0,end=0,lastUpdate=-Infinity,liveSession=false,liveUntil=0,previousFrame=0,playAt=null,playWall=0,paused=false;
+ let rotating=true,pair=false,chosen='',cursor=1000,raf=0,rows=[],orbits=[],first=0,end=0,lastUpdate=-Infinity,liveSession=false,liveUntil=0,previousFrame=0,playAt=null,playWall=0;
  const cams=[{a:0,b:0,z:1.8,x:0,y:0},{a:0,b:.12,z:.74,x:0,y:0}];
  spin.onclick=()=>{rotating=!rotating;spin.setAttribute('aria-pressed',String(rotating));styleControls()};
  stereo.onclick=()=>{pair=!pair;stereo.setAttribute('aria-pressed',String(pair));styleControls()};
