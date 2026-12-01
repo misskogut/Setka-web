@@ -91,7 +91,7 @@ jobs:
               const p=createBioPanel(C,{drawReplay:(canvas)=>{const g=canvas.getContext('2d');g.fillStyle='#ff55cc';g.fillRect(0,0,canvas.width,canvas.height);return true}});
               root.append(p.demoButton,p.panel,p.historyPanel,p.sessionsPanel);
               document.body.append(root);
-              p.start();
+              globalThis.__polarStartPanel=p.start;
             });
             const root=page.locator('#polar-test-root');
             // A real-looking, isolated pulse session with captured squish state.
@@ -104,6 +104,7 @@ jobs:
                 payload:{connectionId:'fixture-connection',patternVisible:true,patternId:'fixture-squish',config:{speed:1,amplitude:2},configKey:'fixture-config',frame:i,musicContext:null}
               }));
               globalThis.__polarFixtureStart=start;
+              globalThis.__polarStartPanel();
             });
             const demo=root.getByRole('button',{name:'Демо',exact:true});
             await page.waitForTimeout(800);
