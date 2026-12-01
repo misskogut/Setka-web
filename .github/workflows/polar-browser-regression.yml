@@ -112,6 +112,7 @@ jobs:
             await root.getByRole('button',{name:'Развернуть Биосквиш'}).click();
             const expandedBio=page.locator('dialog canvas');
             await expandedBio.waitFor({state:'visible'});
+            await page.waitForTimeout(250);
             const bioPixels=await expandedBio.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>35||d[i+1]>35||d[i+2]>35)n++;return n});
             assert.ok(bioPixels>100,'Expanded Bio-Squish canvas stayed blank');
             const expandedRange=page.locator('dialog input[type="range"]');
