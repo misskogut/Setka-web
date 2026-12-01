@@ -90,3 +90,24 @@ test('Bio-Squish spiral keeps each pulse turn anchored while playback cursor adv
   assert.equal(history.progress,layoutA.progress);
   assert.equal(history.angularStep,layoutA.angularStep);
 });
+
+test('GPU archive retains the live orbit index, radial coordinate and vertical coordinate across archival',async()=>{
+ const {createBioArchiveBuffer}=await import('../research-v1/bio-gpu-projection.mjs');
+ const {heart}=await import('../research-v1/biosquish-v1.mjs');
+ const orbits=Array.from({length:40},(_,i)=>({t:i*800,d:800,h:75,u:1}));
+ const points=()=>Float32Array.from(Array.from({length:193},(_,j)=>{const [x,y]=heart(j/192);return [x,y,0,x+3]}).flat());
+ const buffer=createBioArchiveBuffer();
+ for(const stride of [2,4,8,16]){
+ const {entries}=buffer.update(orbits,points,{start:5,stop:35,stride,epoch:'test'});
+ for(let i=5;i<35;i++){
+ const v=entries[i-5].vertices,p=points(orbits[i]);
+ for(let k=0;k<v.length;k+=3){
+ const j=Math.round((v[k+2]-i)*192);
+ assert.ok(j>=0&&j<=192);
+ assert.ok(Math.abs(v[k+2]-(i+j/192))<0.000004);
+ assert.equal(v[k],p[j*4+3]);assert.equal(v[k+1],p[j*4+1]);
+ }
+ assert.equal(v[2],i);assert.equal(v.at(-1),i+1);
+ }
+ }
+});
