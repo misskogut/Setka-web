@@ -26,6 +26,7 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
       - run: node --check research-v1/biosquish-v1.mjs
+      - run: node --test tests/standalone-pulse-v1.test.mjs
       - run: |
           python3 -m http.server 8765 > /tmp/setka-http.log 2>&1 &
           node --input-type=module <<'JS'
