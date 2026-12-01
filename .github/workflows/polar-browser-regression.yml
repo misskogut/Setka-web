@@ -83,6 +83,7 @@ jobs:
             await page.evaluate(async()=>{
               const {createBioPanel}=await import('/research-v1/biosquish-v1.mjs');
               const data={physio:{samples:[]},settings:{}};
+              globalThis.__polarFixtureData=data;
               const C={getData:()=>data,noteStatePicker:()=>document.createElement('div'),save:()=>{},whenSaved:()=>Promise.resolve(),recordEvent:()=>{},getActiveSession:()=>null,id:()=>String(Date.now()),localOffset:()=>0};
               const root=document.createElement('div');
               root.id='polar-test-root';
@@ -93,7 +94,41 @@ jobs:
               p.start();
             });
             const root=page.locator('#polar-test-root');
+            // A real-looking, isolated pulse session with captured squish state.
+            await page.evaluate(()=>{
+              const data=globalThis.__polarFixtureData;
+              const start=Date.now()-12000;
+              data.physio.samples=Array.from({length:12},(_,i)=>({
+                id:'fixture-'+i,metric:'heart_rate',value:68+i%7,unit:'bpm',
+                sourceType:'ble_heart_rate',quality:'ok',observedAt:new Date(start+i*1000).toISOString(),
+                payload:{connectionId:'fixture-connection',patternVisible:true,patternId:'fixture-squish',config:{speed:1,amplitude:2},configKey:'fixture-config',frame:i,musicContext:null}
+              }));
+              globalThis.__polarFixtureStart=start;
+            });
             const demo=root.getByRole('button',{name:'Демо',exact:true});
+            await page.waitForTimeout(800);
+            await root.locator('details').first().evaluate(el=>el.open=true);
+            await page.waitForTimeout(250);
+            await root.getByRole('button',{name:'Развернуть Биосквиш'}).click();
+            const expandedBio=page.locator('dialog canvas');
+            await expandedBio.waitFor({state:'visible'});
+            const bioPixels=await expandedBio.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>35||d[i+1]>35||d[i+2]>35)n++;return n});
+            assert.ok(bioPixels>100,'Expanded Bio-Squish canvas stayed blank');
+            const expandedRange=page.locator('dialog input[type="range"]');
+            await expandedRange.evaluate(el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}))});
+            await page.waitForTimeout(180);
+            const resume=root.locator('button[aria-label="Продолжить воспроизведение"]');
+            await resume.click({timeout:5000});
+            const before=Number(await expandedRange.inputValue());
+            await page.waitForTimeout(350);
+            const after=Number(await expandedRange.inputValue());
+            assert.ok(after>before,'Timeline playback did not advance after seeking');
+            await page.locator('dialog button[aria-label="Закрыть"],dialog button').first().click().catch(()=>{});
+            await root.getByRole('button',{name:'Развернуть Сквиш'}).click();
+            const expandedSquish=page.locator('dialog canvas');
+            await expandedSquish.waitFor({state:'visible'});
+            const squishPixels=await expandedSquish.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>35||d[i+1]>35||d[i+2]>35)n++;return n});
+            assert.ok(squishPixels>100,'Expanded recorded squish canvas stayed blank');
             await demo.click({timeout:5000});
             await page.waitForTimeout(5000);
             assert.equal(await demo.getAttribute('aria-pressed'),'true');
