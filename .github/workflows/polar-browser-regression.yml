@@ -88,7 +88,7 @@ jobs:
               const root=document.createElement('div');
               root.id='polar-test-root';
               root.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#111;overflow:auto';
-              const p=createBioPanel(C);
+              const p=createBioPanel(C,{drawReplay:(canvas)=>{const g=canvas.getContext('2d');g.fillStyle='#ff55cc';g.fillRect(0,0,canvas.width,canvas.height);return true}});
               root.append(p.demoButton,p.panel,p.historyPanel,p.sessionsPanel);
               document.body.append(root);
               p.start();
