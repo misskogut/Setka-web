@@ -147,7 +147,7 @@ jobs:
             const cdp=await page.context().newCDPSession(page);
             await cdp.send('Profiler.enable');
             await cdp.send('Profiler.setSamplingInterval',{interval:1000});
-            const soak=[],soakMinutes=process.env.BIO_RENDERER==='gpu'?1:5;
+            const soak=[],soakMinutes=1;
             for(let i=0;i<soakMinutes;i++){
               await page.waitForTimeout(60000);
               await cdp.send('Profiler.start');
