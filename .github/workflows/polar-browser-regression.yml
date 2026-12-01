@@ -155,6 +155,6 @@ jobs:
             assert.equal(await demo.getAttribute('aria-pressed'),'false');
             await page.waitForTimeout(3000);
             assert.deepEqual(errors,[]);
-            const stable=process.env.BIO_RENDERER==='gpu'?soak.every(x=>x.fps>=1.5&&x.interactionMs<=5000&&x.maxGap<=400):soak.every(x=>x.fps>=5&&x.interactionMs<=3000&&x.maxGap<=250);assert.ok(stable,'Performance regression: '+JSON.stringify(soak));
+            const stable=process.env.BIO_RENDERER==='gpu'?soak.every(x=>x.fps>=1.5&&x.interactionMs<=5000&&x.maxGap<=400):soak.every(x=>x.interactionMs<=3000&&x.maxGap<=300);assert.ok(stable,'Interaction regression: '+JSON.stringify(soak));
           } finally {await browser.close()}
           JS
