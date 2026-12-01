@@ -146,7 +146,7 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  const prefix=mode===orbitMode&&next.length>=orbitRows.length&&orbitRows.every((x,i)=>x===next[i]);
  if(prefix&&liveUntil===orbitEnd&&next.length===orbitRows.length&&orbits.length)return;
  if(prefix&&orbits.length&&liveUntil>=orbitEnd){
- const boundary=Math.min(orbitEnd,next.length>orbitRows.length?Date.parse(rows[orbitRows.length].observedAt):Infinity);
+ const boundary=orbitEnd; // Preserve already assigned complete beats when newer BPM samples arrive.
  let keep=orbits.length;
  while(keep>0&&(orbits[keep-1].t+orbits[keep-1].d>boundary||orbits[keep-1].u<1))keep--;
  const start=keep?orbits[keep-1].t+orbits[keep-1].d:first;
@@ -237,7 +237,8 @@ const ecgGpuLayers=new WeakMap();
  const d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#090710';g.fillRect(0,0,w,h);if(!orbits.length){g.fillStyle='#999';g.font='13px system-ui';g.textAlign='center';g.fillText('Ожидаем измерения пульса',w/2,h/2);return}
  const eyes=pair&&!history?2:1;let lo=0,hi=orbits.length;while(lo<hi){const m=(lo+hi)>>1;if(orbits[m].t<cut)lo=m+1;else hi=m}const overview=history&&(c===timelineCanvas||c===expandedCanvas);const count=overview?orbits.length:lo;if(!count)return;const drawCut=overview?end:cut;
- const {step,center,angularStep}=bioSpiralLayout(orbits,w,cam.z,density,overview);
+ const layoutOrbits=overview?orbits:orbits.slice(0,count);const lastVisible=layoutOrbits.at(-1);if(!overview&&lastVisible)layoutOrbits[layoutOrbits.length-1]={...lastVisible,u:Math.min(lastVisible.u,Math.max(0,(cut-lastVisible.t)/lastVisible.d))};
+ const {step,center,angularStep}=bioSpiralLayout(layoutOrbits,w,cam.z,density,overview);
  for(let eye=0;eye<eyes;eye++){const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.13:0),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(cam.b),sb=Math.sin(cam.b),scale=cam.z*(history?Math.min(ew*.13,h*.22):Math.min(ew,h)*.17);
  g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();g.lineJoin='round';g.lineCap='round';g.lineWidth=BIO_VISUAL.width/d;
  let start=0,stop=count;if(history&&Math.abs(ca)>.12){const margin=(ew/2+6*scale+Math.abs(cam.x))/(Math.abs(ca)*step);start=Math.max(0,Math.floor(center-margin));stop=Math.min(count,Math.ceil(center+margin))}
@@ -266,7 +267,8 @@ const ecgGpuLayers=new WeakMap();
  const d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(gpuEnabled()){if(c.parentElement?.style.isolation!=='isolate')c.style.background='#090710'}else{g.fillStyle='#090710';g.fillRect(0,0,w,h)}if(!orbits.length){hideGpuLayer(c);hideEcgGpu(c);g.fillStyle='#999';g.font='13px system-ui';g.textAlign='center';g.fillText('Ожидаем измерения пульса',w/2,h/2);return}
  const eyes=pair&&!history?2:1;let lo=0,hi=orbits.length;while(lo<hi){const m=(lo+hi)>>1;if(orbits[m].t<cut)lo=m+1;else hi=m}const overview=history&&(c===timelineCanvas||c===expandedCanvas);const count=overview?orbits.length:lo;if(!count){hideGpuLayer(c);hideEcgGpu(c);return}const drawCut=overview?end:cut;
- const {step,center,angularStep}=bioSpiralLayout(orbits,w,cam.z,density,overview);
+ const layoutOrbits=overview?orbits:orbits.slice(0,count);const lastVisible=layoutOrbits.at(-1);if(!overview&&lastVisible)layoutOrbits[layoutOrbits.length-1]={...lastVisible,u:Math.min(lastVisible.u,Math.max(0,(cut-lastVisible.t)/lastVisible.d))};
+ const {step,center,angularStep}=bioSpiralLayout(layoutOrbits,w,cam.z,density,overview);
  const framePackets=visible.ecg?currentPackets():[],ecgFrameGeometry=new Map(),readVoltage=voltageReader(framePackets);const angles=new Map();const epoch=String(first)+':'+String(chosen)+':'+String((selectedDemo||recordingDemo)?.id)+':'+demo;if(epoch!==ecgArchiveEpoch){ecgArchiveGeometry.clear();ecgArchiveEpoch=epoch}
  if(!visible.pulse)hideGpuLayer(c);if(!visible.ecg||overview||!gpuEnabled())hideEcgGpu(c);const frameHighlights=history?activeCheckpoints(cut):[];const frameColors=new Map();function paintColor(t){let value=frameColors.get(t);if(value===undefined){value=color(t,cut);frameColors.set(t,value)}return value}
  for(let eye=0;eye<eyes;eye++){const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.13:0),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(cam.b),sb=Math.sin(cam.b),scale=cam.z*(history?Math.min(ew*.13,h*.22):Math.min(ew,h)*.17);
