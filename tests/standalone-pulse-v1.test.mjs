@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PMD} from '../research-v1/polar-h10.mjs';
 import {createPulseController} from '../standalone-pulse-v1.mjs';
+import {bioSpiralLayout,buildOrbits} from '../research-v1/biosquish-v1.mjs';
 import {parseHeartRateMeasurement,physioKind,relatePhysio,pulseByConfiguration} from '../research-v1/physiology.mjs';
 import {buildData} from '../research-v1/model.mjs';
 const packet=bytes=>new DataView(Uint8Array.from(bytes).buffer);
@@ -74,4 +75,18 @@ test('removing the settings card keeps guests off, uses existing research consen
   assert.equal(check({},null),false);assert.equal(check({}, {authenticated:true,consented:false}),false);
   assert.equal(check({}, {authenticated:true,consented:true}),true);
   assert.equal(check({replayDetailsEnabled:false}, {authenticated:true,consented:true}),false);
+});
+
+test('Bio-Squish spiral keeps each pulse turn anchored while playback cursor advances',()=>{
+  const first=Date.parse('2026-10-14T17:10:00Z');
+  const samples=Array.from({length:90},(_,i)=>({metric:'heart_rate',sourceType:'ble_heart_rate',quality:'ok',value:72,observedAt:new Date(first+i*1000).toISOString()}));
+  const orbits=buildOrbits(samples,first+90000);
+  const layoutA=bioSpiralLayout(orbits,390,1.75,[0,0],false);
+  const layoutB=bioSpiralLayout(orbits,390,1.75,[0,0],false);
+  assert.deepEqual(layoutB,layoutA);
+  assert.equal(layoutA.progress,orbits.length-1+orbits.at(-1).u);
+  assert.ok(layoutA.step>0&&layoutA.angularStep>0);
+  const history=bioSpiralLayout(orbits,390,1.75,[0,0],true);
+  assert.equal(history.progress,layoutA.progress);
+  assert.equal(history.angularStep,layoutA.angularStep);
 });
