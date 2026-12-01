@@ -13,6 +13,16 @@ for(const s of segments)for(let j=1;j<=400;j++){const t=j/400,a=1-t,p=[0,1].map(
 const shape=[];let k=1;for(let j=0;j<=4096;j++){const d=j/4096*length;while(k<lut.length-1&&lut[k][2]<d)k++;const a=lut[k-1],b=lut[k],f=(d-a[2])/(b[2]-a[2]||1);shape.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f])}
 export function heart(u){const q=((u+.5)%1+1)%1*4096,i=Math.floor(q),f=q-i,a=shape[i],b=shape[i+1];return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}
 export function smoothMax(a,b,k){const h=Math.max(k-Math.abs(a-b),0)/k;return Math.max(a,b)+h*h*k*.25}
+export function bioSpiralLayout(orbits,width,zoom,density,overview=false){
+ const last=orbits.at(-1),progress=orbits.length?orbits.length-1+Math.max(0,Math.min(1,last.u)):0;
+ const natural=Math.max(2.5,15*zoom/1.75)*(.8+density[1]*.065),minStep=2.5+density[1]*.055;
+ const free=natural/Math.sqrt(1+(progress*natural/(width*.76))**2);
+ const step=overview?Math.max(.001,width*.76/Math.max(1,progress)):smoothMax(free,minStep,.65);
+ const travel=overview?0:smoothMax(0,progress*step-width*.76,width*.06),center=progress/2+travel/(2*step);
+ const angularStart=.5+density[0]*.3,angularFloor=.1+density[0]*.035;
+ const angularStep=smoothMax(angularStart/Math.sqrt(1+(progress*angularStart/180)**2),angularFloor,.1)*Math.PI/180;
+ return {progress,step,center,angularStep};
+}
 export function buildOrbits(samples,end,{synthetic=false,start=null,maxCount=1000000}={}){
  const rows=samples.filter(s=>s.metric==='heart_rate'&&(synthetic?s.sourceType==='synthetic_bio_demo'&&s.synthetic===true:s.sourceType==='ble_heart_rate'&&s.synthetic!==true)&&s.quality==='ok'&&Number.isFinite(+s.value)&&+s.value>0&&Number.isFinite(Date.parse(s.observedAt))).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
  const out=[];let t=start??(rows.length?Date.parse(rows[0].observedAt):0),i=0;
@@ -227,8 +237,7 @@ const ecgGpuLayers=new WeakMap();
  const d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#090710';g.fillRect(0,0,w,h);if(!orbits.length){g.fillStyle='#999';g.font='13px system-ui';g.textAlign='center';g.fillText('Ожидаем измерения пульса',w/2,h/2);return}
  const eyes=pair&&!history?2:1;let lo=0,hi=orbits.length;while(lo<hi){const m=(lo+hi)>>1;if(orbits[m].t<cut)lo=m+1;else hi=m}const overview=history&&(c===timelineCanvas||c===expandedCanvas);const count=overview?orbits.length:lo;if(!count)return;const drawCut=overview?end:cut;
- const last=orbits[count-1],progress=count-1+Math.min(last.u,Math.max(0,(drawCut-last.t)/last.d)),natural=Math.max(2.5,15*cam.z/1.75)*(.8+density[1]*.065),minStep=2.5+density[1]*.055,free=natural/Math.sqrt(1+(progress*natural/(w*.76))**2),step=overview?Math.max(.001,w*.76/Math.max(1,progress)):smoothMax(free,minStep,.65),travel=overview?0:smoothMax(0,progress*step-w*.76,w*.06),center=progress/2+travel/(2*step);
- const angularStart=.5+density[0]*.3,angularFloor=.1+density[0]*.035,angularStep=smoothMax(angularStart/Math.sqrt(1+(progress*angularStart/180)**2),angularFloor,.1)*Math.PI/180;
+ const {step,center,angularStep}=bioSpiralLayout(orbits,w,cam.z,density,overview);
  for(let eye=0;eye<eyes;eye++){const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.13:0),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(cam.b),sb=Math.sin(cam.b),scale=cam.z*(history?Math.min(ew*.13,h*.22):Math.min(ew,h)*.17);
  g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();g.lineJoin='round';g.lineCap='round';g.lineWidth=BIO_VISUAL.width/d;
  let start=0,stop=count;if(history&&Math.abs(ca)>.12){const margin=(ew/2+6*scale+Math.abs(cam.x))/(Math.abs(ca)*step);start=Math.max(0,Math.floor(center-margin));stop=Math.min(count,Math.ceil(center+margin))}
@@ -257,8 +266,7 @@ const ecgGpuLayers=new WeakMap();
  const d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(gpuEnabled()){if(c.parentElement?.style.isolation!=='isolate')c.style.background='#090710'}else{g.fillStyle='#090710';g.fillRect(0,0,w,h)}if(!orbits.length){hideGpuLayer(c);hideEcgGpu(c);g.fillStyle='#999';g.font='13px system-ui';g.textAlign='center';g.fillText('Ожидаем измерения пульса',w/2,h/2);return}
  const eyes=pair&&!history?2:1;let lo=0,hi=orbits.length;while(lo<hi){const m=(lo+hi)>>1;if(orbits[m].t<cut)lo=m+1;else hi=m}const overview=history&&(c===timelineCanvas||c===expandedCanvas);const count=overview?orbits.length:lo;if(!count){hideGpuLayer(c);hideEcgGpu(c);return}const drawCut=overview?end:cut;
- const last=orbits[count-1],progress=count-1+Math.min(last.u,Math.max(0,(drawCut-last.t)/last.d)),natural=Math.max(2.5,15*cam.z/1.75)*(.8+density[1]*.065),minStep=2.5+density[1]*.055,free=natural/Math.sqrt(1+(progress*natural/(w*.76))**2),step=overview?Math.max(.001,w*.76/Math.max(1,progress)):smoothMax(free,minStep,.65),travel=overview?0:smoothMax(0,progress*step-w*.76,w*.06),center=progress/2+travel/(2*step);
- const angularStart=.5+density[0]*.3,angularFloor=.1+density[0]*.035,angularStep=smoothMax(angularStart/Math.sqrt(1+(progress*angularStart/180)**2),angularFloor,.1)*Math.PI/180;
+ const {step,center,angularStep}=bioSpiralLayout(orbits,w,cam.z,density,overview);
  const framePackets=visible.ecg?currentPackets():[],ecgFrameGeometry=new Map(),readVoltage=voltageReader(framePackets);const angles=new Map();const epoch=String(first)+':'+String(chosen)+':'+String((selectedDemo||recordingDemo)?.id)+':'+demo;if(epoch!==ecgArchiveEpoch){ecgArchiveGeometry.clear();ecgArchiveEpoch=epoch}
  if(!visible.pulse)hideGpuLayer(c);if(!visible.ecg||overview||!gpuEnabled())hideEcgGpu(c);const frameHighlights=history?activeCheckpoints(cut):[];const frameColors=new Map();function paintColor(t){let value=frameColors.get(t);if(value===undefined){value=color(t,cut);frameColors.set(t,value)}return value}
  for(let eye=0;eye<eyes;eye++){const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.13:0),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(cam.b),sb=Math.sin(cam.b),scale=cam.z*(history?Math.min(ew*.13,h*.22):Math.min(ew,h)*.17);
