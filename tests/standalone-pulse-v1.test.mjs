@@ -188,3 +188,14 @@ test('pulse trends mark a sustained increase and decrease without crossing gaps'
  const separated=rows.slice(0,10).map(x=>({...x,v:60})).concat(rows.slice(-10).map(x=>({...x,v:95})));
  assert.deepEqual(pulseTrends(separated),[]);
 });
+
+test('the archived ECG keeps the shape and extrema of a beat in an eight-minute overview', async () => {
+ const {archiveEcgStride,ecgExtrema}=await import('../research-v1/biosquish-v1.mjs');
+ const stride=archiveEcgStride(600,.74);
+ assert.ok(stride<=8);
+ assert.ok(archiveEcgStride(600,8)<stride);
+ const points=[...ecgExtrema(129,stride,i=>i===42?95:i===45?-60:i===93?null:0)];
+ assert.deepEqual(points[0],[0,0]);
+ assert.deepEqual(points.at(-1),[129,0]);
+ for(const point of [[42,95],[45,-60],[93,null]])assert.ok(points.some(x=>x[0]===point[0]&&x[1]===point[1]));
+});
