@@ -314,7 +314,7 @@ const ecgGpuLayers=new WeakMap();
  function drawOriginalSphere(c,cam,history,cut){
  hideGpuLayer(c);hideEcgGpu(c);
  const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
- const d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+ const d=Math.min(devicePixelRatio||1,orbits.length>1000?1:2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#090710';g.fillRect(0,0,w,h);if(!orbits.length){g.fillStyle='#999';g.font='13px system-ui';g.textAlign='center';g.fillText('Ожидаем измерения пульса',w/2,h/2);return}
  const eyes=pair&&!history?2:1;let lo=0,hi=orbits.length;while(lo<hi){const m=(lo+hi)>>1;if(orbits[m].t<cut)lo=m+1;else hi=m}const overview=history&&(c===timelineCanvas||c===expandedCanvas);const count=overview?orbits.length:lo;if(!count)return;const drawCut=overview?end:cut;
  const last=orbits[count-1],progress=count-1+Math.min(last.u,Math.max(0,(drawCut-last.t)/last.d)),natural=Math.max(2.5,15*cam.z/1.75)*(.8+density[1]*.065),minStep=2.5+density[1]*.055,free=natural/Math.sqrt(1+(progress*natural/(w*.76))**2),step=overview?Math.max(.001,w*.76/Math.max(1,progress)):smoothMax(free,minStep,.65),travel=overview?0:smoothMax(0,progress*step-w*.76,w*.06),center=progress/2+travel/(2*step);
