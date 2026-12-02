@@ -559,20 +559,25 @@ const ecgGpuLayers=new WeakMap();
  if(old===start||!history||cam.a!==0||!gpuArchive(c,g,orbits,points,start,old,archiveStride,batch,cut,paintColor,{width:w,height:h,origin:[eye*ew+ew/2+cam.x,h/2+cam.y],rotation:[ca,sa],tilt:[Math.cos(cam.b+(cam.roll||0)),Math.sin(cam.b+(cam.roll||0))],scale,angularStep,step,center,history,overview,epoch,first,end,eyes,left:eye*ew,right:(eye+1)*ew,lineWidth:BIO_VISUAL.width/d})){const archiveKey=[epoch,eye,eyes,w,h,d,cam.a,cam.b,cam.roll,cam.z,cam.x,cam.y,history,overview,history?step:0,history?center:0,history?0:angularStep,overview?first:0,overview?end:0,start,old,future,stop,batch,archiveStride].join('|');let cached=archivePaths.get(c);if(!cached){cached=new Map();archivePaths.set(c,cached)}let paths=cached.get(eye);if(!paths||paths.key!==archiveKey||paths.orbits.length!==stop-start||paths.orbits.some((o,k)=>{const n=orbits[start+k];return o[0]!==n.t||o[1]!==n.d||o[2]!==n.h||o[3]!==n.u})){const items=[];for(const [from,to] of archiveRanges)for(let b=from;b<to;b+=batch){const end=Math.min(to,b+batch),path=new Path2D();for(let i=b;i<end;i++){const o=orbits[i],p=points(o),m=Math.floor(o.u*192);for(let j=0;j<=m;j+=archiveStride){const a=project(p,j*4,i,j/192);j?path.lineTo(...a):path.moveTo(...a)}if(m%archiveStride)path.lineTo(...project(p,m*4,i,m/192));if(o.u*192>m){const f=o.u*192-m;projectXY(p[m*4+3]+(p[m*4+7]-p[m*4+3])*f,p[m*4+1]+(p[m*4+5]-p[m*4+1])*f,i,o.u,true,path)}}items.push({b,end,path})}paths={key:archiveKey,items,orbits:orbits.slice(start,stop).map(o=>[o.t,o.d,o.h,o.u])};cached.set(eye,paths)}for(const {b,end,path} of paths.items){g.strokeStyle=overview&&b>=future?'rgba(150,100,220,.23)':paintColor((orbits[b].t+orbits[end-1].t+orbits[end-1].d)/2);g.stroke(path)}}
  for(let i=old;i<future;i++){const o=orbits[i],p=points(o),u=Math.min(o.u,Math.max(0,(cut-o.t)/o.d)),m=Math.floor(u*192);
  const last=project(p,m*4,i,m/192);
- const strokeChunk=cut-o.t-u*o.d>5500?192:24;
+ const strokeChunk=12; // The approved chronology cools along the contour, not across a whole beat.
  for(let j=0;j<m;j+=strokeChunk){
   const k=Math.min(m,j+strokeChunk),a=project(p,j*4,i,j/192),b=project(p,k*4,i,k/192);
   const ta=o.t+j/192*o.d,tb=o.t+k/192*o.d,glowAlpha=chronologyGlow(cut-(ta+tb)/2);
   g.beginPath();g.moveTo(...a);
-  for(let z=j+2;z<k;z+=2)projectXY(p[z*4+3],p[z*4+1],i,z/192,true);
+  for(let z=j+1;z<k;z++)projectXY(p[z*4+3],p[z*4+1],i,z/192,true);
   g.lineTo(...b);
-  if(glowAlpha>0){
+  if(glowAlpha>=1/510){
    g.strokeStyle='rgba(255,38,39,'+glowAlpha+')';
    g.lineWidth=(BIO_VISUAL.width+Math.min(step*d*.55,2))/d;g.stroke();
   }
-  const grad=g.createLinearGradient(...a,...b);
-  grad.addColorStop(0,paintColor(ta));grad.addColorStop(1,paintColor(tb));
-  g.strokeStyle=grad;g.lineWidth=BIO_VISUAL.width/d;g.stroke();
+  const from=paintColor(ta),to=paintColor(tb);
+  if(from===to)g.strokeStyle=from;
+  else {
+   const grad=g.createLinearGradient(...a,...b);
+   grad.addColorStop(0,from);grad.addColorStop(1,to);
+   g.strokeStyle=grad;
+  }
+  g.lineWidth=BIO_VISUAL.width/d;g.stroke();
  }
  const f=u*192-m,k=Math.min(192,m+1),tail=Array.from({length:4},(_,j)=>p[m*4+j]+(p[k*4+j]-p[m*4+j])*f),b=project(tail,0,i,u);g.beginPath();g.moveTo(...last);g.lineTo(...b);g.strokeStyle=paintColor(o.t+u*o.d);g.stroke();if(i===future-1)head={point:b,opacity:chronologyGlow(cut-o.t-u*o.d)/.09};
  }
