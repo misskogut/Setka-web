@@ -111,3 +111,37 @@ test('GPU archive retains the live orbit index, radial coordinate and vertical c
  }
  }
 });
+
+test('chronology roll keeps the longitudinal axis fixed and rotates radial depth into height', async () => {
+ const {chronologyProjection}=await import('../research-v1/biosquish-v1.mjs');
+ const a=chronologyProjection(.4,.25,0);
+ const b=chronologyProjection(.4,.25,Math.PI/2);
+ assert.equal(a.x[0],b.x[0]);
+ assert.equal(a.y[0],b.y[0]);
+ assert.ok(Math.abs(b.x[1]-a.x[2])<1e-12);
+ assert.ok(Math.abs(b.y[1]-a.y[2])<1e-12);
+ assert.ok(Math.abs(b.y[2]+a.y[1])<1e-12);
+});
+
+test('60 BPM stays one beat per second across the full thirty-minute history', async () => {
+ const {buildOrbits,bioSpiralLayout,heart}=await import('../research-v1/biosquish-v1.mjs');
+ const start=1700000000000;
+ const rows=Array.from({length:1800},(_,i)=>({
+   metric:'heart_rate',sourceType:'ble_heart_rate',quality:'ok',value:60,
+   observedAt:new Date(start+i*1000).toISOString()
+ }));
+ for(const minutes of [1,3,5,10,30]){
+   const end=start+minutes*60000;
+   const partial=buildOrbits(rows,end-250);
+   const complete=buildOrbits(rows,end);
+   assert.equal(complete.length,minutes*60);
+   assert.equal(partial.at(-1).u,.75);
+   assert.equal(complete.at(-1).u,1);
+   assert.equal(partial.at(-1).t,complete.at(-1).t);
+   assert.equal(complete.at(-1).d,1000);
+   const previous=bioSpiralLayout(partial,390,.74,[2,2],true);
+   const next=bioSpiralLayout(complete,390,.74,[2,2],true);
+   assert.ok(Math.abs(previous.step-next.step)<.03);
+   assert.deepEqual(heart(0),heart(1));
+ }
+});
