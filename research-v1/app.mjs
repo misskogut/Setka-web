@@ -64,7 +64,7 @@ async function login(e){
       if(out.ok!==true||typeof out.adminKey!=='string'||!out.adminKey)throw new Error('owner_recovery_unavailable');
       adminKey=out.adminKey;ownerTicket='';
     }
-    await api('check');
+    for(let attempt=0;;attempt++){try{await api('check');break}catch(e){if(attempt>=2||!(e instanceof TypeError||e.name==='TimeoutError'||[429,502,503,504].includes(e.status)))throw e;$('login-error').textContent='Восстанавливаем соединение…';await new Promise(resolve=>setTimeout(resolve,750*(attempt+1)))}}
     accessWarning=credentialStore.save(adminKey,$('remember').checked)?'':'Вход выполнен. Браузер не разрешил запомнить доступ; после закрытия страницы потребуется войти снова.';
     $('key').value='';$('login').hidden=true;$('workspace').hidden=false;$('login-error').textContent='';await refresh(true);
   }catch(e){$('login-error').textContent=errorText(e);if(e.message==='invalid_admin_key'){credentialStore.clear(adminKey);adminKey='';}
@@ -367,7 +367,7 @@ setInterval(()=>{if(adminKey&&!document.hidden&&!dialog.open&&!["patterns","part
 const route=location.hash.slice(1);if(NAV[route])page=route;
 const savedAccess=credentialStore.load();adminKey=ownerTicket?'':entryAccess.key||savedAccess.key;
 $('remember').checked=entryAccess.consumed?true:savedAccess.remember;
-if(ownerTicket){$('key').hidden=true;$('key').required=false;$('key-label').hidden=true;$('login-error').textContent='Доступ владельца подготовлен. Нажмите «Открыть исследования».';}
+if(ownerTicket){$('key').hidden=true;$('key').required=false;$('key-label').hidden=true;$('login-error').textContent='Восстанавливаем доступ владельца…';login();}
 else if(adminKey)login();
 navigate(page);
 
