@@ -147,16 +147,20 @@ test('60 BPM stays one beat per second across the full thirty-minute history', a
 });
 
 test('archived heart sampling tightens as its physical pixel size grows', async () => {
- const {archivedPulseStride,heart}=await import('../research-v1/biosquish-v1.mjs');
+ const {archivedPulseIndices,heart}=await import('../research-v1/biosquish-v1.mjs');
+ let previous=0;
  for(const scale of [20,50,100,200,500,1000]){
-   const stride=archivedPulseStride(scale);
-   for(let j=0;j<192;j+=stride){
-     const a=heart(j/192),b=heart((j+stride)/192);
-     for(let k=1;k<stride;k++){
-       const q=heart((j+k)/192),f=k/stride;
+   const indices=archivedPulseIndices(scale);
+   assert.equal(indices[0],0);
+   assert.equal(indices.at(-1),192);
+   assert.ok(indices.length>=previous);
+   previous=indices.length;
+   for(let i=1;i<indices.length;i++){
+     const j=indices[i-1],end=indices[i],a=heart(j/192),b=heart(end/192);
+     for(let k=j+1;k<end;k++){
+       const q=heart(k/192),f=(k-j)/(end-j);
        assert.ok(scale*Math.hypot(q[0]-(a[0]+(b[0]-a[0])*f),q[1]-(a[1]+(b[1]-a[1])*f))<=.35);
      }
    }
  }
- assert.equal(archivedPulseStride(1000),1);
 });

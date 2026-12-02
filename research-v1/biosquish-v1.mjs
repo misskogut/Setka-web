@@ -13,22 +13,38 @@ for(const s of segments)for(let j=1;j<=400;j++){const t=j/400,a=1-t,p=[0,1].map(
 const shape=[];let k=1;for(let j=0;j<=4096;j++){const d=j/4096*length;while(k<lut.length-1&&lut[k][2]<d)k++;const a=lut[k-1],b=lut[k],f=(d-a[2])/(b[2]-a[2]||1);shape.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f])}
 export function heart(u){const q=((u+.5)%1+1)%1*4096,i=Math.floor(q),f=q-i,a=shape[i],b=shape[i+1];return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}
 const pulseShape=Array.from({length:193},(_,i)=>heart(i/192));
-const archivedStrideError=[1,2,4].map(stride=>{
+function archivedChordError(start,end){
+ const a=pulseShape[start],b=pulseShape[end];
  let error=0;
- for(let j=0;j<192;j+=stride){
-  const a=pulseShape[j],b=pulseShape[j+stride];
-  for(let k=1;k<stride;k++){
-   const q=pulseShape[j+k],f=k/stride;
-   error=Math.max(error,Math.hypot(q[0]-(a[0]+(b[0]-a[0])*f),q[1]-(a[1]+(b[1]-a[1])*f)));
-  }
+ for(let j=start+1;j<end;j++){
+  const q=pulseShape[j],f=(j-start)/(end-start);
+  error=Math.max(error,Math.hypot(q[0]-(a[0]+(b[0]-a[0])*f),q[1]-(a[1]+(b[1]-a[1])*f)));
  }
- // Allow additional radial deviation from the changing angle within one beat.
- return stride===1?0:error+.0001*stride;
+ return error+.0001*(end-start);
+}
+const archiveBlocks=Array.from({length:48},(_,i)=>{
+ const j=i*4;
+ return [j,archivedChordError(j,j+4),archivedChordError(j,j+2),archivedChordError(j+2,j+4)];
 });
-export function archivedPulseStride(deviceScale){
- if(archivedStrideError[2]*deviceScale<=.35)return 4;
- if(archivedStrideError[1]*deviceScale<=.35)return 2;
- return 1;
+const archiveIndices=new Map();
+const allPulseIndices=Uint8Array.from({length:193},(_,i)=>i);
+export function archivedPulseIndices(deviceScale){
+ const scale=Math.ceil(deviceScale/16)*16;
+ const cached=archiveIndices.get(scale);
+ if(cached)return cached;
+ const indices=[0];
+ for(const [j,whole,left,right] of archiveBlocks){
+  if(whole*scale>.35){
+   if(left*scale>.35)indices.push(j+1);
+   indices.push(j+2);
+   if(right*scale>.35)indices.push(j+3);
+  }
+  indices.push(j+4);
+ }
+ const result=Uint8Array.from(indices);
+ if(archiveIndices.size>=128)archiveIndices.delete(archiveIndices.keys().next().value);
+ archiveIndices.set(scale,result);
+ return result;
 }
 export function smoothMax(a,b,k){const h=Math.max(k-Math.abs(a-b),0)/k;return Math.max(a,b)+h*h*k*.25}
 export function bioSpiralLayout(orbits,width,zoom,density,overview=false){
@@ -331,16 +347,19 @@ const ecgGpuLayers=new WeakMap();
   g.beginPath();
   for(let i=b;i<end;i++){
    const o=orbits[i],p=points(o),m=Math.floor(o.u*192);
-   const stride=angularStep<=Math.PI/90?archivedPulseStride(scale*72/o.h*d):1;
+   const indices=angularStep<=Math.PI/90?archivedPulseIndices(scale*72/o.h*d):allPulseIndices;
    const ia=i*angularStep-a;
    const ca=Math.cos(ia),sa=Math.sin(ia);
-   for(let j=0;j<=m;j+=stride){
+   let lastIndex=0;
+   for(const j of indices){
+    if(j>m)break;
+    lastIndex=j;
     const radial=p[j*4+3]*scale;
     const px=ox+radial*(ca*phaseCos[j]-sa*phaseSin[j]);
     const py=oy-p[j*4+1]*scale*cb+radial*(sa*phaseCos[j]+ca*phaseSin[j])*sb;
     if(j)g.lineTo(px,py);else g.moveTo(px,py);
    }
-   if(m%stride)g.lineTo(...project(p,m*4,i,m/192));
+   if(lastIndex!==m)g.lineTo(...project(p,m*4,i,m/192));
    if(o.u*192>m){
     const f=o.u*192-m;
     g.lineTo(...projectPoint(p[m*4+3]+(p[m*4+7]-p[m*4+3])*f,p[m*4+1]+(p[m*4+5]-p[m*4+1])*f,i,o.u));
