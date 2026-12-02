@@ -20,7 +20,7 @@ export function bioSpiralLayout(orbits,width,zoom,density,overview=false){
  const step=overview?Math.max(.001,width*.76/Math.max(1,progress)):smoothMax(free,minStep,.65);
  const travel=overview?0:smoothMax(0,progress*step-width*.76,width*.06),center=progress/2+travel/(2*step);
  const angularStart=.5+density[0]*.3,angularFloor=.1+density[0]*.035;
- const angularStep=smoothMax(angularStart/Math.sqrt(1+(progress*angularStart/180)**2),angularFloor,.1)*Math.PI/180;
+ const angularStep=angularStart*Math.PI/180; // Stable angular coordinate for every beat, including its live partial stroke.
  return {progress,step,center,angularStep};
 }
 export function buildOrbits(samples,end,{synthetic=false,start=null,maxCount=1000000}={}){
@@ -239,7 +239,7 @@ const ecgGpuLayers=new WeakMap();
  const eyes=pair&&!history?2:1;let lo=0,hi=orbits.length;while(lo<hi){const m=(lo+hi)>>1;if(orbits[m].t<cut)lo=m+1;else hi=m}const overview=history&&(c===timelineCanvas||c===expandedCanvas);const count=overview?orbits.length:lo;if(!count)return;const drawCut=overview?end:cut;
  const layoutOrbits=overview?orbits:orbits.slice(0,count);const lastVisible=layoutOrbits.at(-1);if(!overview&&lastVisible)layoutOrbits[layoutOrbits.length-1]={...lastVisible,u:Math.min(lastVisible.u,Math.max(0,(cut-lastVisible.t)/lastVisible.d))};
  const {step,center,angularStep}=bioSpiralLayout(layoutOrbits,w,cam.z,density,overview);
- for(let eye=0;eye<eyes;eye++){const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.13:0),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(cam.b),sb=Math.sin(cam.b),scale=cam.z*(history?Math.min(ew*.13,h*.22):Math.min(ew,h)*.17);
+ for(let eye=0;eye<eyes;eye++){const ew=w/eyes,a=(history?0:cam.a)+(eyes===2?(eye-.5)*.13:0),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(history?cam.a+cam.b:cam.b),sb=Math.sin(history?cam.a+cam.b:cam.b),scale=cam.z*(history?Math.min(ew*.13,h*.22):Math.min(ew,h)*.17);
  g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();g.lineJoin='round';g.lineCap='round';g.lineWidth=BIO_VISUAL.width/d;
  let start=0,stop=count;if(history&&Math.abs(ca)>.12){const margin=(ew/2+6*scale+Math.abs(cam.x))/(Math.abs(ca)*step);start=Math.max(0,Math.floor(center-margin));stop=Math.min(count,Math.ceil(center+margin))}
  let head=null;
@@ -271,7 +271,7 @@ const ecgGpuLayers=new WeakMap();
  const {step,center,angularStep}=bioSpiralLayout(layoutOrbits,w,cam.z,density,overview);
  const framePackets=visible.ecg?currentPackets():[],ecgFrameGeometry=new Map(),readVoltage=voltageReader(framePackets);const angles=new Map();const epoch=String(first)+':'+String(chosen)+':'+String((selectedDemo||recordingDemo)?.id)+':'+demo;if(epoch!==ecgArchiveEpoch){ecgArchiveGeometry.clear();ecgArchiveEpoch=epoch}
  if(!visible.pulse)hideGpuLayer(c);if(!visible.ecg||overview||!gpuEnabled())hideEcgGpu(c);const frameHighlights=history?activeCheckpoints(cut):[];const frameColors=new Map();function paintColor(t){let value=frameColors.get(t);if(value===undefined){value=color(t,cut);frameColors.set(t,value)}return value}
- for(let eye=0;eye<eyes;eye++){const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.13:0),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(cam.b),sb=Math.sin(cam.b),scale=cam.z*(history?Math.min(ew*.13,h*.22):Math.min(ew,h)*.17);
+ for(let eye=0;eye<eyes;eye++){const ew=w/eyes,a=(history?0:cam.a)+(eyes===2?(eye-.5)*.13:0),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(history?cam.a+cam.b:cam.b),sb=Math.sin(history?cam.a+cam.b:cam.b),scale=cam.z*(history?Math.min(ew*.13,h*.22):Math.min(ew,h)*.17);
  g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();g.lineJoin='round';g.lineCap='round';g.lineWidth=BIO_VISUAL.width/d;
  let start=0,stop=count;if(history&&Math.abs(ca)>.12){const margin=(ew/2+6*scale+Math.abs(cam.x))/(Math.abs(ca)*step);start=Math.max(0,Math.floor(center-margin));stop=Math.min(count,Math.ceil(center+margin))}
  let head=null;
@@ -302,7 +302,7 @@ const ecgGpuLayers=new WeakMap();
  const span=()=>{const [a,b]=points.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0};
  const midpoint=()=>{const [a,b]=points.values();return a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:null};
  c.onpointerdown=e=>{points.set(e.pointerId,{x:e.clientX,y:e.clientY});c.setPointerCapture(e.pointerId);distance=span();mid=midpoint()};
- c.onpointermove=e=>{if(c===expandedCanvas&&expanded==='squish')return;const i=cameraIndex();const p=points.get(e.pointerId);if(!p)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size>=2){const next=span(),m=midpoint(),cam=cams[i];if(mid&&m){cam.x+=m.x-mid.x;cam.y+=m.y-mid.y}if(distance>0&&next>0){const old=cam.z;cam.z=Math.max(.2,Math.min(8,old*next/distance));const rect=c.getBoundingClientRect(),ratio=cam.z/old;if(m){const x=m.x-rect.left-rect.width/2,y=m.y-rect.top-rect.height/2;cam.x=x+(cam.x-x)*ratio;cam.y=y+(cam.y-y)*ratio}}distance=next;mid=m;return}cams[i].a+=(e.clientX-p.x)*.012;cams[i].b+=(e.clientY-p.y)*.012;if(i===0){rotating=false;spin.setAttribute("aria-pressed","false");styleControls()}else{historySpin=false;hs.setAttribute("aria-pressed","false");styleControls()}};
+ c.onpointermove=e=>{if(c===expandedCanvas&&expanded==='squish')return;const i=cameraIndex();const p=points.get(e.pointerId);if(!p)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size>=2){const next=span(),m=midpoint(),cam=cams[i];if(mid&&m){cam.x+=m.x-mid.x;cam.y+=m.y-mid.y}if(distance>0&&next>0){const old=cam.z;cam.z=Math.max(.2,Math.min(8,old*next/distance));const rect=c.getBoundingClientRect(),ratio=cam.z/old;if(m){const x=m.x-rect.left-rect.width/2,y=m.y-rect.top-rect.height/2;cam.x=x+(cam.x-x)*ratio;cam.y=y+(cam.y-y)*ratio}}distance=next;mid=m;return}if(i===1){cams[i].a+=(e.clientY-p.y)*.012+(e.clientX-p.x)*.012;}else{cams[i].a+=(e.clientX-p.x)*.012;cams[i].b+=(e.clientY-p.y)*.012;}if(i===0){rotating=false;spin.setAttribute("aria-pressed","false");styleControls()}else{historySpin=false;hs.setAttribute("aria-pressed","false");styleControls()}};
  c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{points.delete(e.pointerId);distance=span();mid=midpoint()};
  c.addEventListener('wheel',e=>{if(c===expandedCanvas&&expanded==='squish')return;const i=cameraIndex();e.preventDefault();cams[i].z=Math.max(.2,Math.min(8,cams[i].z*Math.exp(-e.deltaY*.002)))},{passive:false});
  }
