@@ -1,5 +1,5 @@
 import {createBioPanel} from './research-v1/biosquish-v1.mjs?v=20261201-stable-playback';
-import {createBioPanel as createOriginalBioPanel} from './research-v1/biosquish-original-v1.mjs?rev=e0d70df';
+import {createBioPanel as createOriginalBioPanel} from './research-v1/biosquish-original-v1.mjs?rev=75e0146';
 import {createPolarExperiment} from './research-v1/polar-experiment-v1.mjs';
 import {parseHeartRateMeasurement,realHeartRates,isRealPhysio} from './research-v1/physiology.mjs?v=1.4.0';
 
