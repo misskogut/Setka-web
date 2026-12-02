@@ -164,3 +164,27 @@ test('archived heart sampling tightens as its physical pixel size grows', async 
    }
  }
 });
+
+test('ECG joins adjacent packets while preserving gaps where samples are missing', async () => {
+ const {voltageReader}=await import('../research-v1/biosquish-v1.mjs');
+ const read=voltageReader([
+   {rate:100,end:10,samples:[0,10]},
+   {rate:100,end:30,samples:[20,30]},
+   {rate:100,end:60,samples:[50,60]}
+ ]);
+ assert.equal(read(15),15);
+ assert.equal(read(40),null);
+ assert.equal(read(10),10);
+ assert.equal(read(20),20);
+ assert.equal(read(60),60);
+});
+
+test('pulse trends mark a sustained increase and decrease without crossing gaps', async () => {
+ const {pulseTrends}=await import('../research-v1/biosquish-v1.mjs');
+ const rows=Array.from({length:61},(_,i)=>({t:i*1000,v:60+(i<=30?i:60-i)*.8}));
+ const trends=pulseTrends(rows);
+ assert.ok(trends.some(([label])=>label==='Учащение пульса'));
+ assert.ok(trends.some(([label])=>label==='Замедление пульса'));
+ const separated=rows.slice(0,10).map(x=>({...x,v:60})).concat(rows.slice(-10).map(x=>({...x,v:95})));
+ assert.deepEqual(pulseTrends(separated),[]);
+});

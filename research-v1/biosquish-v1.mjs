@@ -59,6 +59,56 @@ export function bioSpiralLayout(orbits,width,zoom,density,overview=false){
 }
 // Roll the cross-section around the chronology axis before applying camera yaw and pitch.
 // Match the exponential halo in BioSquish and taper its imperceptible tail to zero.
+// Interpolate across adjacent packets only when no sample is missing.
+export function voltageReader(packets){
+ let index=0,last=-Infinity;
+ return t=>{
+  if(t<last){
+   let lo=0,hi=packets.length;
+   while(lo<hi){const m=(lo+hi)>>1;if(packets[m].end<t)lo=m+1;else hi=m}
+   index=lo;
+  }
+  last=t;
+  while(index<packets.length&&packets[index].end<t)index++;
+  const packet=packets[index];
+  if(!packet?.samples.length)return null;
+  const period=1000/(packet.rate||130),max=packet.samples.length-1;
+  const start=packet.end-max*period;
+  if(t<start-.01){
+   const previous=packets[index-1],gap=start-previous?.end;
+   if(!previous?.samples.length||!(gap>0&&gap<=1.1*period))return null;
+   const f=(t-previous.end)/gap;
+   return previous.samples.at(-1)*(1-f)+packet.samples[0]*f;
+  }
+  const j=Math.max(0,Math.min(max,(t-start)/period)),k=Math.floor(j),f=j-k;
+  return packet.samples[k]*(1-f)+packet.samples[Math.min(k+1,max)]*f;
+ };
+}
+
+// Compare five-second means within half a minute, without crossing missing data.
+export function pulseTrends(rows){
+ const windows=[];
+ let start=0,total=0;
+ const found=[];
+ let anchor=0;
+ for(let i=0;i<rows.length;i++){
+  const x=rows[i];
+  if(i&&x.t-rows[i-1].t>5000){windows.length=0;anchor=0;start=i;total=0}
+  total+=x.v;
+  while(start<i&&x.t-rows[start].t>5000)total-=rows[start++].v;
+  if(x.t-rows[start].t<3000||i-start<2)continue;
+  const point={t:x.t,v:total/(i-start+1)};
+  windows.push(point);
+  const last=windows.length-1;
+  while(anchor<last&&point.t-windows[anchor].t>30000)anchor++;
+  const base=windows[anchor],delta=point.v-base.v;
+  if(point.t-base.t>=10000&&Math.abs(delta)>=7){
+   found.push([delta>0?'Учащение пульса':'Замедление пульса',point,base]);
+   anchor=last;
+  }
+ }
+ return found;
+}
 export function chronologyGlow(ageMs){
  const age=Math.max(0,ageMs);
  const tail=Math.max(0,Math.min(1,(33000-age)/3000));
@@ -139,7 +189,7 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
   mark.onpointerup=mark.onpointercancel=()=>{pointer=null};
   mark.onclick=e=>{e.stopPropagation();if(!dragged||e.detail===0)choose();dragged=false};
  }
- function showObservations(force=false){const now=performance.now();if(!force&&now-lastObservationAt<1000)return;lastObservationAt=now;const data=rows.map(s=>({t:Date.parse(s.observedAt),v:+s.value})).filter(s=>Number.isFinite(s.t)&&s.t<=end&&Number.isFinite(s.v)&&s.v>0);if(!data.length){checkpointItems=[];checkpointNodes=[];observations.replaceChildren();archiveObservations.replaceChildren();markerLayers.forEach(m=>m.replaceChildren());observationKey='';return}let high=data[0],low=data[0];for(const x of data){if(x.v>high.v)high=x;if(x.v<low.v)low=x}const found=[['Максимальный пульс',high],['Минимальный пульс',low]];let prev=0;for(let i=1;i<data.length;i++){while(prev<i&&data[i].t-data[prev].t>30000)prev++;const a=data[prev],b=data[i];if(b.t-a.t>=10000&&Math.abs(b.v-a.v)>=20){found.push([b.v>a.v?'Учащение пульса':'Замедление пульса',b,a]);prev=i}}const electrical=[];for(const p of currentPackets()){for(let j=0;j<p.samples.length;j++){const t=p.end-(p.samples.length-1-j)*1000/130;if(t>=first&&t<=end&&Number.isFinite(p.samples[j]))electrical.push({t,v:p.samples[j]})}}if(electrical.length){let hi=electrical[0],lo=hi;for(const x of electrical){if(x.v>hi.v)hi=x;if(x.v<lo.v)lo=x}found.push(['ЭКГ · максимальный потенциал',hi],['ЭКГ · минимальный потенциал',lo])}const items=found.slice(0,2).concat(found.slice(2).filter(x=>!x[0].startsWith('ЭКГ')).slice(-8),found.filter(x=>x[0].startsWith('ЭКГ'))),key=JSON.stringify([items,Math.floor((end-first)/1000)]);if(key===observationKey)return;observationKey=key;const title=document.createElement('b');title.textContent='Наблюдения'+(demo?' · Демо':'');checkpointItems=[];checkpointNodes=[];observations.replaceChildren(title);archiveObservations.replaceChildren(title.cloneNode(true));markerLayers.forEach(m=>m.replaceChildren());for(const [label,b,a] of items){const btn=document.createElement('button');btn.type='button';btn.style.cssText='text-align:left;border:1px solid #45414e;border-radius:12px;background:transparent;color:inherit;padding:8px;font:inherit;font-size:12px';const fmt=t=>{const n=Math.max(0,Math.floor((t-first)/1000));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};btn.textContent=(a?fmt(a.t)+'–':'')+fmt(b.t)+' · '+label+' · '+(a?Math.round(a.v)+' → ':'')+Math.round(b.v)+(label.startsWith('ЭКГ')?' мкВ':' уд/мин');const id=label+':'+b.t+':'+(a?.t||'');const item={id,label,from:a?.t??b.t,to:b.t,color:label.startsWith('ЭКГ')?'#56e6d4':'#ff646a'};checkpointItems.push(item);const choose=()=>{selectedObservation=item;lightCheckpoints(playbackTime(first,end,playAt,paused?0:performance.now()-playWall))};btn.onclick=choose;observations.append(btn);const archiveButton=btn.cloneNode(true);archiveButton.onclick=choose;archiveObservations.append(archiveButton);checkpointNodes.push({node:btn,item,mark:false},{node:archiveButton,item,mark:false});for(const layer of markerLayers){const mark=document.createElement('button');mark.type='button';mark.title=btn.textContent;mark.setAttribute('aria-label',btn.textContent);mark.style.cssText='position:absolute;top:50%;height:8px;min-width:8px;padding:0;border:0;border-radius:3px;pointer-events:auto;touch-action:none;background:'+item.color+';left:'+Math.max(0,Math.min(100,100*(item.from-first)/Math.max(1,end-first)))+'%;width:'+Math.max(.6,100*(item.to-item.from)/Math.max(1,end-first))+'%;transform:translate(-3px,-50%)';bindTimelineMarker(mark,layer.previousElementSibling,choose);
+ function showObservations(force=false){const now=performance.now();if(!force&&now-lastObservationAt<1000)return;lastObservationAt=now;const data=rows.map(s=>({t:Date.parse(s.observedAt),v:+s.value})).filter(s=>Number.isFinite(s.t)&&s.t<=end&&Number.isFinite(s.v)&&s.v>0);if(!data.length){checkpointItems=[];checkpointNodes=[];observations.replaceChildren();archiveObservations.replaceChildren();markerLayers.forEach(m=>m.replaceChildren());observationKey='';return}let high=data[0],low=data[0];for(const x of data){if(x.v>high.v)high=x;if(x.v<low.v)low=x}const found=[['Максимальный пульс',high],['Минимальный пульс',low]];found.push(...pulseTrends(data));const electrical=[];for(const p of currentPackets()){for(let j=0;j<p.samples.length;j++){const t=p.end-(p.samples.length-1-j)*1000/130;if(t>=first&&t<=end&&Number.isFinite(p.samples[j]))electrical.push({t,v:p.samples[j]})}}if(electrical.length){let hi=electrical[0],lo=hi;for(const x of electrical){if(x.v>hi.v)hi=x;if(x.v<lo.v)lo=x}found.push(['ЭКГ · максимальный потенциал',hi],['ЭКГ · минимальный потенциал',lo])}const items=found.slice(0,2).concat(found.slice(2).filter(x=>!x[0].startsWith('ЭКГ')).slice(-8),found.filter(x=>x[0].startsWith('ЭКГ'))),key=JSON.stringify([items,Math.floor((end-first)/1000)]);if(key===observationKey)return;observationKey=key;const title=document.createElement('b');title.textContent='Наблюдения'+(demo?' · Демо':'');checkpointItems=[];checkpointNodes=[];observations.replaceChildren(title);archiveObservations.replaceChildren(title.cloneNode(true));markerLayers.forEach(m=>m.replaceChildren());for(const [label,b,a] of items){const btn=document.createElement('button');btn.type='button';btn.style.cssText='text-align:left;border:1px solid #45414e;border-radius:12px;background:transparent;color:inherit;padding:8px;font:inherit;font-size:12px';const fmt=t=>{const n=Math.max(0,Math.floor((t-first)/1000));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};btn.textContent=(a?fmt(a.t)+'–':'')+fmt(b.t)+' · '+label+' · '+(a?Math.round(a.v)+' → ':'')+Math.round(b.v)+(label.startsWith('ЭКГ')?' мкВ':' уд/мин');const id=label+':'+b.t+':'+(a?.t||'');const item={id,label,from:a?.t??b.t,to:b.t,color:label.startsWith('ЭКГ')?'#56e6d4':'#ff646a'};checkpointItems.push(item);const choose=()=>{selectedObservation=item;lightCheckpoints(playbackTime(first,end,playAt,paused?0:performance.now()-playWall))};btn.onclick=choose;observations.append(btn);const archiveButton=btn.cloneNode(true);archiveButton.onclick=choose;archiveObservations.append(archiveButton);checkpointNodes.push({node:btn,item,mark:false},{node:archiveButton,item,mark:false});for(const layer of markerLayers){const mark=document.createElement('button');mark.type='button';mark.title=btn.textContent;mark.setAttribute('aria-label',btn.textContent);mark.style.cssText='position:absolute;top:50%;height:8px;min-width:8px;padding:0;border:0;border-radius:3px;pointer-events:auto;touch-action:none;background:'+item.color+';left:'+Math.max(0,Math.min(100,100*(item.from-first)/Math.max(1,end-first)))+'%;width:'+Math.max(.6,100*(item.to-item.from)/Math.max(1,end-first))+'%;transform:translate(-3px,-50%)';bindTimelineMarker(mark,layer.previousElementSibling,choose);
  layer.append(mark);checkpointNodes.push({node:mark,item,mark:true})}}lightCheckpoints(playbackTime(first,end,playAt,paused?0:performance.now()-playWall))}
 
  function demoVoltage(u,o){const t=(o.t-first)/1000,resp=Math.sin(t*2*Math.PI/4.7),variation=Math.sin(t*1.73),rate=Math.max(0,Math.min(1,(o.h-55)/75)),g=(c,w)=>Math.exp(-.5*((u-c)/w)**2),r=.39-.025*rate;return 1000*(.105*(1+.15*variation)*g(.15,.035)-.14*g(r-.04,.012)+1.04*(1+.13*resp+.055*variation)*g(r,.013)-.29*(1-.18*resp)*g(r+.04,.014)+.265*(1+.12*resp)*g(.73-.07*rate,.075)) + 22*Math.sin((t+u*o.d/1000)*2*Math.PI/4.7)}
@@ -162,9 +212,7 @@ export function createBioPanel(C,{getECG=()=>[],loadECG=()=>{},getConnection=()=
  for(let k=start;k<n;k+=130){const samples=[];const stop=Math.min(n,k+130);for(let j=k;j<stop;j++){const t=first+j*1000/130;while(i+1<orbits.length&&orbits[i+1].t<=t)i++;const o=orbits[i];samples.push(o?demoVoltage(Math.max(0,Math.min(1,(t-o.t)/o.d)),o):0)}demoPackets.push({connectionId:id,synthetic:true,sourceType:'synthetic_bio_demo',rate:130,end:first+(stop-1)*1000/130,samples})}
  demoPacketKey=key;demoPacketOrbits.length=common;for(let k=common;k<orbits.length;k++){const o=orbits[k];demoPacketOrbits.push([o.t,o.d,o.h])}demoPacketCount=n;return demoPackets
  }
- function voltage(t,o,u,packets){let l=0,h=packets.length;while(l<h){const m=(l+h)>>1;if(packets[m].end<t)l=m+1;else h=m}const p=packets[l];if(!p)return null;const j=(t-p.end)*.13+p.samples.length-1;if(j<0||j>p.samples.length-1)return null;const k=Math.floor(j),f=j-k;return p.samples[k]*(1-f)+(p.samples[Math.min(k+1,p.samples.length-1)])*f}
- // Monotonic ECG queries reuse the packet cursor; interpolation remains identical.
- function voltageReader(packets){let l=0,last=-Infinity;return t=>{if(t<last){let lo=0,hi=packets.length;while(lo<hi){const m=(lo+hi)>>1;if(packets[m].end<t)lo=m+1;else hi=m}l=lo}last=t;while(l<packets.length&&packets[l].end<t)l++;const p=packets[l];if(!p)return null;const j=(t-p.end)*.13+p.samples.length-1;if(j<0||j>p.samples.length-1)return null;const k=Math.floor(j),f=j-k;return p.samples[k]*(1-f)+p.samples[Math.min(k+1,p.samples.length-1)]*f}}
+
 
 
  const bioTime=document.createElement('div');bioTime.innerHTML='<input aria-label="Момент сессии" type="range" min="0" max="1000" value="1000" style="width:100%"><div style="display:flex;justify-content:space-between;color:#999;font-size:12px"><span>00:00</span><span data-duration>00:00</span></div>';panel.querySelector('canvas').nextElementSibling.nextElementSibling.after(bioTime);
@@ -340,7 +388,7 @@ const ecgGpuLayers=new WeakMap();
  }
  const ecgTemplates=new Map();function ecgTemplate(n,j){let template=ecgTemplates.get(n);if(!template){if(ecgTemplates.size>=64)ecgTemplates.delete(ecgTemplates.keys().next().value);template=new Map();ecgTemplates.set(n,template)}let p=template.get(j);if(!p){const v=j/n;const q=heart(v*.5-.5),a=heart(Math.max(0,v-.001)*.5-.5),b=heart(Math.min(1,v+.001)*.5-.5),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;p={q,dx,dy,l};if(template.size<4096)template.set(j,p)}return p}
  const canvasPaint=new WeakMap(),ecgArchiveGeometry=new Map();let ecgArchiveEpoch='';const ecgPacketIds=new WeakMap(),ecgPacketSignatures=new WeakMap();let ecgPacketSerial=0;
- function ecgArchiveKey(o,limit,stride,packets){let lo=0,hi=packets.length;while(lo<hi){const m=(lo+hi)>>1;if(packets[m].end<o.t)lo=m+1;else hi=m}const ids=[];for(let k=lo;k<packets.length;k++){const p=packets[k];if(!ecgPacketIds.has(p))ecgPacketIds.set(p,++ecgPacketSerial);let signature=ecgPacketSignatures.get(p);if(signature===undefined){signature=JSON.stringify([p.end,p.samples]);ecgPacketSignatures.set(p,signature)}ids.push(demo?ecgPacketIds.get(p):signature);if(p.end>=o.t+o.d)break}return [o.t,o.d,o.h,limit,stride,...ids].join(':')}
+ function ecgArchiveKey(o,limit,stride,packets){let lo=0,hi=packets.length;while(lo<hi){const m=(lo+hi)>>1;if(packets[m].end<o.t)lo=m+1;else hi=m}const ids=[];for(let k=Math.max(0,lo-1);k<packets.length;k++){const p=packets[k];if(!ecgPacketIds.has(p))ecgPacketIds.set(p,++ecgPacketSerial);let signature=ecgPacketSignatures.get(p);if(signature===undefined){signature=JSON.stringify([p.end,p.samples]);ecgPacketSignatures.set(p,signature)}ids.push(demo?ecgPacketIds.get(p):signature);if(p.end>=o.t+o.d)break}return [o.t,o.d,o.h,limit,stride,...ids].join(':')}
  const paintCosts=new WeakMap();let paintTurn=0;
  const perfEnabled=new URLSearchParams(location.search).get('bioPerf')==='1';
  let rendererMode=globalThis.SETKA_BIO_GPU_EXPERIMENT?'gpu':'canvas';const gpuEnabled=()=>rendererMode==='gpu';
@@ -384,7 +432,7 @@ const ecgGpuLayers=new WeakMap();
  }
  if(head){g.fillStyle='#fff5ef';g.shadowColor='#ff2627';g.shadowBlur=4;g.beginPath();g.arc(...head,Math.max(1,2/d),0,Math.PI*2);g.fill();g.shadowBlur=0}}
  const highlights=history?activeCheckpoints(cut):[];if(history&&visible.pulse)for(const {from,to,id} of highlights.filter(x=>!String(x.id).startsWith('ЭКГ'))){g.save();g.strokeStyle='#ffdc5a';g.lineWidth=3/d;g.shadowColor='#ffdc5a';g.shadowBlur=8;for(let i=start;i<stop;i++){const o=orbits[i];if(o.t>to||o.t+o.d<from)continue;const p=points(o),m=Math.floor(Math.min(o.u,Math.max(0,(drawCut-o.t)/o.d))*192);g.beginPath();for(let j=0;j<=m;j++){const a=project(p,j*4,i,j/192);j?g.lineTo(...a):g.moveTo(...a)}g.stroke()}g.restore()}
- if(visible.ecg){const packets=currentPackets();g.strokeStyle='#56e6d4';g.lineWidth=1.3/d;g.lineJoin='miter';for(let i=start;i<stop;i++){const o=orbits[i],u=Math.min(o.u,Math.max(0,(drawCut-o.t)/o.d)),n=Math.max(2,Math.ceil(o.d*.13)),A=heart(0),r=72/o.h;for(const side of [-1,1]){g.strokeStyle=history&&highlights.some(x=>String(x.id).startsWith('ЭКГ')&&x.from<=o.t+o.d&&x.to>=o.t)?'#ffdc5a':overview&&o.t>cut?'rgba(86,230,212,.22)':'#56e6d4';g.beginPath();let pen=false;for(let j=0;j<=Math.floor(u*n);j++){const v=j/n,signal=voltage(o.t+v*o.d,o,v,packets);if(signal===null){pen=false;continue}const q=heart(v*.5-.5),a=heart(Math.max(0,v-.001)*.5-.5),b=heart(Math.min(1,v+.001)*.5-.5),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;const x=side*(Math.abs(q[0]-A[0])*r*1.16+Math.abs(dy/l)*signal*.00048),y=(q[1]-A[1])*r*1.16+A[1]+.78-dx/l*signal*.00048;const p=project([0,y,0,x],0,i,v);pen?g.lineTo(...p):g.moveTo(...p);pen=true}g.stroke()}}}
+ if(visible.ecg){const readVoltage=voltageReader(currentPackets());g.strokeStyle='#56e6d4';g.lineWidth=1.3/d;g.lineJoin='miter';for(let i=start;i<stop;i++){const o=orbits[i],u=Math.min(o.u,Math.max(0,(drawCut-o.t)/o.d)),n=Math.max(2,Math.ceil(o.d*.13)),A=heart(0),r=72/o.h;for(const side of [-1,1]){g.strokeStyle=history&&highlights.some(x=>String(x.id).startsWith('ЭКГ')&&x.from<=o.t+o.d&&x.to>=o.t)?'#ffdc5a':overview&&o.t>cut?'rgba(86,230,212,.22)':'#56e6d4';g.beginPath();let pen=false;for(let j=0;j<=Math.floor(u*n);j++){const v=j/n,signal=readVoltage(o.t+v*o.d);if(signal===null){pen=false;continue}const q=heart(v*.5-.5),a=heart(Math.max(0,v-.001)*.5-.5),b=heart(Math.min(1,v+.001)*.5-.5),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;const x=side*(Math.abs(q[0]-A[0])*r*1.16+Math.abs(dy/l)*signal*.00048),y=(q[1]-A[1])*r*1.16+A[1]+.78-dx/l*signal*.00048;const p=project([0,y,0,x],0,i,v);pen?g.lineTo(...p):g.moveTo(...p);pen=true}g.stroke()}}}
  g.restore();
  }
 
@@ -478,14 +526,29 @@ const ecgGpuLayers=new WeakMap();
  function projectXY(radial,y,i,u,pen=null,target=g){const x=overview?((orbits[i].t+u*orbits[i].d-first)/Math.max(1,end-first)-.5)*w*.76/scale:(i+u-center)*step/scale,z=radial;const px=eye*ew+ew/2+cam.x+scale*(axis.x[0]*x+axis.x[1]*y+axis.x[2]*z),py=h/2+cam.y+scale*(axis.y[0]*x+axis.y[1]*y+axis.y[2]*z);if(pen!==null){if(pen)target.lineTo(px,py);else target.moveTo(px,py);return}return [px,py]}
  function project(p,j,i,u){return projectXY(p[j+3],p[j+1],i,u)}
  if(visible.pulse){
- let old=start;while(old<stop&&(overview||cut-orbits[old].t-orbits[old].d>33000))old++;
+ let old=start;while(old<stop&&cut-orbits[old].t-orbits[old].d>33000)old++;
+ const future=Math.min(stop,lo);
+ const archiveRanges=overview?[[start,old],[future,stop]]:[[start,old]];
  const batch=Math.max(1,Math.ceil((old-start)/64));
  const archiveStride=2; // Preserve heart curvature regardless of session length.
- if(old===start||!history||cam.a!==0||!gpuArchive(c,g,orbits,points,start,old,archiveStride,batch,cut,paintColor,{width:w,height:h,origin:[eye*ew+ew/2+cam.x,h/2+cam.y],rotation:[ca,sa],tilt:[Math.cos(cam.b+(cam.roll||0)),Math.sin(cam.b+(cam.roll||0))],scale,angularStep,step,center,history,overview,epoch,first,end,eyes,left:eye*ew,right:(eye+1)*ew,lineWidth:BIO_VISUAL.width/d})){const archiveKey=[epoch,eye,eyes,w,h,d,cam.a,cam.b,cam.roll,cam.z,cam.x,cam.y,history,overview,history?step:0,history?center:0,history?0:angularStep,overview?first:0,overview?end:0,start,old,batch,archiveStride].join('|');let cached=archivePaths.get(c);if(!cached){cached=new Map();archivePaths.set(c,cached)}let paths=cached.get(eye);if(!paths||paths.key!==archiveKey||paths.orbits.length!==old-start||paths.orbits.some((o,k)=>{const n=orbits[start+k];return o[0]!==n.t||o[1]!==n.d||o[2]!==n.h||o[3]!==n.u})){const items=[];for(let b=start;b<old;b+=batch){const end=Math.min(old,b+batch),path=new Path2D();for(let i=b;i<end;i++){const o=orbits[i],p=points(o),m=Math.floor(o.u*192);for(let j=0;j<=m;j+=archiveStride){const a=project(p,j*4,i,j/192);j?path.lineTo(...a):path.moveTo(...a)}if(m%archiveStride)path.lineTo(...project(p,m*4,i,m/192));if(o.u*192>m){const f=o.u*192-m;projectXY(p[m*4+3]+(p[m*4+7]-p[m*4+3])*f,p[m*4+1]+(p[m*4+5]-p[m*4+1])*f,i,o.u,true,path)}}items.push({b,end,path})}paths={key:archiveKey,items,orbits:orbits.slice(start,old).map(o=>[o.t,o.d,o.h,o.u])};cached.set(eye,paths)}for(const {b,end,path} of paths.items){g.strokeStyle=overview&&orbits[b].t>cut?'rgba(150,100,220,.23)':paintColor((orbits[b].t+orbits[end-1].t+orbits[end-1].d)/2);g.stroke(path)}}
- for(let i=old;i<stop;i++){const o=orbits[i],p=points(o),u=Math.min(o.u,Math.max(0,(cut-o.t)/o.d)),m=Math.floor(u*192);
- const path=new Path2D();for(let j=0;j<=m;j+=2)projectXY(p[j*4+3],p[j*4+1],i,j/192,j>0,path);if(m%2)projectXY(p[m*4+3],p[m*4+1],i,m/192,true,path);const a=project(p,0,i,0),last=project(p,m*4,i,m/192);
- if(m>0){const ta=o.t,tb=o.t+u*o.d,glowAlpha=chronologyGlow(cut-(ta+tb)/2);if(glowAlpha>0){g.strokeStyle='rgba(255,38,39,'+glowAlpha+')';g.lineWidth=(BIO_VISUAL.width+Math.min(history?step*d*.55:2,2))/d;g.stroke(path)}const grad=g.createLinearGradient(...a,...last);grad.addColorStop(0,paintColor(ta));grad.addColorStop(1,paintColor(tb));g.strokeStyle=grad;g.lineWidth=BIO_VISUAL.width/d;g.stroke(path)}
- const f=u*192-m,k=Math.min(192,m+1),tail=Array.from({length:4},(_,j)=>p[m*4+j]+(p[k*4+j]-p[m*4+j])*f),b=project(tail,0,i,u);g.beginPath();g.moveTo(...last);g.lineTo(...b);g.strokeStyle=paintColor(o.t+u*o.d);g.stroke();if(i===count-1)head={point:b,opacity:chronologyGlow(cut-o.t-u*o.d)/.09};
+ if(old===start||!history||cam.a!==0||!gpuArchive(c,g,orbits,points,start,old,archiveStride,batch,cut,paintColor,{width:w,height:h,origin:[eye*ew+ew/2+cam.x,h/2+cam.y],rotation:[ca,sa],tilt:[Math.cos(cam.b+(cam.roll||0)),Math.sin(cam.b+(cam.roll||0))],scale,angularStep,step,center,history,overview,epoch,first,end,eyes,left:eye*ew,right:(eye+1)*ew,lineWidth:BIO_VISUAL.width/d})){const archiveKey=[epoch,eye,eyes,w,h,d,cam.a,cam.b,cam.roll,cam.z,cam.x,cam.y,history,overview,history?step:0,history?center:0,history?0:angularStep,overview?first:0,overview?end:0,start,old,future,stop,batch,archiveStride].join('|');let cached=archivePaths.get(c);if(!cached){cached=new Map();archivePaths.set(c,cached)}let paths=cached.get(eye);if(!paths||paths.key!==archiveKey||paths.orbits.length!==stop-start||paths.orbits.some((o,k)=>{const n=orbits[start+k];return o[0]!==n.t||o[1]!==n.d||o[2]!==n.h||o[3]!==n.u})){const items=[];for(const [from,to] of archiveRanges)for(let b=from;b<to;b+=batch){const end=Math.min(to,b+batch),path=new Path2D();for(let i=b;i<end;i++){const o=orbits[i],p=points(o),m=Math.floor(o.u*192);for(let j=0;j<=m;j+=archiveStride){const a=project(p,j*4,i,j/192);j?path.lineTo(...a):path.moveTo(...a)}if(m%archiveStride)path.lineTo(...project(p,m*4,i,m/192));if(o.u*192>m){const f=o.u*192-m;projectXY(p[m*4+3]+(p[m*4+7]-p[m*4+3])*f,p[m*4+1]+(p[m*4+5]-p[m*4+1])*f,i,o.u,true,path)}}items.push({b,end,path})}paths={key:archiveKey,items,orbits:orbits.slice(start,stop).map(o=>[o.t,o.d,o.h,o.u])};cached.set(eye,paths)}for(const {b,end,path} of paths.items){g.strokeStyle=overview&&b>=future?'rgba(150,100,220,.23)':paintColor((orbits[b].t+orbits[end-1].t+orbits[end-1].d)/2);g.stroke(path)}}
+ for(let i=old;i<future;i++){const o=orbits[i],p=points(o),u=Math.min(o.u,Math.max(0,(cut-o.t)/o.d)),m=Math.floor(u*192);
+ const last=project(p,m*4,i,m/192);
+ for(let j=0;j<m;j+=24){
+  const k=Math.min(m,j+24),a=project(p,j*4,i,j/192),b=project(p,k*4,i,k/192);
+  const ta=o.t+j/192*o.d,tb=o.t+k/192*o.d,glowAlpha=chronologyGlow(cut-(ta+tb)/2);
+  g.beginPath();g.moveTo(...a);
+  for(let z=j+2;z<k;z+=2)projectXY(p[z*4+3],p[z*4+1],i,z/192,true);
+  g.lineTo(...b);
+  if(glowAlpha>0){
+   g.strokeStyle='rgba(255,38,39,'+glowAlpha+')';
+   g.lineWidth=(BIO_VISUAL.width+Math.min(step*d*.55,2))/d;g.stroke();
+  }
+  const grad=g.createLinearGradient(...a,...b);
+  grad.addColorStop(0,paintColor(ta));grad.addColorStop(1,paintColor(tb));
+  g.strokeStyle=grad;g.lineWidth=BIO_VISUAL.width/d;g.stroke();
+ }
+ const f=u*192-m,k=Math.min(192,m+1),tail=Array.from({length:4},(_,j)=>p[m*4+j]+(p[k*4+j]-p[m*4+j])*f),b=project(tail,0,i,u);g.beginPath();g.moveTo(...last);g.lineTo(...b);g.strokeStyle=paintColor(o.t+u*o.d);g.stroke();if(i===future-1)head={point:b,opacity:chronologyGlow(cut-o.t-u*o.d)/.09};
  }
  if(head?.opacity>0){g.save();g.globalAlpha=head.opacity;g.fillStyle='#fff5ef';g.shadowColor='#ff2627';g.shadowBlur=4;g.beginPath();g.arc(...head.point,Math.max(1,2/d),0,Math.PI*2);g.fill();g.restore()}}
  const highlights=frameHighlights;if(history&&visible.pulse)for(const {from,to,id} of highlights.filter(x=>!String(x.id).startsWith('ЭКГ'))){g.save();g.strokeStyle='#ffdc5a';g.lineWidth=3/d;g.shadowColor='#ffdc5a';g.shadowBlur=8;for(let i=start;i<stop;i++){const o=orbits[i];if(o.t>to||o.t+o.d<from)continue;const p=points(o),m=Math.floor(Math.min(o.u,Math.max(0,(drawCut-o.t)/o.d))*192);g.beginPath();for(let j=0;j<=m;j++){const a=project(p,j*4,i,j/192);j?g.lineTo(...a):g.moveTo(...a)}g.stroke()}g.restore()}
