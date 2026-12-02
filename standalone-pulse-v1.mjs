@@ -1,4 +1,5 @@
 import {createBioPanel} from './research-v1/biosquish-v1.mjs?v=20261201-stable-playback';
+import {createBioPanel as createOriginalBioPanel} from './research-v1/biosquish-original-v1.mjs?rev=2b7e6e8';
 import {createPolarExperiment} from './research-v1/polar-experiment-v1.mjs';
 import {parseHeartRateMeasurement,realHeartRates,isRealPhysio} from './research-v1/physiology.mjs?v=1.4.0';
 
@@ -63,7 +64,7 @@ export function createPulseController({C,bluetooth,context=()=>({}),now=()=>Date
 if(typeof window!=='undefined'&&window.SetkaStandaloneV34){
   const C=window.SetkaStandaloneV34,S=window.SetkaApp,esc=C.esc;
   let experiment=null;
-  const bio=createBioPanel(C,{getECG:()=>controller.polar.ecgPackets(),loadECG:id=>controller.polar.loadECG(id),getConnection:()=>controller.state().connectionId,getContext:()=>context(),drawReplay:(canvas,config,frame,id)=>{try{const registry=window.SetkaPatternRegistryV1;if(!registry?.has(id)||!Number.isFinite(frame))return false;const g=canvas.getContext('2d');g.setTransform(1,0,0,1,0,0);registry.render(g,canvas.width,canvas.height,config,frame,false,id);return true}catch(_){return false}}});
+  const bio=(new URLSearchParams(location.search).get('bioOriginal')==='1'?createOriginalBioPanel:createBioPanel)(C,{getECG:()=>controller.polar.ecgPackets(),loadECG:id=>controller.polar.loadECG(id),getConnection:()=>controller.state().connectionId,getContext:()=>context(),drawReplay:(canvas,config,frame,id)=>{try{const registry=window.SetkaPatternRegistryV1;if(!registry?.has(id)||!Number.isFinite(frame))return false;const g=canvas.getContext('2d');g.setTransform(1,0,0,1,0,0);registry.render(g,canvas.width,canvas.height,config,frame,false,id);return true}catch(_){return false}}});
   let advancedOpen=false;
   const context=()=>{
     C.patternExposure?.refresh?.();
