@@ -17,6 +17,12 @@ sed -i -E "s@standalone-pulse-v1\.mjs(\?[^\"]*)?\"@standalone-pulse-v1.mjs?rev=$
 sed -i -E "s@biosquish-v1\.mjs(\?[^']*)?'@biosquish-v1.mjs?rev=$revision'@g" polar/standalone-pulse-v1.mjs
 grep -Fq "standalone-pulse-v1.mjs?rev=$revision" polar/standalone-v34-cycle-logo3d.html
 grep -Fq "biosquish-v1.mjs?rev=$revision" polar/standalone-pulse-v1.mjs
+# Keep the research admin entry and its BioSquish dependency on the same release.
+sed -i -E "s@research-v1/app\.mjs(\?[^\"]*)?\"@research-v1/app.mjs?rev=$revision\"@g" polar/standalone-research-admin-v1.html
+sed -i -E "s@biosquish-v1\.mjs(\?[^']*)?'@biosquish-v1.mjs?rev=$revision'@g; s@polar-admin-v1\.mjs(\?[^']*)?'@polar-admin-v1.mjs?rev=$revision'@g" polar/research-v1/app.mjs
+grep -Fq "research-v1/app.mjs?rev=$revision" polar/standalone-research-admin-v1.html
+grep -Fq "biosquish-v1.mjs?rev=$revision" polar/research-v1/app.mjs
+node --check polar/research-v1/app.mjs
 node --check polar/research-v1/biosquish-v1.mjs
 test -s polar/standalone-v34.html
 test -s polar/standalone-v34-cycle-logo3d.html
