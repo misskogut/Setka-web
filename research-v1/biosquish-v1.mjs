@@ -261,7 +261,31 @@ const ecgGpuLayers=new WeakMap();
  return true;
  }
 
+ function drawApprovedPulse(c,cam,history,cut){
+ hideGpuLayer(c);hideEcgGpu(c);const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+ const d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+ const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#090710';g.fillRect(0,0,w,h);if(!orbits.length){g.fillStyle='#999';g.font='13px system-ui';g.textAlign='center';g.fillText('Ожидаем измерения пульса',w/2,h/2);return}
+ const eyes=pair&&!history?2:1;let lo=0,hi=orbits.length;while(lo<hi){const m=(lo+hi)>>1;if(orbits[m].t<cut)lo=m+1;else hi=m}const count=lo;if(!count)return;
+ const last=orbits[count-1],progress=count-1+Math.min(last.u,Math.max(0,(cut-last.t)/last.d)),natural=15*cam.z/1.75,free=natural/Math.sqrt(1+(progress*natural/(w*.76))**2),step=smoothMax(free,2.5,.65),travel=smoothMax(0,progress*step-w*.76,w*.06),center=progress/2+travel/(2*step);
+ for(let eye=0;eye<eyes;eye++){const ew=w/eyes,a=cam.a+(eyes===2?(eye-.5)*.13:0),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(cam.b),sb=Math.sin(cam.b),scale=cam.z*(history?Math.min(ew*.13,h*.22):Math.min(ew,h)*.17);
+ g.save();g.beginPath();g.rect(eye*ew,0,ew,h);g.clip();g.lineJoin='round';g.lineCap='round';g.lineWidth=2;
+ let start=0,stop=count;if(history&&Math.abs(ca)>.12){const margin=(ew/2+6*scale)/(Math.abs(ca)*step);start=Math.max(0,Math.floor(center-margin));stop=Math.min(count,Math.ceil(center+margin))}
+ let head=null;
+ function project(p,j,i,u){const x=history?(i+u-center)*step/scale:p[j],y=p[j+1],z=history?p[j+3]:p[j+2];return [eye*ew+ew/2+scale*(x*ca+z*sa),h/2-scale*(y*cb-(z*ca-x*sa)*sb)]}
+ let old=start;while(old<stop&&cut-orbits[old].t-orbits[old].d>33000)old++;
+ const batch=Math.max(1,Math.ceil((old-start)/256));
+ for(let b=start;b<old;b+=batch){const end=Math.min(old,b+batch);g.beginPath();for(let i=b;i<end;i++){const o=orbits[i],p=points(o),m=Math.floor(o.u*192);for(let j=0;j<=m;j++){const a=project(p,j*4,i,j/192);j?g.lineTo(...a):g.moveTo(...a)}}g.strokeStyle=color((orbits[b].t+orbits[end-1].t+orbits[end-1].d)/2,cut);g.stroke()}
+ for(let i=old;i<stop;i++){const o=orbits[i],p=points(o),u=Math.min(o.u,Math.max(0,(cut-o.t)/o.d)),m=Math.floor(u*192);
+ for(let j=0;j<m;j+=12){const k=Math.min(m,j+12),a=project(p,j*4,i,j/192),b=project(p,k*4,i,k/192),ta=o.t+j/192*o.d,tb=o.t+k/192*o.d,q=Math.exp(-Math.max(0,cut-(ta+tb)/2)/3300);g.beginPath();g.moveTo(...a);for(let z=j+1;z<=k;z++)g.lineTo(...project(p,z*4,i,z/192));g.strokeStyle='rgba(255,38,39,'+(.09*q*q)+')';g.lineWidth=2+Math.min(history?step*.55:4,4);g.stroke();const grad=g.createLinearGradient(...a,...b);grad.addColorStop(0,color(ta,cut));grad.addColorStop(1,color(tb,cut));g.strokeStyle=grad;g.lineWidth=2;g.stroke()}
+ const f=u*192-m,k=Math.min(192,m+1),tail=Array.from({length:4},(_,j)=>p[m*4+j]+(p[k*4+j]-p[m*4+j])*f),a=project(p,m*4,i,m/192),b=project(tail,0,i,u);g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=color(o.t+u*o.d,cut);g.stroke();if(i===count-1)head=b;
+ }
+ if(head){g.fillStyle='#fff5ef';g.shadowColor='#ff2627';g.shadowBlur=8;g.beginPath();g.arc(...head,1.8,0,Math.PI*2);g.fill();g.shadowBlur=0}g.restore();
+ }
+ return true;
+ }
+
  function drawCore(c,cam,history,cut){
+ if(!history&&visible.pulse&&!visible.ecg)return drawApprovedPulse(c,cam,history,cut);
  if(!c.isConnected||!c.getClientRects().length){perfCount(c,'hidden');return;}const rect=c.getBoundingClientRect();if(rect.bottom<0||rect.top>innerHeight||rect.right<0||rect.left>innerWidth){perfCount(c,'offscreen');return;}const stamp=[first,end,Math.floor(cut/16),cam.a,cam.b,cam.z,cam.x,cam.y,visible.pulse,visible.ecg,pair,String(density),selectedObservation?.id,c.clientWidth,c.clientHeight].join('|');if(canvasPaint.get(c)===stamp){perfCount(c,'unchanged');return;}canvasPaint.set(c,stamp);
  const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
  const d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
