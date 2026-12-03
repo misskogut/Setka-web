@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {decodePolarFrame,hrvWindows,isPolarH10} from '../research-v1/polar-h10.mjs';
+test('real H10 ECG signed 24-bit and sensor clock',()=>{const b=new Uint8Array(16);const v=new DataView(b.buffer);v.setBigUint64(1,123456789n,true);b.set([0xff,0xff,0xff,0x01,0,0],10);assert.deepEqual(decodePolarFrame(v),{metric:'ecg',unit:'uV',rate:130,sensorTimeNs:'123456789',format:0,samples:[-1,1]})});
+test('accelerometer signed 16-bit axes and invalid frame rejection',()=>{const b=new Uint8Array(16);b[0]=2;b[9]=1;b.set([0xff,0xff,0x00,0x01,0x00,0x80],10);assert.deepEqual(decodePolarFrame(new DataView(b.buffer)).samples,[[-1,256,-32768]]);assert.equal(decodePolarFrame(new DataView(new ArrayBuffer(9))),null)});
+function rows(){let t=1700000000000;return Array.from({length:75},(_,i)=>{let v=i%2?810:790;t+=v;return {metric:'rr_interval',sourceType:'ble_heart_rate',deviceName:'Polar H10 ABC',sourceId:'1',quality:'ok',value:v,payload:{rrIndex:0,beatAtMs:t,connectionId:'c'}}})}
+test('HRV derives from ordered real intervals only',()=>{const r=rows();const w=hrvWindows(r)[0];assert.equal(w.rmssd,20);assert.equal(w.pnn50,0);assert.ok(w.sdnn>10);assert.equal(hrvWindows(r.map(x=>({...x,simulated:true}))).length,0);assert.equal(hrvWindows(r.map(x=>({...x,quality:'no_contact'}))).length,0);assert.equal(hrvWindows(r.map((x,i)=>({...x,payload:{...x.payload,connectionId:String(i)}}))).length,0);assert.equal(isPolarH10('Polar H10 ABC'),true);assert.equal(isPolarH10('Other'),false)});
+test('split long gaps rather than inventing NN observations',()=>{const r=rows();for(let i=35;i<r.length;i++)r[i].payload.beatAtMs+=12000;assert.equal(hrvWindows(r).length,0)});

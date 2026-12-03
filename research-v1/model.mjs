@@ -140,7 +140,7 @@ export function buildData(raw, sources=[], now=new Date().toISOString()) {
     let cycle=null;
     if(owner?.startsWith('tester:'))for(const row of ar)cycle=cycleContract.merge(cycle,row.payload?.settings?.almaCycleV1,owner);
     if(owner?.startsWith('device:'))for(const row of ARRAY(raw.guestArchives))if(owner==='device:'+row.device_id)cycle=cycleContract.merge(cycle,row.cycle,owner);
-    p.cycle=owner?cycleContract.summary(cycle,owner):null;
+    p.cycle=owner?cycleContract.summary(cycle,owner):null;const demos=new Map();for(const row of ar)for(const x of ARRAY(row.payload?.settings?.bioDemoArchiveV1)){if(x?.synthetic!==true||x.sourceType!=='synthetic_bio_demo'||!x.id||!Number.isFinite(x.start)||!Number.isFinite(x.end)||x.end<x.start||!Array.isArray(x.events)||x.events.length>3601)continue;const old=demos.get(x.id);if(!old||x.end>=old.end)demos.set(x.id,x)}p.bioDemos=[...demos.values()];
     p.archiveAt=dateMax(ar.map(x=>x.updated_at));p.syncState=ar.length?'cloud-archive':p.current?'no-cloud-archive':'historical';
   }
   return {version:VERSION,projectId:'gfchgaphzhxufwdhrcis',updatedAt:now,sources,
