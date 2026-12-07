@@ -48,12 +48,22 @@
     .st-day-page .st-day-calendar .st-day-date .st-day-orbit{background:#1b1b1b;border:1px solid #3c3c3c;box-sizing:border-box;color:var(--date-accent);overflow:hidden}
     .st-day-page .st-day-calendar .st-day-date.has-footprint .st-day-orbit{border-color:#444}
     .st-day-page .st-day-calendar .st-day-date.has-date-mood .st-day-date-number{color:color-mix(in srgb,var(--date-accent) 64%,#fff)}
-    .st-day-page .st-day-carousel-lane .st-day-date .st-day-orbit{outline:none!important;box-shadow:none!important;transform:none;width:min(80%,35px);transition:none}
+    .st-day-page .st-day-carousel-lane .st-day-date .st-day-orbit{outline:none!important;box-shadow:none!important;transform:scale(var(--day-scale,1));width:var(--calendar-dot,34px);max-width:none;transition:none;transform-origin:center}
     .st-day-page .st-day-carousel-lane .st-day-date.center-focus .st-day-orbit,.st-day-page .st-day-carousel-lane .st-day-date.selected .st-day-orbit{outline:none!important;box-shadow:none!important}
-    .st-day-carousel-viewport{position:relative;padding-top:3px;overflow:hidden}
-    .st-day-carousel-center{position:absolute;z-index:3;top:45px;left:50%;width:min(47px,14.2857%);aspect-ratio:1;border:1.6px solid var(--calendar-frame,#eee);box-sizing:border-box;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
-    .st-day-carousel-lane .st-day-date{flex:0 0 7.692307692%;width:7.692307692%}
-    .st-day-carousel-lane .st-day-date-number{transform:none}
+    /* Full-bleed calendar only; other cards keep their existing margins. */
+    .st-day-page .st-day-calendar:has(.st-day-carousel){overflow:visible;padding-left:0;padding-right:0;min-width:0}
+    .st-day-page .st-day-calendar:has(.st-day-carousel) .st-day-month{padding:0 2px}
+    .st-day-page .st-day-carousel{width:calc(100% + 20px);margin-inline:-10px;padding:0 0 9px;min-width:0;--calendar-dot:34px;--calendar-focus:64px}
+    .st-day-carousel-viewport{position:relative;padding:4px 0 5px;overflow:hidden}
+    .st-day-carousel-center{position:absolute;z-index:3;top:calc(4px + 15px + 3px + 35px);left:50%;width:var(--calendar-focus);aspect-ratio:1;border:1.8px solid var(--calendar-frame,#eee);box-sizing:border-box;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+    .st-day-carousel-lane .st-day-date{flex:0 0 7.692307692%;width:7.692307692%;grid-template-rows:15px 70px 24px;gap:3px;position:relative;z-index:var(--day-z,0)}
+    .st-day-carousel-lane .st-day-orbit-slot{height:70px}
+    .st-day-carousel-lane .st-day-date-number{transform:scale(calc(.88 + var(--day-emphasis,0)*.48));transform-origin:center;font-weight:500}
+    .st-day-carousel-lane .st-day-weekday{transform:scale(calc(1 + var(--day-emphasis,0)*.12))}
+    .st-day-carousel-lane .st-day-date.center-focus .st-day-date-number{font-weight:700}
+    .st-day-carousel .st-day-side-hint{top:57px;transform:translateY(-50%);z-index:4;font-size:22px;line-height:24px;font-weight:400;color:#aaa;display:grid;place-items:center;width:14px;height:34px;background:transparent;border:none;opacity:.82;pointer-events:none}
+    .st-day-carousel .st-day-side-hint.left{left:1px}.st-day-carousel .st-day-side-hint.right{right:1px}
+    @media(max-width:360px){.st-day-page .st-day-carousel{width:calc(100% + 12px);margin-inline:-6px}.st-day-carousel .st-day-side-hint{display:none}}
     .st-day-page .st-day-month-grid .st-day-date.selected .st-day-orbit{outline:1.5px solid var(--date-accent)!important;outline-offset:2px}
     .st-day-month-viewport{overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;min-width:0;position:relative}
     .st-day-month-lane{display:flex;width:100%;will-change:transform;transform:translate3d(-100%,0,0)}
@@ -449,7 +459,7 @@
       viewport.addEventListener("click",e=>{if(suppress||busy){e.preventDefault();return}const btn=e.target.closest?.("button[data-day]");if(btn)selectDate(btn.dataset.day,true)});
       viewport.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();moveMonth(e.key==="ArrowLeft"?-1:1)}});
     }else{
-      const track=document.createElement("div");track.className="st-day-calendar-track st-day-carousel";track.innerHTML='<span class="st-day-side-hint left" aria-hidden="true">‹<br>⋮</span><div class="st-day-carousel-viewport" role="group" tabindex="0" aria-label="Даты. Листай влево и вправо"></div><span class="st-day-side-hint right" aria-hidden="true">›<br>⋮</span>';calendar.append(track);
+      const track=document.createElement("div");track.className="st-day-calendar-track st-day-carousel";track.innerHTML='<span class="st-day-side-hint left" aria-hidden="true">‹</span><div class="st-day-carousel-viewport" role="group" tabindex="0" aria-label="Даты. Листай влево и вправо"></div><span class="st-day-side-hint right" aria-hidden="true">›</span>';calendar.append(track);
       const viewport=track.querySelector(".st-day-carousel-viewport"),lane=document.createElement("div"),ring=document.createElement("span");lane.className="st-day-carousel-lane";ring.className="st-day-carousel-center";ring.setAttribute("aria-hidden","true");viewport.append(lane,ring);
       const origin=daySelected,cell=()=>Math.max(1,viewport.clientWidth/7);let position=0,velocity=0,mode="idle",frame=0,lastFrame=0,drag=null,suppress=false,windowCenter=null;
       const nodes=new Map(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -463,7 +473,14 @@
           ring.style.setProperty("--calendar-frame",dayMoodColor(footprint(offsetDay(origin,center)).mood));
           for(const [i,btn] of nodes){btn.classList.toggle("center-focus",i===center);btn.tabIndex=i===center?0:-1}
         }
-        lane.style.transition="none";lane.style.transform="translate3d("+((-3-(position-center))*cell())+"px,0,0)";
+        const w=cell(),dot=Math.min(38,w*.69),focus=Math.min(68,w*1.20),inner=focus-9;
+        track.style.setProperty("--calendar-dot",dot+"px");track.style.setProperty("--calendar-focus",focus+"px");
+        for(const [i,btn] of nodes){
+          const dist=Math.abs(i-position),t=clamp(1-dist,0,1),emphasis=t*t*(3-2*t);
+          btn.style.setProperty("--day-scale",String(1+(Math.max(1,inner/dot)-1)*emphasis));
+          btn.style.setProperty("--day-emphasis",String(emphasis));btn.style.setProperty("--day-z",String(Math.round(emphasis*10)));
+        }
+        lane.style.transition="none";lane.style.transform="translate3d("+((-3-(position-center))*w)+"px,0,0)";
       }
       function stop(){if(frame)cancelAnimationFrame(frame);frame=0;lastFrame=0;mode="idle";velocity=0}
       function commit(){const n=Math.round(position);stop();position=n;paint();if(n&&track.isConnected)selectDate(offsetDay(origin,n));else suppress=false}
