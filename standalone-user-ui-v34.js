@@ -21,6 +21,8 @@
 
   const style=document.createElement("style");
   style.textContent=`
+
+    .st-day-page{display:grid;gap:11px;min-width:0}.st-day-page .st-day-card{background:#151517;border:1px solid #29292b;border-radius:19px;padding:13px;min-width:0}.st-day-card h3{font-size:14px;font-weight:650;margin:0 0 11px;color:#f0f0f0}.st-day-month,.st-day-datehead{display:flex;align-items:center;justify-content:space-between;gap:10px}.st-day-month b{font-size:13px;text-transform:capitalize}.st-day-month button,.st-day-datehead button{border:0;background:#252528;color:#ddd;border-radius:12px;min-width:36px;min-height:36px;font-size:16px}.st-day-month button:disabled{opacity:.28}.st-day-datehead h2{margin:4px 0;font-size:21px}.st-day-datehead button{font-size:11px;padding:0 12px}.st-day-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px 3px;text-align:center;margin-top:9px}.st-day-grid>span{color:#aaa;font-size:10px;padding:3px 0}.st-day-date{background:none;border:0;color:#aaa;display:grid;justify-items:center;gap:3px;padding:3px 0;font-size:10px;min-width:0}.st-day-date:disabled{opacity:.38}.st-day-orbit{display:grid;place-items:center;border-radius:50%;width:min(100%,32px);aspect-ratio:1;background:#2d2d31;color:#c3aae9}.st-day-orbit svg{width:100%;height:100%}.st-day-date.played .st-day-orbit{background:#40354e}.st-day-date.selected .st-day-orbit{outline:1px solid #dbc8f7;outline-offset:2px}.st-day-date.selected{color:#eadbff}.st-day-small{color:#a0a0a4;font-size:11px;line-height:1.45;margin:9px 0 0}.st-day-moods{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.st-day-moods button{min-width:0;min-height:42px;border:1px solid transparent;border-radius:50%;aspect-ratio:1;background:#252527;font-size:23px;padding:0;filter:grayscale(.65)}.st-day-moods button.chosen{border-color:#c3aae9;background:#493d5e;filter:none}.st-day-moods button:disabled{opacity:.65}.st-day-page .st-day-action{margin:0!important;min-height:0;padding:11px 12px;border-radius:15px}.st-day-page .st-day-action b{font-size:14px}.st-day-page .st-day-action span{font-size:11px}.st-day-page .st-day-action.primary{background:#eae2f7;color:#17121d;border:0}.st-day-page .st-day-action.primary b,.st-day-page .st-day-action.primary span{color:#21192d}.st-day-card .st-day-action{margin-top:7px!important;background:#202023;border:0}.st-day-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.st-day-stats b{display:block;font-size:20px;color:#dfc8ff;white-space:nowrap}.st-day-stats span{font-size:10px;color:#aaa;display:block;margin-top:5px}.st-day-tags{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.st-day-tags button{display:grid;place-items:center;gap:5px;min-width:0;min-height:59px;background:#232326;border:1px solid transparent;color:#aaa;border-radius:12px;padding:6px 1px;font-size:10px;overflow-wrap:anywhere}.st-day-tags button.chosen{background:#3d344a;border-color:#6c5a83;color:#e5d2ff}.st-day-tags svg{width:21px;height:21px}.st-day-entry{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid #303034;color:#eee;padding:10px 0;font:inherit}.st-day-entry time{color:#a5a5aa;font-size:10px;flex:none;padding-top:2px}.st-day-entry div{min-width:0}.st-day-entry b,.st-day-entry span{display:block;overflow-wrap:anywhere}.st-day-entry b{font-size:12px;font-weight:550}.st-day-entry span{font-size:10px;color:#aaa;margin-top:4px}
     .st34-user-insight{border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:17px;margin:10px 0;background:#090909}
     .st34-user-insight h3{font-size:15px;margin:0 0 8px}.st34-user-insight p{font-size:12px;line-height:1.5;color:rgba(255,255,255,.58);margin:0}
     .st34-user-pattern{display:flex;align-items:center;gap:12px}.st34-user-preview{width:72px;height:72px;border-radius:18px;border:1px solid rgba(255,255,255,.14);background:#000;flex:none}
@@ -165,35 +167,71 @@
     parent.appendChild(card);return card;
   }
 
+
+  const DAY_TAGS=[["work","Работа","M4 7h16v13H4z M9 7V4h6v3 M4 12h16"],["walk","Прогулка","M7 3c-2 0-3 3-2 6s4 4 5 2 0-8-3-8z M16 11c-3 0-4 6-2 9s5 1 5-3-1-6-3-6z"],["hobby","Хобби","M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-4c-1-1 0-3 2-3h2a3 3 0 0 0 3-3 9 9 0 0 0-9-8z M7 10h.1 M11 7h.1 M16 8h.1"],["rest","Отдых","M5 4v12h14V9H5 M19 12h2a3 3 0 0 1 0 6h-2 M3 21h19"],["social","Общение","M4 4h16v12H9l-5 4z M8 9h8 M8 12h5"],["sport","Спорт","M2 10v4 M5 7v10 M19 7v10 M22 10v4 M5 12h14"],["sleep","Сон","M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"],["stress","Стресс","M13 2 4 14h7l-1 8 10-13h-8z"]];
+  let daySelected=null,dayMonth=null;
+  const dayKey=v=>{const d=new Date(v);return Number.isFinite(+d)?d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"):""};
+  const localDay=(v,offset)=>{const t=Date.parse(v);return Number.isFinite(t)&&Number.isFinite(offset)?new Date(t+offset*60000).toISOString().slice(0,10):dayKey(v)};
+  const dayDate=k=>new Date(k+"T12:00:00");
+  const dayIcon=(path,cls="")=>'<svg class="'+cls+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+  const dayOrbit='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width=".9" aria-hidden="true"><ellipse cx="16" cy="16" rx="7" ry="13"/><ellipse cx="16" cy="16" rx="7" ry="13" transform="rotate(60 16 16)"/><ellipse cx="16" cy="16" rx="7" ry="13" transform="rotate(120 16 16)"/></svg>';
+  function dayRows(d){
+    const map=new Map(),at=k=>{if(!map.has(k))map.set(k,{ex:[],sessions:[],notes:[],checks:[],marks:[]});return map.get(k)};
+    const covered=new Set();
+    for(const x of d.patternExposures||[]){if(!(Number(x.durationMs)>0)||!x.startedAt)continue;const k=localDay(x.startedAt,x.localOffsetMinutes);if(!k)continue;at(k).ex.push(x);if(x.sessionId)covered.add(x.sessionId)}
+    for(const s of d.sessions||[]){const k=localDay(s.startedAt,s.localOffsetMinutes);if(k)at(k).sessions.push(s)}
+    for(const n of d.notes||[]){const k=localDay(n.observedAt,n.localOffsetMinutes);if(k)at(k).notes.push(n)}
+    for(const c of d.checkins||[]){const k=localDay(c.observedAt,c.localOffsetMinutes);if(k)at(k).checks.push(c)}
+    for(const e of d.events||[]){if(!["day_mood_v1","day_context_v1"].includes(e.type)||!/^\d{4}-\d{2}-\d{2}$/.test(e.payload?.day||""))continue;at(e.payload.day).marks.push(e)}
+    for(const r of map.values()){r.marks.sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt));r.ms=r.ex.reduce((n,x)=>n+Number(x.durationMs),0)+r.sessions.filter(s=>!covered.has(s.id)).reduce((n,s)=>n+(Array.isArray(s.usage)?s.usage.reduce((a,x)=>a+Math.max(0,Number(x.durationMs)||0),0):Math.max(0,Number(s.measuredActiveMs)||0)+Math.max(0,Number(s.afterFeedbackActiveMs)||0)),0);r.played=r.ms>0}
+    return map
+  }
+  function dayRecord(type,payload){C.recordEvent(type,{...payload,day:daySelected,localOffsetMinutes:C.localOffset()},false);window.dispatchEvent(new Event("setka:v34-sync-request"))}
+  function daySection(parent,title,html=""){const el=document.createElement("section");el.className="st-day-card";el.innerHTML='<h3>'+esc(title)+'</h3>'+html;parent.appendChild(el);return el}
+  function dayButton(parent,title,sub,fn,cls=""){const btn=action(parent,title,sub,fn);btn.classList.add("st-day-action");if(cls)btn.classList.add(cls);return btn}
   function showToday(){
-    C.setNav("today");
-    const d=C.getData(),s=current();
-    const b=C.screen("Сегодня","Что хочется изменить или исследовать сейчас?","SETKA",C.showPatterns);
-
-    if(s){
-      if(s.phase==="feedback"){
-        action(b,"Продолжить оценку","Остался последний короткий шаг",()=>original.showToday());
-      }else if(s.phase==="done_feedback"){
-        action(b,"Посмотреть результат сессии","Состояние до и после уже сохранено",()=>C.showFeedbackResult());
-      }else if(["measured","after_feedback"].includes(s.phase)){
-        action(b,"Вернуться в текущую сессию",`${intentLabel(s.requestKey)} · ${fmt(sessionDuration(s))}`,()=>C.hideLayer());
-      }
+    C.setNav("today");const d=C.getData(),s=current(),now=new Date(),today=dayKey(now);
+    if(!daySelected||daySelected>today)daySelected=today;if(!dayMonth)dayMonth=new Date(now.getFullYear(),now.getMonth(),1);
+    const b=C.screen("Сегодня","Маленькие моменты, из которых складывается твой день.","SETKA",C.showPatterns);b.classList.add("st-day-page");
+    const all=dayRows(d),r=all.get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[],ms:0,played:false},isToday=daySelected===today;
+    const calendar=daySection(b,"Твои дни со сквишами",'<div class="st-day-month"><button type="button" aria-label="Предыдущий месяц">‹</button><b>'+esc(dayMonth.toLocaleDateString("ru-RU",{month:"long",year:"numeric"}))+'</b><button type="button" aria-label="Следующий месяц">›</button></div><div class="st-day-grid"></div><p class="st-day-small">Узор — день, когда ты играл со сквишами.</p>');
+    const monthBtns=calendar.querySelectorAll(".st-day-month button");monthBtns[0].onclick=()=>{dayMonth=new Date(dayMonth.getFullYear(),dayMonth.getMonth()-1,1);showToday()};monthBtns[1].disabled=dayMonth.getFullYear()===now.getFullYear()&&dayMonth.getMonth()===now.getMonth();monthBtns[1].onclick=()=>{dayMonth=new Date(dayMonth.getFullYear(),dayMonth.getMonth()+1,1);showToday()};
+    const grid=calendar.querySelector(".st-day-grid");for(const label of ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"]){const x=document.createElement("span");x.textContent=label;grid.append(x)}
+    for(let i=0;i<(dayMonth.getDay()+6)%7;i++)grid.append(document.createElement("span"));
+    for(let i=1;i<=new Date(dayMonth.getFullYear(),dayMonth.getMonth()+1,0).getDate();i++){const k=dayKey(new Date(dayMonth.getFullYear(),dayMonth.getMonth(),i)),row=all.get(k),btn=document.createElement("button");btn.type="button";btn.disabled=k>today;btn.className="st-day-date"+(row?.played?" played":"")+(k===daySelected?" selected":"");btn.setAttribute("aria-label",k+(row?.played?", был нейродосуг":""));btn.setAttribute("aria-pressed",String(k===daySelected));btn.innerHTML='<span class="st-day-orbit">'+(row?.played?dayOrbit:"")+'</span><span>'+i+'</span>';btn.onclick=()=>{daySelected=k;showToday()};grid.append(btn)}
+    const dateHead=document.createElement("div");dateHead.className="st-day-datehead";dateHead.innerHTML='<h2>'+esc(dayDate(daySelected).toLocaleDateString("ru-RU",{day:"numeric",month:"long"}))+'</h2>';if(!isToday){const reset=document.createElement("button");reset.textContent="Сегодня";reset.onclick=()=>{daySelected=today;dayMonth=new Date(now.getFullYear(),now.getMonth(),1);showToday()};dateHead.append(reset)}b.append(dateHead);
+    const moods=r.marks.filter(e=>e.type==="day_mood_v1"&&[1,2,3,4,5].includes(e.payload.value)),lastMood=moods.at(-1)?.payload.value;
+    const mood=daySection(b,isToday?"Как ты себя сейчас чувствуешь?":"Как ты себя чувствовал?",'<div class="st-day-moods"></div>');const faces=mood.querySelector(".st-day-moods");
+    for(const [v,f] of C.FACES.slice().reverse()){const btn=document.createElement("button");btn.type="button";btn.textContent=f;btn.disabled=!isToday;btn.classList.toggle("chosen",v===lastMood);btn.setAttribute("aria-pressed",String(v===lastMood));btn.setAttribute("aria-label",["Очень тяжело","Не очень","Нейтрально","Хорошо","Отлично"][v-1]);btn.onclick=()=>{dayRecord("day_mood_v1",{value:v});showToday()};faces.append(btn)}
+    if(!isToday&&!moods.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Нет отметок настроения.";mood.append(p)}
+    if(isToday){
+      if(s?.phase==="feedback")dayButton(b,"Продолжить оценку","Остался последний короткий шаг",()=>original.showToday(),"primary");
+      else if(s?.phase==="done_feedback")dayButton(b,"Посмотреть результат сессии","Твои ощущения до и после",()=>C.showFeedbackResult(),"primary");
+      else if(s&&["measured","after_feedback"].includes(s.phase))dayButton(b,"Вернуться в сессию",intentLabel(s.requestKey)+" · "+fmt(sessionDuration(s)),()=>C.hideLayer(),"primary");
+      else dayButton(b,"Начать сессию","Что хочется изменить или исследовать?",()=>C.preSurvey(),"primary");
     }
-
-    action(b,"Начать сессию","Выбрать запрос, состояние и время",()=>C.preSurvey());
-    action(b,"Отметить состояние","Быстро записать, как ты себя чувствуешь сейчас",()=>C.showSymptoms());
-
-    const sessions=usableSessions();
-    if(sessions.length>=2)action(b,"Мои наблюдения","Что SETKA уже заметила в твоём использовании",showInsights);
-
-    const recent=sessions.slice(-3).reverse();
-    if(recent.length){
-      const label=document.createElement("div");label.className="st-label";label.textContent="Недавние сессии";b.appendChild(label);
-      for(const x of recent){
-        const title=intentLabel(x.requestKey),mood=(x.preState||x.postState)?`${face(x.preState)} → ${face(x.postState)}`:"";
-        action(b,title,[dt(x.startedAt),mood,fmt(sessionDuration(x))].filter(Boolean).join(" · "),()=>showSessionDetail(x.id));
-      }
-    }
+    let streak=0;const cursor=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);if(!all.get(today)?.played)cursor.setDate(cursor.getDate()-1);while(all.get(dayKey(cursor))?.played){streak++;cursor.setDate(cursor.getDate()-1)}
+    const timeText=r.ms===0?"0 мин":r.ms<60000?"<1 мин":Math.floor(r.ms/60000)+" мин";
+    const stats=daySection(b,"Мой нейродосуг",'<div class="st-day-stats"><div><b>'+r.sessions.length+'</b><span>Сессии</span></div><div><b>'+esc(timeText)+'</b><span>Со сквишами</span></div><div><b>'+streak+'</b><span>Дней подряд</span></div></div>');
+    const real=(C.pulse?.realHeartRates?.(d.physio?.samples)||[]),latestSession=r.sessions.slice().sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt)).find(x=>real.some(p=>p.sessionId===x.id));
+    if(latestSession){const pp=real.filter(p=>p.sessionId===latestSession.id&&Number(p.value)>0).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));if(pp.length>=2)dayButton(stats,"Пульс · "+Math.round(pp[0].value)+" → "+Math.round(pp.at(-1).value)+" BPM","Посмотреть сессию",()=>showSessionDetail(latestSession.id))}
+    const states=(d.symptoms||[]).filter(x=>x.active!==false),stateBox=daySection(b,"Что ты замечаешь в себе?");
+    for(const st of states.slice(0,3)){const c=r.checks.filter(x=>x.symptomId===st.id).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)).at(-1);dayButton(stateBox,st.name,c?c.intensity+"/10":"Пока нет отметки за этот день",()=>C.showSymptoms())}
+    if(isToday)dayButton(stateBox,states.length?"Мои состояния":"Добавить первое состояние","Наблюдай то, что важно тебе",()=>C.showSymptoms());
+    const tagBox=daySection(b,"Что было сегодня?",'<div class="st-day-tags"></div>'),tagGrid=tagBox.querySelector(".st-day-tags"),selected=new Map();
+    for(const e of r.marks)if(e.type==="day_context_v1")selected.set(e.payload.key,e.payload.selected===true);
+    for(const [key,label,path] of DAY_TAGS){const btn=document.createElement("button");btn.type="button";btn.disabled=!isToday;btn.classList.toggle("chosen",selected.get(key)===true);btn.setAttribute("aria-pressed",String(selected.get(key)===true));btn.innerHTML=dayIcon(path)+"<span>"+label+"</span>";btn.onclick=()=>{dayRecord("day_context_v1",{key,label,selected:selected.get(key)!==true});showToday()};tagGrid.append(btn)}
+    if(isToday)dayButton(b,"Что хочется сохранить?","Текстовая или голосовая заметка",()=>C.showNotes());
+    const timeline=daySection(b,"Моменты твоего дня"),items=[];
+    for(const e of moods)items.push({at:e.wallAt,title:"Настроение "+face(e.payload.value),sub:"Твоя отметка"});
+    for(const e of r.marks)if(e.type==="day_context_v1"&&e.payload.selected&&selected.get(e.payload.key)&&r.marks.filter(x=>x.type==="day_context_v1"&&x.payload.key===e.payload.key).at(-1)===e)items.push({at:e.wallAt,title:e.payload.label,sub:"Событие дня"});
+    for(const x of r.sessions)items.push({at:x.startedAt,title:intentLabel(x.requestKey),sub:fmt(sessionDuration(x))+" · "+face(x.preState)+" → "+face(x.postState),fn:()=>showSessionDetail(x.id)});
+    for(const x of r.ex.filter(x=>!x.sessionId))items.push({at:x.startedAt,title:"Свободный нейродосуг",sub:fmt(x.durationMs)});
+    for(const x of r.notes)items.push({at:x.observedAt,title:x.noteType==="voice"?"Голосовая заметка":String(x.text||"Заметка").slice(0,100),sub:"Личная заметка",fn:()=>C.showNotes()});
+    for(const x of r.checks)items.push({at:x.observedAt,title:(states.find(s=>s.id===x.symptomId)?.name||"Состояние")+" · "+x.intensity+"/10",sub:x.phase==="pre"?"До сессии":x.phase==="post"?"После сессии":"Твоё наблюдение",fn:()=>C.showSymptoms()});
+    for(const x of items.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,40)){const row=document.createElement(x.fn?"button":"div");row.className="st-day-entry";row.innerHTML='<time>'+esc(new Date(x.at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}))+'</time><div><b>'+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></div>';if(x.fn){row.type="button";row.onclick=x.fn}timeline.append(row)}
+    if(!items.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Здесь будут появляться твои отметки, заметки и моменты нейродосуга.";timeline.append(p)}
+    if(usableSessions().length>=2)dayButton(b,"Что ты узнаёшь о себе","Твои наблюдения",showInsights);
   }
 
   function chronologicalNotes(rows){
@@ -384,6 +422,7 @@
     // Do not discard drafts if an account refresh finishes while the user is typing.
     if(title==="Заметки")refreshNotesFeed();
     else if(title==="Я")showMe();
+    else if(title==="Сегодня")showToday();
   });
   C.showNotes=showNotes;
   C.refreshNotesFeed=refreshNotesFeed;

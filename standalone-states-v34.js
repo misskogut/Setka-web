@@ -3,7 +3,7 @@
   const C=window.SetkaStandaloneV34;
   if(!C)return;
 
-  const PRESETS=["Внутреннее напряжение","Усталость","Трудно заснуть","Головная боль","Туман в голове","Усталость глаз","Раздражительность"];
+  const PRESETS=["Внутреннее спокойствие","Радость","Вдохновение","Ясность мышления","Концентрация","Энергия","Расслабление","Качество сна","Внутреннее напряжение","Усталость","Трудно заснуть","Головная боль","Туман в голове","Усталость глаз","Раздражительность"];
   const esc=C.esc,dt=C.dt;
   let currentRange=30;
   let expandedStateId=null;
@@ -34,6 +34,8 @@
     .st34-note-state-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.st34-note-state-chips:empty{display:none}.st34-note-state-chip{display:inline-flex;align-items:center;gap:6px;color:#ddd;border:1px solid rgba(255,255,255,.19);border-radius:16px;padding:6px 10px;font-size:11px;line-height:1.4}.st34-note-state-chip button{border:0;background:transparent;color:#aaa;padding:0 2px;font-size:17px;line-height:1}
     .st34-state-note-toggle{display:block;margin:12px 0 4px;background:none;border:1px dashed rgba(255,255,255,.22);border-radius:18px;color:#aaa;padding:8px 13px;font-size:12px}.st34-state-note-field{margin-top:10px;display:grid;gap:6px}.st34-state-note-field textarea{width:100%;box-sizing:border-box;min-height:86px;font-size:16px;resize:vertical}
     .st34-linked-notes{margin:12px 0 4px;display:grid;gap:7px}.st34-linked-notes-title{color:#888;font-size:10px;margin-bottom:5px}.st34-linked-note{padding:10px 12px;border-left:2px solid #777;background:#111;border-radius:10px}.st34-linked-note-meta{font-size:10px;color:#aaa;margin-bottom:5px}.st34-linked-note-text{font-size:13px;color:#ddd;white-space:pre-wrap;overflow-wrap:anywhere}
+
+    .st34-state-card{padding:10px 11px;margin:7px 0;border-radius:15px;background:#171719;border-color:#29292d}.st34-state-head{align-items:center;gap:8px}.st34-state-ico{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--state-accent) 15%,#202024);color:var(--state-accent);flex:none}.st34-state-ico svg{width:19px;height:19px}.st34-state-head>div:nth-child(2){flex:1;min-width:0}.st34-state-name{font-size:13px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}.st34-state-last{font-size:10px;margin-top:3px;color:#a0a0a5}.st34-state-now{font-size:16px;color:var(--state-accent);margin-left:0}.st34-state-mini{width:40px;height:22px;flex:none;color:var(--state-accent)}.st34-state-actions{display:flex;justify-content:flex-end;gap:7px;margin:6px 0 0}.st34-state-actions button{height:30px;min-width:38px;border:1px solid #37373c;background:#222226;color:#d8d8de;font-size:11px;padding:0 10px;border-radius:10px}.st34-state-actions .st34-mark-btn{color:var(--state-accent);font-weight:600}.st34-add-wrap{margin:5px 0 12px;padding:0;border:0}.st34-add-state{height:auto;min-height:44px;border-radius:14px;text-align:left;padding:10px 12px;background:#1c1c20}.st34-add-hint{font-size:11px;color:#a0a0a5}.st34-state-preset{background:#222229;border-color:#35353a}.st34-states-sync{font-size:10px;color:#8c8c92}.st34-state-card .st34-mark-save{background:#e9dff6;color:#231b2c}.st34-state-picker{border-radius:15px}.st34-state-preset:active{background:#463953}
   `;
   document.head.appendChild(style);
 
@@ -236,45 +238,55 @@
     editor.append(toggle,noteField,save);card.appendChild(editor);return editor;
   }
 
-  function renderStateCard(parent,s,range){
-    const pts=pointsFor(s,range),latestPoint=latestFor(s),latest=latestPoint?Number(latestPoint.intensity):Number(s.lastIntensity||0),trend=trendObservation(pts),setka=setkaObservation(s,range);
-    const card=document.createElement("section");card.className="st34-state-card";
-    const head=document.createElement("div");head.className="st34-state-head";head.innerHTML=`<div><div class="st34-state-name">${esc(s.name)}</div><div class="st34-state-last">${latestPoint?`Последняя отметка: ${esc(dt(latestPoint.observedAt))}`:"Пока нет отметок"}</div></div><div class="st34-state-now">${latest}/10</div>`;card.appendChild(head);
 
-    const actions=document.createElement("div");actions.className="st34-state-actions";actions.innerHTML='<button class="st34-mark-btn">+ Отметить сейчас</button><button class="st34-details-btn">Подробнее</button>';card.appendChild(actions);
-    const editor=markEditor(card,s,latest,range);
-    const linked=linkedNotesFor(data(),s.id);linkedNoteBlock(card,linked,1);
+  function stateArt(name){
+    const n=String(name).toLowerCase();
+    if(/сон|заснут/.test(n))return ["#a6b5eb","M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"];
+    if(/энерги|бодр|устал/.test(n))return ["#e7cc91","M13 2 4 14h7l-1 8 10-13h-8z"];
+    if(/радост|раздраж|тревог/.test(n))return ["#e3a9ba","M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6z"];
+    if(/спокой|расслаб|напряж/.test(n))return ["#a8d0bd","M2 7c4-5 7 5 11 0s7 0 9 0 M2 12c4-5 7 5 11 0s7 0 9 0 M2 17c4-5 7 5 11 0s7 0 9 0"];
+    return ["#c6a9e8","M12 2v4 M12 18v4 M2 12h4 M18 12h4 M5 5l3 3 M16 16l3 3 M5 19l3-3 M16 8l3-3 M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"]
+  }
+  function stateMini(pts){const p=pts.slice(-7).filter(x=>x.intensity!=null&&Number.isFinite(Number(x.intensity)));if(p.length<2)return "";return '<svg class="st34-state-mini" viewBox="0 0 44 24" aria-hidden="true"><polyline points="'+p.map((x,i)=>[2+i*40/(p.length-1),22-Math.min(10,Math.max(0,Number(x.intensity)))*2].join(",")).join(" ")+'" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
+  function renderStateCard(parent,s,range){
+    const pts=pointsFor(s,range),latestPoint=latestFor(s),latest=latestPoint?Number(latestPoint.intensity):null,trend=trendObservation(pts),setka=setkaObservation(s,range);
+    const card=document.createElement("section");card.className="st34-state-card";const [accent,path]=stateArt(s.name);card.style.setProperty("--state-accent",accent);
+    const head=document.createElement("div");head.className="st34-state-head";head.innerHTML=`<span class="st34-state-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></span><div><div class="st34-state-name">${esc(s.name)}</div><div class="st34-state-last">${latestPoint?esc(dt(latestPoint.observedAt)):"Пока нет отметок"}</div></div>${stateMini(pointsFor(s,0))}<div class="st34-state-now">${latest===null?"—":latest+"/10"}</div>`;card.appendChild(head);
+
+    const actions=document.createElement("div");actions.className="st34-state-actions";actions.innerHTML='<button type="button" class="st34-mark-btn" aria-label="Отметить состояние">+ Отметить</button><button type="button" class="st34-details-btn">История ›</button>';card.appendChild(actions);
+    const editor=markEditor(card,s,latest??5,range);
+    const linked=linkedNotesFor(data(),s.id);
 
     const details=document.createElement("div");details.className="st34-state-details";if(expandedStateId===s.id)details.classList.add("open");
     periods(details,s);
     const summary=document.createElement("div");summary.className="st34-state-summary";summary.innerHTML=`<strong>${esc(trend.title)}</strong><span>${esc(trend.body)}</span>`;details.appendChild(summary);
     if(pts.length)details.appendChild(drawGraph(pts));
-    if(linked.length>1)linkedNoteBlock(details,linked.slice(1));
+    if(linked.length)linkedNoteBlock(details,linked);
     const obs=document.createElement("div");obs.className="st34-setka-observation";obs.innerHTML=`<div class="eyebrow">SETKA И ЭТО СОСТОЯНИЕ</div><strong>${esc(setka.title)}</strong><p>${esc(setka.body)}</p>`;details.appendChild(obs);card.appendChild(details);
 
     const markBtn=actions.querySelector(".st34-mark-btn"),detailsBtn=actions.querySelector(".st34-details-btn");
-    markBtn.onclick=()=>{const open=editor.classList.toggle("open");markBtn.textContent=open?"Свернуть":"+ Отметить сейчас"};
-    detailsBtn.textContent=details.classList.contains("open")?"Скрыть":"Подробнее";
-    detailsBtn.onclick=()=>{const open=details.classList.toggle("open");expandedStateId=open?s.id:null;detailsBtn.textContent=open?"Скрыть":"Подробнее"};
+    markBtn.onclick=()=>{const open=editor.classList.toggle("open");markBtn.textContent=open?"Свернуть":"+ Отметить"};
+    detailsBtn.textContent=details.classList.contains("open")?"Скрыть":"История ›";
+    detailsBtn.onclick=()=>{const open=details.classList.toggle("open");expandedStateId=open?s.id:null;detailsBtn.textContent=open?"Скрыть":"История ›"};
     parent.appendChild(card);
   }
 
   function showPicker(parent,range){
     const wrap=document.createElement("div");wrap.className="st34-add-wrap";parent.appendChild(wrap);
-    const hint=document.createElement("div");hint.className="st34-add-hint";hint.textContent="Можно добавить ещё состояние или создать своё";wrap.appendChild(hint);
+    const hint=document.createElement("div");hint.className="st34-add-hint";hint.textContent="Есть что-то ещё, что хочется замечать?";wrap.appendChild(hint);
     const toggle=document.createElement("button");toggle.className="st34-add-state";toggle.textContent="+ Добавить состояние";wrap.appendChild(toggle);
     const picker=document.createElement("div");picker.className="st34-state-picker";wrap.appendChild(picker);
     const row=document.createElement("div");row.className="st34-state-preset-row";picker.appendChild(row);
     const missing=PRESETS.filter(name=>!activeStates().some(s=>s.name===name));
     for(const name of missing){const b=document.createElement("button");b.className="st34-state-preset";b.textContent=name;b.onclick=()=>{addState(name);showStates(range)};row.appendChild(b)}
-    const custom=document.createElement("div");custom.className="st34-state-custom";custom.innerHTML='<input placeholder="Своё состояние"><button>Добавить</button>';picker.appendChild(custom);custom.querySelector("button").onclick=()=>{const value=custom.querySelector("input").value;if(addState(value))showStates(range)};
+    const custom=document.createElement("div");custom.className="st34-state-custom";custom.innerHTML='<input maxlength="100" placeholder="Назови по-своему" aria-label="Своё состояние"><button type="button">Добавить</button>';picker.appendChild(custom);custom.querySelector("button").onclick=()=>{const value=custom.querySelector("input").value;if(addState(value))showStates(range)};
     if(!missing.length)row.style.display="none";
     toggle.onclick=()=>{picker.classList.toggle("open");toggle.textContent=picker.classList.contains("open")?"Свернуть":"+ Добавить состояние"};
   }
 
   function showStates(range=currentRange,keepExpanded=expandedStateId){
     currentRange=range;expandedStateId=keepExpanded;C.setNav("symptoms");
-    const b=C.screen("Состояния","Быстро отмечай выбранные состояния. История и наблюдения спрятаны внутри «Подробнее».","МОИ СОСТОЯНИЯ",C.showPatterns);
+    const b=C.screen("Состояния","Что тебе интересно замечать в себе? Добавляй свои ощущения, эмоции и то, за чем хочется наблюдать.","МОЁ ПРОСТРАНСТВО",C.showPatterns);
     const states=activeStates();
     if(!states.length){
       const load=window.__SETKA_PRIVATE_CORPUS_V40__?.status?.()?.loadState;
@@ -283,9 +295,9 @@
       b.appendChild(e);
       if(load==="error"){const retry=document.createElement("button");retry.type="button";retry.className="st34-add-state";retry.textContent="Повторить загрузку";retry.onclick=()=>window.__SETKA_PRIVATE_CORPUS_V40__?.ensureHydrated?.();b.appendChild(retry)}
     }
-    else states.forEach(s=>renderStateCard(b,s,range));
-    renderCloudStatus(b);
     showPicker(b,range);
+    states.forEach(s=>renderStateCard(b,s,range));
+    renderCloudStatus(b);
   }
 
   C.showSymptoms=showStates;C.showStates=showStates;
