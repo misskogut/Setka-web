@@ -140,6 +140,48 @@
     .st-day-page.has-day-mood .st-day-counter-cell b{color:var(--day-accent)}
     .st-day-page.has-day-mood .st-journal-icon{background:color-mix(in srgb,var(--day-accent) 18%,#202020);color:color-mix(in srgb,var(--day-accent) 65%,#fff)}
     .st-day-counter-cell b,.st-journal-icon{transition:color .2s,background-color .2s}
+    /* Today guide: same flat scrolling sheet as the Pulse information. */
+    .st-day-guide{font-size:13px;line-height:1.5;display:grid;gap:12px;overflow:auto;max-height:65dvh;padding-right:2px;overscroll-behavior:contain;min-width:0}
+    .st-day-guide h3{font-size:15px;line-height:1.3;margin:0;color:#f1f1f1;font-weight:650}
+    .st-day-guide p{margin:0;color:#bbb;line-height:1.5}
+    .st-day-guide-rule{height:1px;background:#ffffff20;margin:2px 0}
+    .st-day-guide-series{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;align-items:start;text-align:center;min-width:0}
+    .st-day-guide-example{display:grid;gap:5px;justify-items:center;align-content:start;min-width:0;color:#aaa;font-size:9px;line-height:1.3}
+    .st-day-guide-glyph{width:min(100%,44px);aspect-ratio:1;border:1px solid #414141;background:#191919;border-radius:50%;box-sizing:border-box;display:grid;place-items:center;color:#eee}
+    .st-day-guide-glyph svg{width:100%;height:100%;display:block}
+    .st-day-guide-legend{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;min-width:0}
+    .st-day-guide-legend .st-day-guide-glyph{width:54px}
+    .st-day-guide-legend b{display:block;font-size:13px}
+    .st-day-guide-legend p{font-size:12px;margin-top:2px}
+    .st-day-guide-symbol{display:grid;place-items:center;width:54px;height:42px;color:#aaa}
+    .st-day-guide-symbol svg{width:26px;height:26px}
+    .st-day-guide-colors{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+    .st-day-guide button{font:inherit;cursor:pointer;touch-action:manipulation;color:#ddd}
+    .st-day-guide-color{display:grid;justify-items:center;gap:4px;background:none;border:0;padding:2px 0;color:#ddd}
+    .st-day-guide-color .st-day-guide-glyph{width:min(100%,48px)}
+    .st-day-guide-color[aria-pressed=true] .st-day-guide-glyph{outline:1px solid currentColor;outline-offset:2px}
+    .st-day-guide-color>span:last-child{font-size:20px;line-height:1.25}
+    .st-day-guide-demo{display:grid;justify-items:center;gap:5px}
+    .st-day-guide-demo .st-day-guide-glyph{width:168px}
+    .st-day-guide-demo output{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+    .st-day-guide-range{width:100%;margin:0;accent-color:#eee}
+    .st-day-guide-presets{display:flex;justify-content:space-between;gap:4px}
+    .st-day-guide-presets button{background:transparent;border:1px solid #383838;border-radius:12px;padding:5px 8px;font-size:11px;min-width:0}
+    .st-day-guide-presets button[aria-pressed=true]{background:#eee;color:#111;border-color:#eee}
+    .st-day-guide-flags{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+    .st-day-guide-flags button{display:flex;align-items:center;gap:6px;border:1px solid #393939;border-radius:12px;background:#1a1a1a;min-height:33px;padding:6px 8px;text-align:left;font-size:11px}
+    .st-day-guide-flags button svg{width:15px;height:15px;flex:none;color:#888}
+    .st-day-guide-flags button[aria-pressed=true]{background:#080808;border-color:var(--guide-accent,#eee);color:#eee}
+    .st-day-guide-flags button[aria-pressed=true] svg{color:var(--guide-accent,#eee)}
+    .st-day-guide-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;align-items:center;text-align:center;padding:0 0 4px}
+    .st-day-guide-date{display:grid;grid-template-rows:15px 54px 21px;gap:3px;justify-items:center;align-items:center;min-width:0;color:#999;font-size:11px}
+    .st-day-guide-date .st-day-guide-glyph{width:min(84%,36px)}
+    .st-day-guide-date.is-focus{position:relative;color:var(--guide-accent,#eee);font-weight:650;font-size:17px}
+    .st-day-guide-date.is-focus::before{content:"";position:absolute;top:45px;left:50%;width:54px;height:54px;transform:translate(-50%,-50%);border:1.5px solid var(--guide-accent,#eee);border-radius:50%;pointer-events:none;box-sizing:border-box}
+    .st-day-guide-date.is-focus .st-day-guide-glyph{width:42px}
+    .st-day-guide-date small{font-size:10px;font-weight:400}
+    .st-day-guide-tip{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+    .st-day-guide-tip svg{width:24px;height:24px;color:#aaa}
     /* Selected observations share the note editor's black surface.
        Keep selection borders, icon accents and the unselected grey surfaces. */
     .st-day-page .st-day-moods button.chosen,
@@ -454,10 +496,78 @@
     fit();requestAnimationFrame(fit);
     if(typeof ResizeObserver==="function"){dayStateFitObserver=new ResizeObserver(fit);dayStateFitObserver.observe(grid)}
   }
+  // Information uses the very same SVG renderer as real recorded days.
+  // All controls below are a local demonstration, never research events.
+  function showTodayInfo(trigger){
+    if(document.getElementById("st34InfoOverlay"))return;
+    const overlay=document.createElement("div");overlay.id="st34InfoOverlay";overlay.style.cssText="align-items:center;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none";
+    const sheet=document.createElement("div");sheet.className="st34-sheet";sheet.setAttribute("role","dialog");sheet.setAttribute("aria-modal","true");sheet.setAttribute("aria-label","Информация о вкладке Сегодня");
+    const head=document.createElement("div");head.className="st34-sheet-head";head.innerHTML='<h2>Сегодня</h2><button type="button" class="st34-close" aria-label="Закрыть">×</button>';
+    const body=document.createElement("div");body.className="st-day-guide";
+    const flagsNames=["Настроение","Состояния","События","Заметка","Биосквиш"];
+    const arts=["M8 14q4 4 8 0 M9 9h.1 M15 9h.1 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0","M2 7q4-5 10 0t10 0 M2 12q4-5 10 0t10 0 M2 17q4-5 10 0t10 0","M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14","M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","M3 12h5l2-5 4 10 2-5h5 M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6z"];
+    const empty=[false,false,false,false,false];
+    function mark(minutes=0,mood=null,flags=empty,force=false){return {minutes,mood,flags,active:force||minutes>0||flags.some(Boolean)}}
+    function glyph(m){return '<span class="st-day-guide-glyph" style="color:'+dayMoodColor(m.mood)+'">'+dayFootprintSvg(m)+'</span>'}
+    function section(title,html=""){body.insertAdjacentHTML("beforeend",'<h3>'+esc(title)+'</h3>'+html)}
+    function rule(){body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-rule"></div>')}
+    function legend(symbol,title,copy){body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-legend">'+symbol+'<div><b>'+esc(title)+'</b><p>'+esc(copy)+'</p></div></div>')}
+    body.innerHTML='<p>Здесь можно наблюдать за собой: отмечать настроение, исследовать свои состояния, сохранять события и моменты дня.</p><p>Каждая отметка становится частью твоего индивидуального отпечатка.</p>';
+    rule();section("Сквиш-отпечаток дня");
+    const series=[["Пусто",mark()],["Отметка",mark(0,null,[false,true,false,false,false])],["1 мин",mark(1,2,[true,false,false,false,false])],["10 мин",mark(10,3,[true,true,false,false,false])],["30 мин",mark(30,4,[true,true,true,false,false])],["40 мин",mark(40,5,[true,true,true,true,false])],["120 мин",mark(120,5,[true,true,true,true,true])]];
+    body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-series">'+series.map(([label,m])=>'<div class="st-day-guide-example">'+glyph(m)+'<span>'+esc(label)+'</span></div>').join("")+'</div>');
+    legend(glyph(mark()),"Пустой день","В этот день ещё ничего не отмечено.");
+    legend(glyph(mark(0,null,[false,true,false,false,false])),"Центральная точка","В этот день была хотя бы одна отметка или взаимодействие со сквишем.");
+    legend(glyph(mark(0,5,[true,true,true,true,true])),"Точки вокруг","Настроение, состояния, события, заметка и измерение пульса с биосквишем.");
+    legend(glyph(mark(30,5,[true,true,false,false,false])),"Орбиты сквиша","Одна полная минута игры — одна орбита. Чем больше времени со сквишами, тем насыщеннее рисунок.");
+    rule();section("Цвет твоего дня",'<p>Цвет отпечатка зависит от выбранного настроения. Если настроение не отмечено, рисунок остаётся белым.</p>');
+    const colors=document.createElement("div");colors.className="st-day-guide-colors";body.append(colors);
+    let mood=5,minutes=30,flags=[true,true,false,true,false];
+    const names=["Очень тяжело","Не очень","Нейтрально","Хорошо","Отлично"];
+    for(let v=1;v<=5;v++){
+      const b=document.createElement("button");b.type="button";b.className="st-day-guide-color";b.dataset.value=String(v);b.setAttribute("aria-label",names[v-1]);b.innerHTML=glyph(mark(12,v,[true,true,true,false,false]))+'<span>'+esc(["😣","😔","😐","🙂","😄"][v-1])+'</span>';b.onclick=()=>{mood=v;flags[0]=true;paint()};colors.append(b)
+    }
+    rule();section("Попробуй создать отпечаток");
+    const demo=document.createElement("div");demo.className="st-day-guide-demo";body.append(demo);
+    const range=document.createElement("input");range.type="range";range.className="st-day-guide-range";range.min="0";range.max="120";range.step="1";range.value=String(minutes);range.setAttribute("aria-label","Минуты со сквишами в примере");range.oninput=()=>{minutes=Number(range.value);paint()};body.append(range);
+    const presets=document.createElement("div");presets.className="st-day-guide-presets";body.append(presets);
+    for(const n of [0,1,10,30,60,120]){const b=document.createElement("button");b.type="button";b.dataset.minutes=String(n);b.textContent=String(n);b.onclick=()=>{minutes=n;range.value=String(n);paint()};presets.append(b)}
+    const toggles=document.createElement("div");toggles.className="st-day-guide-flags";body.append(toggles);
+    for(let i=0;i<flagsNames.length;i++){const b=document.createElement("button");b.type="button";b.dataset.flag=String(i);b.innerHTML=dayIcon(arts[i])+'<span>'+esc(flagsNames[i])+'</span>';b.onclick=()=>{flags[i]=!flags[i];paint()};toggles.append(b)}
+    rule();section("Твой календарь",'<div style="display:flex;justify-content:space-between"><b>Декабрь</b><span style="color:#999">2026</span></div>');
+    const cal=document.createElement("div");cal.className="st-day-guide-calendar";body.append(cal);
+    legend('<span class="st-day-guide-symbol">'+dayIcon("M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4")+'</span>',"Перемещайся между днями","Листай даты влево и вправо. Нажми на название месяца, чтобы открыть полный календарь.");
+    rule();section("Наблюдай за собой");
+    legend('<span class="st-day-guide-symbol">'+dayIcon("M3 12h8 M17 12h4 M14 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z")+'</span>',"Состояния","Можно просто отметить состояние или дополнительно указать, насколько сильно оно ощущается, по шкале от 0 до 10.");
+    legend('<span class="st-day-guide-symbol">'+dayIcon(arts[2])+'</span>',"События","Отмечай то, что происходило в течение дня: прогулку, работу, спорт, отдых или свои события.");
+    legend('<span class="st-day-guide-symbol">'+dayIcon(arts[3])+'</span>',"Журнал дня","Твои отметки, заметки и сессии собираются в хронологическую историю.");
+    rule();body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-tip">'+dayIcon("M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6z")+'<div><b>Необязательно отмечать всё.</b><p style="margin-top:4px">Можно просто выбрать настроение, отметить одно состояние или немного поиграть со сквишем. Отпечаток дня — не оценка твоей продуктивности, а визуальная история твоих наблюдений за собой.</p></div></div>');
+    function paint(){
+      const selectedMood=flags[0]?mood:null,accent=dayMoodColor(selectedMood),m=mark(minutes,selectedMood,flags);
+      body.style.setProperty("--guide-accent",accent);
+      for(const b of colors.children)b.setAttribute("aria-pressed",String(flags[0]&&Number(b.dataset.value)===mood));
+      for(const b of presets.children)b.setAttribute("aria-pressed",String(Number(b.dataset.minutes)===minutes));
+      for(const b of toggles.children)b.setAttribute("aria-pressed",String(flags[Number(b.dataset.flag)]));
+      demo.innerHTML=glyph(m)+'<output style="color:'+accent+'">'+minutes+' мин</output>';
+      const days=[mark(),mark(0,2,[true,true,false,false,false]),mark(1),m,mark(15,4,[true,true,true,false,false]),mark(40,5,[true,true,true,true,true]),mark(90,3,[true,false,true,true,false])];
+      cal.innerHTML=days.map((d,i)=>'<div class="st-day-guide-date'+(i===3?' is-focus':'')+'"><small>'+["Пт","Сб","Вс","Пн","Вт","Ср","Чт"][i]+'</small>'+glyph(d)+'<span>'+(i+4)+'</span></div>').join("");
+    }
+    sheet.append(head,body);overlay.append(sheet);document.body.append(overlay);paint();
+    const key=e=>{if(e.key==="Escape")close()};function close(){overlay.remove();document.removeEventListener("keydown",key);if(trigger?.isConnected)trigger.focus({preventScroll:true})}
+    head.querySelector("button").onclick=close;overlay.onclick=e=>{if(e.target===overlay)close()};document.addEventListener("keydown",key);head.querySelector("button").focus({preventScroll:true});
+  }
+  function mountTodayInfo(){
+    const top=document.querySelector("#st34Layer");if(!top)return;
+    let b=top.querySelector("[data-today-info]");if(b)return;
+    b=document.createElement("button");b.type="button";b.className="st34-metric-help";b.dataset.todayInfo="1";b.textContent="i";b.setAttribute("aria-label","Информация о вкладке Сегодня");b.style.cssText="position:absolute;top:16px;right:18px;z-index:5";top.append(b);
+    const sync=()=>{const title=top.querySelector(".st-title");b.hidden=title?.textContent?.trim()!=="Сегодня";b.style.display=b.hidden?"none":"grid";if(b.hidden)return;const back=title.closest(".st-head")?.querySelector("button")||top.querySelector(".st-back");const rect=back?.getBoundingClientRect(),base=top.getBoundingClientRect(),size=Math.min(28,rect?.width||28);Object.assign(b.style,{width:size+"px",height:size+"px",fontSize:"14px",fontWeight:"400",top:(rect&&rect.height?rect.top-base.top+(rect.height-size)/2:44)+"px",border:back?getComputedStyle(back).border:"1px solid rgba(255,255,255,.25)",color:back?getComputedStyle(back).color:"#fff"})};
+    let lastTitle=top.querySelector(".st-title");new MutationObserver(()=>{const title=top.querySelector(".st-title");if(title!==lastTitle){lastTitle=title;sync()}}).observe(top,{childList:true,subtree:true});sync();requestAnimationFrame(sync);
+    b.onclick=()=>showTodayInfo(b);
+  }
   function showToday(refresh=false){
     C.setNav("today");const d=C.getData(),s=current(),now=new Date(),today=dayKey(now);
     if(!daySelected)daySelected=today;if(!dayMonth)dayMonth=new Date(now.getFullYear(),now.getMonth(),1);
-    const existing=refresh===true?document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)"):null,b=existing||C.screen("Сегодня","","SETKA",C.showPatterns);if(existing)b.replaceChildren();b.classList.add("st-day-page");
+    const existing=refresh===true?document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)"):null,b=existing||C.screen("Сегодня","","SETKA",C.showPatterns);if(existing)b.replaceChildren();b.classList.add("st-day-page");mountTodayInfo();
     const all=dayRows(d),r=all.get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[],ms:0,played:false},isToday=daySelected===today;applyDayMoodTheme(b,lastDayMood(r));
     const calendar=document.createElement("section");calendar.className="st-day-calendar";calendar.innerHTML='<div class="st-day-month"><span>'+esc(dayDate(daySelected).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"}))+'</span><button type="button" class="st-day-toggle" aria-expanded="'+dayFull+'">'+esc(dayMonth.toLocaleDateString("ru-RU",{month:"long"}))+' '+(dayFull?"⌃":"⌄")+'</button></div>';b.append(calendar);
     const toggle=calendar.querySelector(".st-day-toggle");toggle.onclick=()=>{dayFull=!dayFull;const date=dayDate(daySelected);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);dayRefresh()};
