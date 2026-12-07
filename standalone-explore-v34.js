@@ -12,6 +12,7 @@
 
   const style=document.createElement("style");
   style.textContent=`
+    .st34-pre-compact{display:flex;flex-direction:column;gap:6px;min-height:0}.st34-pre-compact .st-label{font-size:12px;margin:7px 0 4px}.st34-pre-compact .st-options{display:flex;flex-wrap:wrap;gap:5px;margin:0}.st34-pre-compact .st-opt{width:auto;min-height:32px;height:auto;padding:6px 10px;font-size:11px;border-radius:12px}.st34-pre-compact .st-faces{gap:5px;margin:0}.st34-pre-compact .st-face{min-height:34px;height:38px;font-size:23px;padding:0}.st34-pre-compact .st34-pre-start{position:sticky;bottom:0;z-index:2;min-height:44px;height:44px;margin:6px 0 0;background:#fff;color:#111;box-shadow:0 -5px 14px #090909}.st34-pre-states{border:1px solid #39393c;border-radius:12px;margin-top:9px;padding:10px;font-size:12px}.st34-pre-states summary{cursor:pointer}.st34-pre-states>div{max-height:26vh;overflow:auto}.st34-pre-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.st34-pre-chips button,.st34-pre-value>button{min-height:33px;background:#232327;border:1px solid #444;color:#eee;border-radius:10px;padding:5px 8px;font-size:11px}.st34-pre-chips button.sel{background:#514364;color:#f5eaff}.st34-pre-value{padding:8px 0}.st34-pre-value>button{margin-top:6px}
     .st34-pre-regular.hidden{display:none!important}
     .st34-explore-note{display:none;border:1px solid rgba(255,255,255,.14);border-radius:20px;background:#080808;padding:15px;margin:15px 0;color:rgba(255,255,255,.58);font-size:11px;line-height:1.5}
     .st34-explore-note.show{display:block}
@@ -93,35 +94,29 @@
   function preSurvey(pendingConfig=null){
     const active=C.getActiveSession();
     if(active&&["measured","after_feedback"].includes(active.phase)){C.hideLayer();if(pendingConfig)Setka.openConfig?.(clone(pendingConfig.config),pendingConfig.source);return}
-    const b=C.screen("Начать сессию","Выбери, что хочется сделать сейчас.","ПЕРЕД СЕССИЕЙ",C.showToday);
-    label(b,"Что тебе нужно сейчас?");
-    const regular=document.createElement("div");regular.className="st34-pre-regular";
-    const exploreNote=document.createElement("div");exploreNote.className="st34-explore-note";exploreNote.textContent="Свободное исследование сохранится в истории: время, устойчивые комбинации и заметки. Оценки «до → после» и симптомы здесь не собираются.";
-    let requestKey=null;
-    const getIntent=options(b,C.INTENTS,v=>{requestKey=v;const explore=v===EXPLORE_KEY;regular.classList.toggle("hidden",explore);exploreNote.classList.toggle("show",explore);go.textContent=explore?"Начать исследование":"Начать"});
-    b.appendChild(exploreNote);
-
-    label(regular,"Как ты себя чувствуешь сейчас?");const getFace=faces(regular);
-    label(regular,"Длительность");const getDuration=options(regular,C.DURATIONS);
-    const states=activeStates(),selectors=[];
-    if(states.length){
-      label(regular,"Что отслеживать в этой сессии?");const help=document.createElement("div");help.className="st34-session-state-help";help.textContent="Нажми «Да» только у того, что актуально сейчас. Не выбранные состояния не попадут в сравнение этой сессии.";regular.appendChild(help);
-      const count=document.createElement("div");count.className="st34-session-selection-count";regular.appendChild(count);const updateCount=()=>{const n=selectors.filter(x=>x.isSelected()).length;count.textContent=n?`Выбрано: ${n}`:"Можно начать и без выбранных состояний"};for(const s of states)selectors.push(stateSelector(regular,s,updateCount));updateCount();
+    if(active?.phase==="feedback"||active?.phase==="done_feedback"){C.showToday();return}
+    const b=C.screen("Начать сессию","Все отметки по желанию. Можно начать сразу.","ПЕРЕД СЕССИЕЙ",C.showToday);b.classList.add("st34-pre-compact");
+    const body=document.createElement("div");body.className="st34-pre-fields";b.append(body);
+    label(body,"Что хочется сейчас?");const regular=document.createElement("div");regular.className="st34-pre-regular";
+    let go;const getIntent=options(body,C.INTENTS,v=>{const explore=v===EXPLORE_KEY;regular.classList.toggle("hidden",explore);if(go)go.textContent=explore?"Начать исследование":"Начать сессию"});
+    label(regular,"Как ты себя чувствуешь?");const getFace=faces(regular);
+    label(regular,"Сколько времени?");const getDuration=options(regular,C.DURATIONS);
+    const states=activeStates(),chosen=new Map();let editorId=null;
+    if(states.length){const details=document.createElement("details");details.className="st34-pre-states";const summary=document.createElement("summary");summary.textContent="Какие состояния отслеживать?";details.append(summary);const panel=document.createElement("div");details.append(panel);regular.append(details);
+      function draw(){summary.textContent="Какие состояния отслеживать?"+(chosen.size?" · "+chosen.size:"");panel.replaceChildren();const chips=document.createElement("div");chips.className="st34-pre-chips";panel.append(chips);for(const s of states){const btn=document.createElement("button");btn.type="button";btn.textContent=s.name+(chosen.has(s.id)?" · "+chosen.get(s.id)+"/10":"");btn.classList.toggle("sel",chosen.has(s.id));btn.onclick=()=>{editorId=editorId===s.id?null:s.id;draw()};chips.append(btn)}
+        const st=states.find(s=>s.id===editorId);if(!st)return;const box=document.createElement("div");box.className="st34-pre-value";const title=document.createElement("span");title.textContent=st.name+" · как ощущается?";box.append(title);const scale=document.createElement("div");scale.className="st34-pre-chips";box.append(scale);for(let v=0;v<=10;v++){const btn=document.createElement("button");btn.type="button";btn.textContent=String(v);btn.onclick=()=>{chosen.set(st.id,v);editorId=null;draw()};scale.append(btn)}if(chosen.has(st.id)){const btn=document.createElement("button");btn.type="button";btn.textContent="Не отслеживать";btn.onclick=()=>{chosen.delete(st.id);editorId=null;draw()};box.append(btn)}panel.append(box)}
+      draw();
     }
-    b.appendChild(regular);
-    const go=document.createElement("button");go.className="st-primary";go.type="button";go.textContent="Начать";
-    go.onclick=()=>{
-      const key=getIntent()||requestKey;if(!key)return;
-      if(key===EXPLORE_KEY){markExplorationSession(pendingConfig);return}
-      const preState=getFace(),plannedSeconds=getDuration();if(!preState||!plannedSeconds)return;
-      const selected=selectors.filter(x=>x.isSelected()),symptomGetters=selected.map(x=>[x.symptom,x.getValue]);
+    body.append(regular);
+    go=document.createElement("button");go.className="st-primary st34-pre-start";go.type="button";go.textContent="Начать сессию";b.append(go);
+    go.onclick=()=>{if(go.disabled)return;go.disabled=true;const key=getIntent()||null;if(key===EXPLORE_KEY){markExplorationSession(pendingConfig);return}
+      const preState=getFace()??null,plannedSeconds=getDuration()??null,selected=states.filter(s=>chosen.has(s.id)),symptomGetters=selected.map(s=>[s,()=>chosen.get(s.id)]);
       originalStart({requestKey:key,preState,plannedSeconds,symptomGetters,pendingConfig});
       const s=C.getActiveSession(),row=s?C.getData().sessions.find(x=>x.id===s.id):null;
-      if(s){s.sessionType="outcome";s.isExploration=false;s.trackedSymptomIds=selected.map(x=>x.symptom.id);s.trackedSymptomNames=selected.map(x=>x.symptom.name)}
+      if(s){s.sessionType="outcome";s.isExploration=false;s.trackedSymptomIds=selected.map(x=>x.id);s.trackedSymptomNames=selected.map(x=>x.name)}
       if(row){row.sessionType="outcome";row.isExploration=false;row.trackedSymptomIds=[...(s?.trackedSymptomIds||[])];row.trackedSymptomNames=[...(s?.trackedSymptomNames||[])];C.persistActiveSession?.();C.save()}
-      C.recordEvent?.("session_states_selected",{symptoms:selected.map(x=>({id:x.symptom.id,name:x.symptom.name,intensity:x.getValue()})),count:selected.length},true);
+      C.recordEvent?.("session_states_selected",{symptoms:selected.map(x=>({id:x.id,name:x.name,intensity:chosen.get(x.id)})),count:selected.length},true);
     };
-    b.appendChild(go);
   }
   C.preSurvey=preSurvey;
 
