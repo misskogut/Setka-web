@@ -25,6 +25,7 @@
     .st-day-page{display:grid;gap:11px;min-width:0}.st-day-page .st-day-card{background:#151517;border:1px solid #29292b;border-radius:19px;padding:13px;min-width:0}.st-day-card h3{font-size:14px;font-weight:650;margin:0 0 11px;color:#f0f0f0}.st-day-month,.st-day-datehead{display:flex;align-items:center;justify-content:space-between;gap:10px}.st-day-month b{font-size:13px;text-transform:capitalize}.st-day-month button,.st-day-datehead button{border:0;background:#252528;color:#ddd;border-radius:12px;min-width:36px;min-height:36px;font-size:16px}.st-day-month button:disabled{opacity:.28}.st-day-datehead h2{margin:4px 0;font-size:21px}.st-day-datehead button{font-size:11px;padding:0 12px}.st-day-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px 3px;text-align:center;margin-top:9px}.st-day-grid>span{color:#aaa;font-size:10px;padding:3px 0}.st-day-date{background:none;border:0;color:#aaa;display:grid;justify-items:center;gap:3px;padding:3px 0;font-size:10px;min-width:0}.st-day-date:disabled{opacity:.38}.st-day-orbit{display:grid;place-items:center;border-radius:50%;width:min(100%,32px);aspect-ratio:1;background:#2d2d31;color:#c3aae9}.st-day-orbit svg{width:100%;height:100%}.st-day-date.played .st-day-orbit{background:#40354e}.st-day-date.selected .st-day-orbit{outline:1px solid #dbc8f7;outline-offset:2px}.st-day-date.selected{color:#eadbff}.st-day-small{color:#a0a0a4;font-size:11px;line-height:1.45;margin:9px 0 0}.st-day-moods{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.st-day-moods button{min-width:0;min-height:42px;border:1px solid transparent;border-radius:50%;aspect-ratio:1;background:#252527;font-size:23px;padding:0;filter:grayscale(.65)}.st-day-moods button.chosen{border-color:#c3aae9;background:#493d5e;filter:none}.st-day-moods button:disabled{opacity:.65}.st-day-page .st-day-action{margin:0!important;min-height:0;padding:11px 12px;border-radius:15px}.st-day-page .st-day-action b{font-size:14px}.st-day-page .st-day-action span{font-size:11px}.st-day-page .st-day-action.primary{background:#eae2f7;color:#17121d;border:0}.st-day-page .st-day-action.primary b,.st-day-page .st-day-action.primary span{color:#21192d}.st-day-card .st-day-action{margin-top:7px!important;background:#202023;border:0}.st-day-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.st-day-stats b{display:block;font-size:20px;color:#dfc8ff;white-space:nowrap}.st-day-stats span{font-size:10px;color:#aaa;display:block;margin-top:5px}.st-day-tags{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.st-day-tags button{display:grid;place-items:center;gap:5px;min-width:0;min-height:59px;background:#232326;border:1px solid transparent;color:#aaa;border-radius:12px;padding:6px 1px;font-size:10px;overflow-wrap:anywhere}.st-day-tags button.chosen{background:#3d344a;border-color:#6c5a83;color:#e5d2ff}.st-day-tags svg{width:21px;height:21px}.st-day-entry{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid #303034;color:#eee;padding:10px 0;font:inherit}.st-day-entry time{color:#a5a5aa;font-size:10px;flex:none;padding-top:2px}.st-day-entry div{min-width:0}.st-day-entry b,.st-day-entry span{display:block;overflow-wrap:anywhere}.st-day-entry b{font-size:12px;font-weight:550}.st-day-entry span{font-size:10px;color:#aaa;margin-top:4px}
     .st-day-calendar{padding:0 2px 7px}.st-day-calendar .st-day-month{color:#a8a8aa;font-size:12px;gap:5px}.st-day-calendar .st-day-toggle{font-size:12px;background:none;color:#b9b9bb;padding:0 6px;text-transform:capitalize}.st-day-month-nav{display:flex;justify-content:space-between;align-items:center;font-size:12px}.st-day-month-nav button,.st-day-return{border:0;background:#252528;color:#ddd;border-radius:10px;padding:7px 12px}.st-day-calendar .st-day-orbit{width:min(100%,35px);border:1px solid #414145;background:#1d1d20}.st-day-calendar .st-day-date.played .st-day-orbit{background:#51416a;color:#e5d3ff}.st-day-calendar .st-day-date.selected .st-day-orbit{outline:1px solid #cbb5ec;outline-offset:1px}.st-day-calendar .st-day-grid{gap:4px 3px}.st-day-card h3{display:flex;align-items:center;justify-content:space-between;gap:5px}.st-day-plus{width:32px;height:32px;flex:none;border:1px solid #45454b;border-radius:50%;color:#dcc6f4;background:#29252e;font-size:21px;line-height:1}.st-day-quick{display:flex;gap:6px;flex-wrap:wrap}.st-day-chip{min-height:36px;max-width:100%;border:1px solid #3a3a40;border-radius:12px;background:#242428;color:#d4d4da;padding:5px 10px;font-size:12px;overflow-wrap:anywhere}.st-day-chip.chosen{background:#453951;border-color:#8c76a8;color:#f0dfff}.st-day-inline{margin-top:10px;padding:10px;background:#202025;border-radius:12px;display:grid;gap:8px}.st-day-inline>b{font-size:13px}.st-day-inline>span{font-size:11px;color:#aaa}.st-day-scale{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.st-day-scale .st-day-chip{padding:0;min-height:34px}.st-day-custom{display:flex;gap:6px}.st-day-custom input{min-width:0;flex:1;background:#101013;color:#eee;border:1px solid #46464c;border-radius:10px;padding:7px;font-size:16px}.st-day-custom button{background:#ded1f0;color:#16111d;border:0;border-radius:10px;padding:0 8px;font-size:11px}.st-day-page .st-day-stats b{color:#fff}.st-day-page .st-day-action.primary{background:#f4f4f4}.st-day-page .st-day-action.primary b,.st-day-page .st-day-action.primary span{color:#171717}
     .st-day-state-icon{display:inline-flex;vertical-align:middle;margin-right:5px}.st-day-state-icon svg{width:15px;height:15px}.st-day-quick .st-day-chip{white-space:normal;text-align:left}
+    .st-day-mood-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}.st-day-mood-actions .st-day-small{margin:0}.st-day-mood-save{background:#dfd0f1;color:#20172a;border-color:#dfd0f1;min-width:88px;font-weight:600}.st-day-mood-save:disabled{background:#252529;border-color:#333;color:#85858b}.st-journal-entry{gap:7px;align-items:flex-start;padding:9px 0}.st-journal-entry time{min-width:33px;padding-top:5px}.st-journal-icon{flex:none;width:26px;height:26px;background:#25222d;color:#c7b5e3;border-radius:9px;display:grid;place-items:center}.st-journal-icon svg{width:16px;height:16px}.st-journal-entry>div{flex:1;min-width:0}.st-journal-legacy{font-size:11px;color:#b8aacc;margin-top:5px}.st-journal-legacy summary{cursor:pointer}.st-journal-legacy p{margin:5px 0;color:#a5a5ab}.st-journal-more{width:100%;margin-top:10px}.st-journal-page .st-day-quick{margin-bottom:4px}
     .st34-user-insight{border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:17px;margin:10px 0;background:#090909}
     .st34-user-insight h3{font-size:15px;margin:0 0 8px}.st34-user-insight p{font-size:12px;line-height:1.5;color:rgba(255,255,255,.58);margin:0}
     .st34-user-pattern{display:flex;align-items:center;gap:12px}.st34-user-preview{width:72px;height:72px;border-radius:18px;border:1px solid rgba(255,255,255,.14);background:#000;flex:none}
@@ -171,7 +172,7 @@
 
 
   const DAY_TAGS=[["work","Работа","M4 7h16v13H4z M9 7V4h6v3 M4 12h16"],["walk","Прогулка","M7 3c-2 0-3 3-2 6s4 4 5 2 0-8-3-8z M16 11c-3 0-4 6-2 9s5 1 5-3-1-6-3-6z"],["hobby","Хобби","M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-4c-1-1 0-3 2-3h2a3 3 0 0 0 3-3 9 9 0 0 0-9-8z M7 10h.1 M11 7h.1 M16 8h.1"],["rest","Отдых","M5 4v12h14V9H5 M19 12h2a3 3 0 0 1 0 6h-2 M3 21h19"],["social","Общение","M4 4h16v12H9l-5 4z M8 9h8 M8 12h5"],["sport","Спорт","M2 10v4 M5 7v10 M19 7v10 M22 10v4 M5 12h14"],["sleep","Сон","M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"],["stress","Стресс","M13 2 4 14h7l-1 8 10-13h-8z"]];
-  let daySelected=null,dayMonth=null,dayFull=false,dayStatePicker=false,dayTagPicker=false,dayStateEdit=null;
+  let daySelected=null,dayMonth=null,dayFull=false,dayStatePicker=false,dayTagPicker=false,dayStateEdit=null,dayMoodDraft=null,journalFilter='all',journalLimit=30;
   const dayKey=v=>{const d=new Date(v);return Number.isFinite(+d)?d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"):""};
   const localDay=(v,offset)=>{const t=Date.parse(v);return Number.isFinite(t)&&Number.isFinite(offset)?new Date(t+offset*60000).toISOString().slice(0,10):dayKey(v)};
   const dayDate=k=>new Date(k+"T12:00:00");
@@ -188,6 +189,56 @@
     for(const r of map.values()){r.marks.sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt));r.ms=r.ex.reduce((n,x)=>n+Number(x.durationMs),0)+r.sessions.filter(s=>!covered.has(s.id)).reduce((n,s)=>n+(Array.isArray(s.usage)?s.usage.reduce((a,x)=>a+Math.max(0,Number(x.durationMs)||0),0):Math.max(0,Number(s.measuredActiveMs)||0)+Math.max(0,Number(s.afterFeedbackActiveMs)||0)),0);r.played=r.ms>0}
     return map
   }
+  function moodJournalGroups(moods){
+    const groups=[],byMinute=new Map();
+    for(const e of moods){
+      const t=Date.parse(e.wallAt),legacy=e.payload?.confirmed!==true;
+      if(!legacy||!Number.isFinite(t)){groups.push([e]);continue}
+      const key=Math.floor(t/60000);
+      if(!byMinute.has(key)){const g=[];byMinute.set(key,g);groups.push(g)}
+      byMinute.get(key).push(e)
+    }
+    return groups
+  }
+  function journalItems(d,r){
+    const items=[],selected=new Map();
+    const moods=r.marks.filter(e=>e.type==="day_mood_v1"&&[1,2,3,4,5].includes(e.payload.value));
+    for(const group of moodJournalGroups(moods)){
+      const last=group.at(-1);items.push({kind:"mood",at:last.wallAt,title:"Настроение "+face(last.payload.value),sub:group.length>1?group.length+" прежних отметок за минуту":"Твоя отметка",group:group.length>1?group:null})
+    }
+    for(const e of r.marks)if(e.type==="day_context_v1")selected.set(e.payload.key,e);
+    for(const e of selected.values())if(e.payload.selected===true)items.push({kind:"event",at:e.wallAt,title:e.payload.label,sub:"Событие дня"});
+    for(const x of r.sessions)items.push({kind:"session",at:x.startedAt,title:intentLabel(x.requestKey),sub:fmt(sessionDuration(x))+" · "+face(x.preState)+" → "+face(x.postState),fn:()=>showSessionDetail(x.id)});
+    for(const x of r.ex.filter(x=>!x.sessionId))items.push({kind:"session",at:x.startedAt,title:"Свободная игра со сквишами",sub:fmt(x.durationMs)});
+    for(const x of r.notes)items.push({kind:"note",at:x.observedAt,title:x.noteType==="voice"?"Голосовая заметка":String(x.text||"Заметка").slice(0,100),sub:"Личная заметка",fn:()=>C.showNotes()});
+    for(const x of r.checks)items.push({kind:"state",at:x.observedAt,title:((d.symptoms||[]).find(s=>s.id===x.symptomId)?.name||"Состояние")+" · "+x.intensity+"/10",sub:x.phase==="pre"?"До сессии":x.phase==="post"?"После сессии":"Твоё наблюдение",fn:()=>C.showSymptoms()});
+    return items.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))
+  }
+  const journalArt={mood:"M8 14q4 4 8 0 M9 9h.1 M15 9h.1 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",state:"M3 12h4l3-6 4 12 3-6h4",event:"M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14",session:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M10 8l6 4-6 4z",note:"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5"};
+  function renderJournalRow(parent,x){
+    const row=document.createElement(x.fn?"button":"div");row.className="st-day-entry st-journal-entry";
+    row.innerHTML='<time>'+esc(new Date(x.at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}))+'</time><span class="st-journal-icon">'+dayIcon(journalArt[x.kind]||journalArt.note)+'</span><div><b>'+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></div>';
+    if(x.fn){row.type="button";row.onclick=x.fn}
+    if(x.group){const details=document.createElement("details");details.className="st-journal-legacy";const summary=document.createElement("summary");summary.textContent="Все исходные отметки";details.append(summary);for(const e of x.group.slice().reverse()){const p=document.createElement("p");p.textContent=new Date(e.wallAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+" · "+face(e.payload.value);details.append(p)}row.lastElementChild.append(details)}
+    parent.append(row)
+  }
+  function showDayJournal(reset=true){
+    if(reset===true){journalFilter="all";journalLimit=30}
+    C.setNav("today");const d=C.getData();if(!daySelected)daySelected=dayKey(new Date());const r=dayRows(d).get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[]};
+    const b=C.screen("Журнал дня",dayDate(daySelected).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),"МОЙ ДЕНЬ",()=>showToday());b.classList.add("st-day-page","st-journal-page");
+    const controls=document.createElement("div");controls.className="st-day-quick";b.append(controls);
+    const box=daySection(b,"История дня");const list=document.createElement("div");box.append(list);
+    const all=journalItems(d,r);
+    function draw(){list.replaceChildren();for(const btn of controls.children){btn.classList.toggle("chosen",btn.dataset.kind===journalFilter);btn.setAttribute("aria-pressed",String(btn.dataset.kind===journalFilter))}
+      const rows=all.filter(x=>journalFilter==="all"||x.kind===journalFilter);
+      box.querySelector("h3").textContent="История дня · "+rows.length;
+      for(const x of rows.slice(0,journalLimit))renderJournalRow(list,x);
+      if(!rows.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Здесь пока нет записей.";list.append(p)}
+      if(rows.length>journalLimit){const more=document.createElement("button");more.type="button";more.className="st-day-chip st-journal-more";more.textContent="Показать ещё · "+(rows.length-journalLimit);more.onclick=()=>{journalLimit+=30;const anchor=list.children[journalLimit-30];more.remove();for(const x of rows.slice(journalLimit-30,journalLimit))renderJournalRow(list,x);if(rows.length>journalLimit)list.append(more);more.textContent="Показать ещё · "+(rows.length-journalLimit)};list.append(more)}
+    }
+    for(const [kind,title] of [["all","Всё"],["mood","Настроение"],["state","Состояния"],["event","События"],["session","Сессии"],["note","Заметки"]]){const btn=document.createElement("button");btn.type="button";btn.className="st-day-chip";btn.dataset.kind=kind;btn.textContent=title;btn.onclick=()=>{journalFilter=kind;journalLimit=30;draw()};controls.append(btn)}
+    draw()
+  }
   function dayRecord(type,payload){C.recordEvent(type,{...payload,day:daySelected,localOffsetMinutes:C.localOffset()},false);window.dispatchEvent(new Event("setka:v34-sync-request"))}
   function dayRefresh(){const wrap=document.querySelector("#st34Layer #stBody")?.parentElement,top=wrap?.scrollTop||0;showToday(true);if(wrap)wrap.scrollTop=top}
   function daySection(parent,title,html=""){const el=document.createElement("section");el.className="st-day-card";el.innerHTML='<h3>'+esc(title)+'</h3>'+html;parent.appendChild(el);return el}
@@ -203,8 +254,8 @@
     if(dayFull){const nav=document.createElement("div");nav.className="st-day-month-nav";nav.innerHTML='<button type="button" aria-label="Предыдущий месяц">‹</button><b>'+esc(dayMonth.toLocaleDateString("ru-RU",{month:"long",year:"numeric"}))+'</b><button type="button" aria-label="Следующий месяц">›</button>';calendar.insertBefore(nav,grid);const [prev,next]=nav.querySelectorAll("button");prev.onclick=()=>{dayMonth=new Date(dayMonth.getFullYear(),dayMonth.getMonth()-1,1);dayRefresh()};next.disabled=dayMonth.getFullYear()===now.getFullYear()&&dayMonth.getMonth()===now.getMonth();next.onclick=()=>{dayMonth=new Date(dayMonth.getFullYear(),dayMonth.getMonth()+1,1);dayRefresh()}}
     for(const label of ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"]){const x=document.createElement("span");x.textContent=label;grid.append(x)}
     const dates=[];if(dayFull){for(let i=0;i<(dayMonth.getDay()+6)%7;i++)dates.push(null);for(let i=1;i<=new Date(dayMonth.getFullYear(),dayMonth.getMonth()+1,0).getDate();i++)dates.push(new Date(dayMonth.getFullYear(),dayMonth.getMonth(),i))}else{const monday=dayDate(daySelected);monday.setDate(monday.getDate()-(monday.getDay()+6)%7);for(let i=0;i<7;i++){const date=new Date(monday);date.setDate(date.getDate()+i);dates.push(date)}}
-    for(const date of dates){if(!date){grid.append(document.createElement("span"));continue}const k=dayKey(date),row=all.get(k),btn=document.createElement("button");btn.type="button";btn.disabled=k>today;btn.className="st-day-date"+(row?.played?" played":"")+(k===daySelected?" selected":"");btn.setAttribute("aria-label",k+(row?.played?", играл со сквишами":""));btn.setAttribute("aria-pressed",String(k===daySelected));btn.innerHTML='<span class="st-day-orbit">'+(row?.played?dayOrbit:"")+'</span><span>'+date.getDate()+'</span>';btn.onclick=()=>{daySelected=k;dayMonth=new Date(date.getFullYear(),date.getMonth(),1);dayStateEdit=null;dayRefresh()};grid.append(btn)}
-    if(!isToday){const reset=document.createElement("button");reset.className="st-day-return";reset.textContent="Вернуться к сегодня";reset.onclick=()=>{daySelected=today;dayMonth=new Date(now.getFullYear(),now.getMonth(),1);dayFull=false;dayRefresh()};calendar.append(reset)}
+    for(const date of dates){if(!date){grid.append(document.createElement("span"));continue}const k=dayKey(date),row=all.get(k),btn=document.createElement("button");btn.type="button";btn.disabled=k>today;btn.className="st-day-date"+(row?.played?" played":"")+(k===daySelected?" selected":"");btn.setAttribute("aria-label",k+(row?.played?", играл со сквишами":""));btn.setAttribute("aria-pressed",String(k===daySelected));btn.innerHTML='<span class="st-day-orbit">'+(row?.played?dayOrbit:"")+'</span><span>'+date.getDate()+'</span>';btn.onclick=()=>{daySelected=k;dayMonth=new Date(date.getFullYear(),date.getMonth(),1);dayStateEdit=null;dayMoodDraft=null;dayRefresh()};grid.append(btn)}
+    if(!isToday){const reset=document.createElement("button");reset.className="st-day-return";reset.textContent="Вернуться к сегодня";reset.onclick=()=>{daySelected=today;dayMonth=new Date(now.getFullYear(),now.getMonth(),1);dayFull=false;dayMoodDraft=null;dayRefresh()};calendar.append(reset)}
     if(isToday){
       if(s?.phase==="feedback")dayButton(b,"Продолжить оценку","Остался последний короткий шаг",()=>original.showToday(),"primary");
       else if(s?.phase==="done_feedback")dayButton(b,"Посмотреть результат сессии","Твои ощущения до и после",()=>C.showFeedbackResult(),"primary");
@@ -213,10 +264,15 @@
     }
     const moods=r.marks.filter(e=>e.type==="day_mood_v1"&&[1,2,3,4,5].includes(e.payload.value)),lastMood=moods.at(-1)?.payload.value;
     const mood=daySection(b,isToday?"Как ты себя сейчас чувствуешь?":"Как ты себя чувствовал?",'<div class="st-day-moods"></div>');const faces=mood.querySelector(".st-day-moods");
-    for(const [v,f] of C.FACES.slice().reverse()){const btn=document.createElement("button");btn.type="button";btn.textContent=f;btn.disabled=!isToday;btn.classList.toggle("chosen",v===lastMood);btn.setAttribute("aria-pressed",String(v===lastMood));btn.setAttribute("aria-label",["Очень тяжело","Не очень","Нейтрально","Хорошо","Отлично"][v-1]);btn.onclick=()=>{dayRecord("day_mood_v1",{value:v});dayRefresh()};faces.append(btn)}
-    if(!isToday&&!moods.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Нет отметок настроения.";mood.append(p)}
+    const moodActions=document.createElement("div");moodActions.className="st-day-mood-actions";mood.append(moodActions);
+    const status=document.createElement("span");status.className="st-day-small";moodActions.append(status);
+    const confirm=document.createElement("button");confirm.type="button";confirm.className="st-day-chip st-day-mood-save";confirm.textContent="Отметить";if(isToday)moodActions.append(confirm);
+    function paintMood(){const shown=isToday&&dayMoodDraft?.day===daySelected?dayMoodDraft.value:lastMood;for(const btn of faces.children){const chosen=Number(btn.dataset.value)===shown;btn.classList.toggle("chosen",chosen);btn.setAttribute("aria-pressed",String(chosen))}confirm.disabled=!(isToday&&dayMoodDraft?.day===daySelected);status.textContent=confirm.disabled?(lastMood?"Последняя отметка · "+new Date(moods.at(-1).wallAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):"Пока нет отметок"):"Выбрано · нажми «Отметить»"}
+    for(const [v,f] of C.FACES.slice().reverse()){const btn=document.createElement("button");btn.type="button";btn.textContent=f;btn.dataset.value=String(v);btn.disabled=!isToday;btn.setAttribute("aria-label",["Очень тяжело","Не очень","Нейтрально","Хорошо","Отлично"][v-1]);btn.onclick=()=>{dayMoodDraft={day:daySelected,value:v};paintMood()};faces.append(btn)}
+    confirm.onclick=()=>{if(confirm.disabled||dayMoodDraft?.day!==daySelected)return;const value=dayMoodDraft.value;dayMoodDraft=null;confirm.disabled=true;dayRecord("day_mood_v1",{value,confirmed:true});dayRefresh()};
+    paintMood();
     const timeText=r.ms===0?"0 мин":r.ms<60000?"<1 мин":Math.floor(r.ms/60000)+" мин";
-    const stats=daySection(b,"Мой день",'<div class="st-day-stats"><div><b>'+r.sessions.length+'</b><span>Сессии</span></div><div><b>'+esc(timeText)+'</b><span>Со сквишами</span></div><div><b>'+(r.checks.length+moods.length)+'</b><span>Отметки</span></div></div>');
+    const stats=daySection(b,"Мой день",'<div class="st-day-stats"><div><b>'+r.sessions.length+'</b><span>Сессии</span></div><div><b>'+esc(timeText)+'</b><span>Со сквишами</span></div><div><b>'+(r.checks.length+moodJournalGroups(moods).length)+'</b><span>Отметки</span></div></div>');
     const real=(C.pulse?.realHeartRates?.(d.physio?.samples)||[]),latestSession=r.sessions.slice().sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt)).find(x=>real.some(p=>p.sessionId===x.id));
     if(latestSession){const pp=real.filter(p=>p.sessionId===latestSession.id&&Number(p.value)>0).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));if(pp.length>=2)dayButton(stats,"Пульс · "+Math.round(pp[0].value)+" → "+Math.round(pp.at(-1).value)+" BPM","Посмотреть сессию",()=>showSessionDetail(latestSession.id))}
     const states=(d.symptoms||[]).filter(x=>x.active!==false),stateBox=daySection(b,"Мои состояния");
@@ -237,15 +293,10 @@
     for(const [key,label,path] of tags.values()){if(hidden.has(key)&&!selected.get(key))continue;if(!isToday&&!selected.get(key))continue;const btn=document.createElement("button");btn.type="button";btn.disabled=!isToday;btn.classList.toggle("chosen",selected.get(key)===true);btn.setAttribute("aria-pressed",String(selected.get(key)===true));btn.innerHTML=dayIcon(path)+"<span>"+esc(label)+"</span>";btn.onclick=()=>{dayRecord("day_context_v1",{key,label,selected:selected.get(key)!==true});dayRefresh()};tagGrid.append(btn)}
     if(isToday&&dayTagPicker){const picker=document.createElement("div");picker.className="st-day-inline";picker.innerHTML='<b>Мои события</b><span>Добавляй или скрывай кнопки. Это не отметка дня.</span><div class="st-day-quick"></div>';tagBox.append(picker);const catalogWrite=(key,label,hide)=>{C.recordEvent("day_context_catalog_v1",{key,label,hidden:hide},false);window.dispatchEvent(new Event("setka:v34-sync-request"));dayRefresh()};for(const [key,label] of tags.values())chip(picker.querySelector(".st-day-quick"),(hidden.has(key)?"+ ":"− ")+label,()=>catalogWrite(key,label,!hidden.has(key)));custom(picker,"Своё событие",name=>{const existing=[...tags.values()].find(x=>x[1].toLowerCase()===name.toLowerCase());catalogWrite(existing?.[0]||C.id("daytag"),name,false)})}
     if(isToday)dayButton(b,"Что хочется сохранить?","Текстовая или голосовая заметка",()=>C.showNotes());
-    const timeline=daySection(b,"Моменты твоего дня"),items=[];
-    for(const e of moods)items.push({at:e.wallAt,title:"Настроение "+face(e.payload.value),sub:"Твоя отметка"});
-    for(const e of r.marks)if(e.type==="day_context_v1"&&e.payload.selected&&selected.get(e.payload.key)&&r.marks.filter(x=>x.type==="day_context_v1"&&x.payload.key===e.payload.key).at(-1)===e)items.push({at:e.wallAt,title:e.payload.label,sub:"Событие дня"});
-    for(const x of r.sessions)items.push({at:x.startedAt,title:intentLabel(x.requestKey),sub:fmt(sessionDuration(x))+" · "+face(x.preState)+" → "+face(x.postState),fn:()=>showSessionDetail(x.id)});
-    for(const x of r.ex.filter(x=>!x.sessionId))items.push({at:x.startedAt,title:"Свободная игра со сквишами",sub:fmt(x.durationMs)});
-    for(const x of r.notes)items.push({at:x.observedAt,title:x.noteType==="voice"?"Голосовая заметка":String(x.text||"Заметка").slice(0,100),sub:"Личная заметка",fn:()=>C.showNotes()});
-    for(const x of r.checks)items.push({at:x.observedAt,title:(states.find(s=>s.id===x.symptomId)?.name||"Состояние")+" · "+x.intensity+"/10",sub:x.phase==="pre"?"До сессии":x.phase==="post"?"После сессии":"Твоё наблюдение",fn:()=>C.showSymptoms()});
-    for(const x of items.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,40)){const row=document.createElement(x.fn?"button":"div");row.className="st-day-entry";row.innerHTML='<time>'+esc(new Date(x.at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}))+'</time><div><b>'+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></div>';if(x.fn){row.type="button";row.onclick=x.fn}timeline.append(row)}
+    const timeline=daySection(b,"Журнал дня"),items=journalItems(d,r);
+    for(const x of items.slice(0,3))renderJournalRow(timeline,x);
     if(!items.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Здесь будут появляться твои отметки, заметки и моменты со сквишами.";timeline.append(p)}
+    dayButton(timeline,"Открыть журнал дня",items.length?items.length+" записей · вся история":"Все записи этого дня",()=>showDayJournal(true));
     if(usableSessions().length>=2)dayButton(b,"Что ты узнаёшь о себе","Твои наблюдения",showInsights);
   }
 
@@ -428,7 +479,7 @@
     action(b,"Очистить мою историю","Удалить данные этой копии с устройства",resetLocal);
   }
 
-  C.showToday=showToday;
+  C.showToday=showToday;C.showDayJournal=showDayJournal;
   C.showMe=showMe;
   // An archive may finish loading after Notes is already open. Repaint that view without losing data.
   for(const event of ["setka:v40-private-corpus-load","setka:v40-private-corpus-restored","setka:guest-archive-restored","setka:personal-archive-restored","setka:states-restored"])window.addEventListener(event,()=>{
@@ -438,6 +489,7 @@
     if(title==="Заметки")refreshNotesFeed();
     else if(title==="Я")showMe();
     else if(title==="Сегодня")dayRefresh();
+    else if(title==="Журнал дня")showDayJournal(false);
   });
   C.showNotes=showNotes;
   C.refreshNotesFeed=refreshNotesFeed;

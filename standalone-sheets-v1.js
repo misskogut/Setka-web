@@ -11,7 +11,7 @@
     {key:'symptoms',label:'Состояния',icon:'<path d="m12 3 8 9-8 9-8-9Z"></path>',open:()=>C.showSymptoms()},
     {key:'me',label:'Я',icon:'<circle cx="12" cy="8" r="4"></circle><path d="M5 21v-2a7 7 0 0 1 14 0v2"></path>',open:()=>C.showMe()}
   ];
-  const pageByTitle={'Сегодня':'today','Заметки':'notes','Записать мысль':'notes','Пульс':'pulse','Состояния':'symptoms','Симптомы':'symptoms','Я':'me'};
+  const pageByTitle={'Сегодня':'today','Журнал дня':'today','Заметки':'notes','Записать мысль':'notes','Пульс':'pulse','Состояния':'symptoms','Симптомы':'symptoms','Я':'me'};
   function panelPage(screenTitle=title(),kicker=wrap.querySelector('.st-kicker')?.textContent){return pageByTitle[screenTitle]||(['ПЕРЕД СЕССИЕЙ','ОЦЕНКА ПОСЛЕ','ГОТОВО'].includes(kicker)?'today':null)}
   const visible=()=>!layer.classList.contains('hidden');
   const title=()=>wrap.querySelector('.st-title')?.textContent?.trim()||'';
