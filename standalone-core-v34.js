@@ -168,6 +168,7 @@ function filterDeletedNotes(notes,deleted){
   }
 
   function preSurvey(pendingConfig=null){
+    const ui=window.SetkaStandaloneV34?.preSurvey;if(ui&&ui!==preSurvey)return ui(pendingConfig);
     if(activeSession&&["measured","after_feedback"].includes(activeSession.phase)){hideLayer();if(pendingConfig)Setka.openConfig?.(pendingConfig.config,pendingConfig.source);return}
     const b=screen("Начать сессию","Перед запуском фиксируем запрос, состояние и длительность.","ПЕРЕД СЕССИЕЙ",showToday);label(b,"Что тебе нужно сейчас?");const gi=options(b,INTENTS);label(b,"Как ты себя чувствуешь сейчас?");const gf=faces(b);label(b,"Длительность");const gd=options(b,DURATIONS),sg=[];
     if(activeSymptoms().length){label(b,"Интенсивность симптомов сейчас");activeSymptoms().forEach(s=>sg.push([s,intensity(b,s,s.lastIntensity||0)]))}

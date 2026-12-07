@@ -300,7 +300,7 @@
     renderCloudStatus(b);
   }
 
-  C.addPersonalState=addState;C.personalStatePresets=PRESETS.slice();
+  C.addPersonalState=addState;C.personalStatePresets=PRESETS.slice();C.personalStateArt=stateArt;
   C.showSymptoms=showStates;C.showStates=showStates;
 
   const navButton=document.querySelector('#st34Nav button[data-p="symptoms"]');
