@@ -218,7 +218,7 @@
     const states=(d.symptoms||[]).filter(x=>x.active!==false),stateBox=daySection(b,"Что ты замечаешь в себе?");
     for(const st of states.slice(0,3)){const c=r.checks.filter(x=>x.symptomId===st.id).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)).at(-1);dayButton(stateBox,st.name,c?c.intensity+"/10":"Пока нет отметки за этот день",()=>C.showSymptoms())}
     if(isToday)dayButton(stateBox,states.length?"Мои состояния":"Добавить первое состояние","Наблюдай то, что важно тебе",()=>C.showSymptoms());
-    const tagBox=daySection(b,"Что было сегодня?",'<div class="st-day-tags"></div>'),tagGrid=tagBox.querySelector(".st-day-tags"),selected=new Map();
+    const tagBox=daySection(b,isToday?"Что было сегодня?":"Что было в этот день?",'<div class="st-day-tags"></div>'),tagGrid=tagBox.querySelector(".st-day-tags"),selected=new Map();
     for(const e of r.marks)if(e.type==="day_context_v1")selected.set(e.payload.key,e.payload.selected===true);
     for(const [key,label,path] of DAY_TAGS){const btn=document.createElement("button");btn.type="button";btn.disabled=!isToday;btn.classList.toggle("chosen",selected.get(key)===true);btn.setAttribute("aria-pressed",String(selected.get(key)===true));btn.innerHTML=dayIcon(path)+"<span>"+label+"</span>";btn.onclick=()=>{dayRecord("day_context_v1",{key,label,selected:selected.get(key)!==true});showToday()};tagGrid.append(btn)}
     if(isToday)dayButton(b,"Что хочется сохранить?","Текстовая или голосовая заметка",()=>C.showNotes());

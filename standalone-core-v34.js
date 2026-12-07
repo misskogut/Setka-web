@@ -128,7 +128,7 @@ function filterDeletedNotes(notes,deleted){
     if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__)return null;
     const now=Date.now(),sid=sessionScoped?activeSession?.id||null:null;
     const e={id:id("evt"),type,wallAt:new Date(now).toISOString(),sessionId:sid,phase:currentPhase(),tMs:sid?Math.max(0,now-Date.parse(activeSession.startedAt)):null,payload};
-    data.events.push(e);while(data.events.length>5000){const i=data.events.findIndex(x=>x.type!=="day_mood_v1"&&x.type!=="day_context_v1");data.events.splice(i<0?0:i,1)}
+    data.events.push(e);if(data.events.length>5000){const daily=x=>x.type==="day_mood_v1"||x.type==="day_context_v1";if(data.events.length===5001){const i=data.events.findIndex(x=>!daily(x));data.events.splice(i<0?0:i,1)}else{const keep=new Set(data.events.filter(daily).slice(-5000));let free=5000-keep.size;for(let i=data.events.length-1;i>=0&&free>0;i--)if(!daily(data.events[i])){keep.add(data.events[i]);free--}data.events=data.events.filter(x=>keep.has(x))}}
     if(batched)scheduleGestureSave();else save();
     window.dispatchEvent(new CustomEvent("setka:standalone-event",{detail:e}));return e;
   }
