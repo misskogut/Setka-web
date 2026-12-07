@@ -1,3 +1,4 @@
 # Immutable public release paths: never change an existing revision.
 polar-2026-12-07 2e1ad5c222b6912a755ffe4065425bb766de2bc1
 polar-2026-12-07-2 054e28aa80a8814e0915cd1ca80a9d7379966eea
+polar-2026-12-07-3 e38284f12d3a30594ed9dc341196f0258620d9bd
