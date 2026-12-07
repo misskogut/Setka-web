@@ -136,6 +136,13 @@
     .st-day-page .st-day-intensity-actions button:disabled{opacity:.38}
     @media(max-width:370px){.st-day-page .st-day-split-main{gap:3px;padding-left:4px}.st-day-split-main svg{width:13px;height:13px}.st-day-page .st-day-split-edit{width:23px}}
     @media(prefers-reduced-motion:reduce){.st-day-intensity-thumb{transition:none}}
+    /* Selected observations share the note editor's black surface.
+       Keep selection borders, icon accents and the unselected grey surfaces. */
+    .st-day-page .st-day-moods button.chosen,
+    .st-day-page .st-day-split.chosen,
+    .st-day-page .st-day-tags button.chosen{background:#080808;border-color:var(--day-outline)}
+    .st-day-page .st-day-split.chosen{transition:background .2s,border-color .2s}
+    .st-day-page .st-day-split.chosen button{background:transparent}
     /* Original gold #08 miniature; leave native emoji as graceful fallback. */
     .st-day-moods button{display:grid;place-items:center;overflow:hidden;position:relative;touch-action:manipulation}
     .st-day-moods button .st-day-native-face[hidden]{display:none}
