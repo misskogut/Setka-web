@@ -136,6 +136,10 @@
     .st-day-page .st-day-intensity-actions button:disabled{opacity:.38}
     @media(max-width:370px){.st-day-page .st-day-split-main{gap:3px;padding-left:4px}.st-day-split-main svg{width:13px;height:13px}.st-day-page .st-day-split-edit{width:23px}}
     @media(prefers-reduced-motion:reduce){.st-day-intensity-thumb{transition:none}}
+    /* Recorded mood carries through the daily counters and journal icon tiles. */
+    .st-day-page.has-day-mood .st-day-counter-cell b{color:var(--day-accent)}
+    .st-day-page.has-day-mood .st-journal-icon{background:color-mix(in srgb,var(--day-accent) 18%,#202020);color:color-mix(in srgb,var(--day-accent) 65%,#fff)}
+    .st-day-counter-cell b,.st-journal-icon{transition:color .2s,background-color .2s}
     /* Selected observations share the note editor's black surface.
        Keep selection borders, icon accents and the unselected grey surfaces. */
     .st-day-page .st-day-moods button.chosen,
