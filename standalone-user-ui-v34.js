@@ -35,25 +35,25 @@
     body.setka-sheet-layout #st34Layer .st-day-page>.st-day-action.primary,.st-day-page>.st-day-action.primary{width:82%;min-width:0;min-height:52px;height:52px;padding:8px 12px}.st-day-page>.st-day-action.primary b{font-size:14px}.st-day-page>.st-day-action.primary.st-day-return-primary{background:#303030!important;color:#e4e4e4!important;box-shadow:none}.st-day-page>.st-day-action.primary.st-day-return-primary b{color:#e4e4e4}.st-day-page>.st-day-action.primary.st-day-return-primary .st-day-play{background:#454545;color:#e4e4e4}.st-day-return-primary .st-day-play svg{fill:none;stroke:currentColor;stroke-width:2}.st-day-launch-hint{min-height:16px;line-height:16px;white-space:nowrap;font-size:10px}.st-day-mood-actions{min-height:36px}.st-day-state-chip{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.st-day-state-score{display:inline-block;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}.st-day-state-chip .st-day-state-icon{margin-right:0}.st-day-state-chip:disabled,.st-day-tags button:disabled{opacity:1}.st-day-page .st-day-card h3{min-height:32px}
     @media(prefers-reduced-motion:reduce){.st-day-carousel-lane,.st-day-carousel-lane .st-day-orbit{transition:none!important}}
     /* Day palette follows the selected mood, with the same restrained luminous
-       borders and translucent fills used by the ALMA cycle card. */
-    .st-day-page{--day-accent:#929292;--day-accent-text:color-mix(in srgb,var(--day-accent) 65%,#fff);--day-tint:color-mix(in srgb,var(--day-accent) 16%,#141414);--day-outline:color-mix(in srgb,var(--day-accent) 55%,#343434)}
+       borders used by the ALMA cycle card, without colored button fills. */
+    .st-day-page{--day-accent:#929292;--day-accent-text:color-mix(in srgb,var(--day-accent) 85%,#fff);--day-tint:#1a1a1a;--day-outline:color-mix(in srgb,var(--day-accent) 84%,#343434)}
     .st-day-page.has-day-mood .st-day-card{border-color:color-mix(in srgb,var(--day-accent) 21%,#292929);transition:border-color .2s}
     .st-day-page .st-day-moods button.chosen,.st-day-page .st-day-chip.chosen,.st-day-page .st-day-tags button.chosen{background:var(--day-tint);border-color:var(--day-outline);color:var(--day-accent-text);box-shadow:0 0 12px color-mix(in srgb,var(--day-accent) 12%,transparent);transition:background .2s,border-color .2s,color .2s}
-    .st-day-page .st-day-moods button.chosen{filter:none;opacity:1}
-    .st-day-page .st-day-mood-save:not(:disabled){background:var(--day-tint);border-color:var(--day-outline);color:var(--day-accent-text)}
+    .st-day-page .st-day-moods button.chosen{background:#1b1b1b;filter:none;opacity:1}
+    .st-day-page .st-day-mood-save:not(:disabled){background:#202020;border-color:var(--day-outline);color:var(--day-accent-text)}
     .st-day-page .st-day-state-chip.chosen .st-day-state-icon,.st-day-page .st-day-state-chip.chosen .st-day-state-score,.st-day-page .st-day-tags button.chosen svg{color:var(--day-accent-text)}
-    .st-day-page .st-day-plus[aria-expanded="true"]{background:var(--day-tint);border-color:var(--day-outline);color:var(--day-accent-text)}
+    .st-day-page .st-day-plus[aria-expanded="true"]{background:#191919;border-color:var(--day-outline);color:var(--day-accent-text)}
     .st-day-page .st-day-calendar .st-day-date{--date-accent:#929292}
     .st-day-page .st-day-calendar .st-day-date .st-day-orbit{background:#1b1b1b;border-color:#3c3c3c;color:#929292}
-    .st-day-page .st-day-calendar .st-day-date.played .st-day-orbit,.st-day-page .st-day-calendar .st-day-date.has-date-mood .st-day-orbit{background:color-mix(in srgb,var(--date-accent) 16%,#151515);border-color:color-mix(in srgb,var(--date-accent) 55%,#333);color:var(--date-accent)}
+    .st-day-page .st-day-calendar .st-day-date.played .st-day-orbit,.st-day-page .st-day-calendar .st-day-date.has-date-mood .st-day-orbit{background:#1b1b1b;border-color:color-mix(in srgb,var(--date-accent) 84%,#333);color:var(--date-accent)}
     .st-day-page .st-day-calendar .st-day-date.has-date-mood .st-day-date-number{color:color-mix(in srgb,var(--date-accent) 64%,#fff)}
     .st-day-page .st-day-calendar .st-day-date.has-date-mood:not(.played) .st-day-orbit::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--date-accent);box-shadow:0 0 8px var(--date-accent)}
     .st-day-page .st-day-calendar .st-day-date.center-focus .st-day-orbit,.st-day-page .st-day-month-grid .st-day-date.selected .st-day-orbit{outline:1px solid var(--date-accent,#ddd)!important;outline-offset:1px}
     .st-day-page .st-day-calendar .st-day-date.center-focus:not(.has-date-mood) .st-day-orbit,.st-day-page .st-day-month-grid .st-day-date.selected:not(.has-date-mood) .st-day-orbit{outline-color:#ddd!important}
     .st-day-page .st-day-calendar .st-day-date.has-date-mood.center-focus .st-day-orbit{box-shadow:0 0 14px color-mix(in srgb,var(--date-accent) 25%,transparent)}
     .st-day-page .st-day-calendar .st-day-date.has-date-mood.center-focus .st-day-date-number{color:color-mix(in srgb,var(--date-accent) 65%,#fff)}
-    .st-day-page.has-day-mood .st-day-counter-cell svg{color:var(--day-accent)}.st-day-page.has-day-mood .st-day-counter{border-color:color-mix(in srgb,var(--day-accent) 22%,#292929)}
-    .st-journal-page.has-day-mood .st-journal-icon{color:var(--day-accent-text);background:var(--day-tint)}
+    .st-day-page.has-day-mood .st-day-counter-cell svg,.st-day-page.has-day-mood .st-day-counter-cell b{color:var(--day-accent-text)}.st-day-page.has-day-mood .st-day-counter{border-color:color-mix(in srgb,var(--day-accent) 22%,#292929)}
+    .st-journal-page.has-day-mood .st-journal-icon{color:var(--day-accent-text);background:#222}
     .st34-user-insight{border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:17px;margin:10px 0;background:#090909}
     .st34-user-insight h3{font-size:15px;margin:0 0 8px}.st34-user-insight p{font-size:12px;line-height:1.5;color:rgba(255,255,255,.58);margin:0}
     .st34-user-pattern{display:flex;align-items:center;gap:12px}.st34-user-preview{width:72px;height:72px;border-radius:18px;border:1px solid rgba(255,255,255,.14);background:#000;flex:none}
