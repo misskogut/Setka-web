@@ -57,15 +57,16 @@
     /* Match approved chat UI: compact split capsule; neutral native-style
        rail, only its tiny lower ticks carry the day colour. */
     .st-day-page:not(.has-day-mood){--day-accent:#eee}
-    .st-day-split-grid{display:grid;gap:7px;min-width:0}
+    .st-day-split-grid{display:grid;gap:7px;min-width:0;--state-tile-height:36px}
     .st-day-split-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:stretch}
-    .st-day-page .st-day-split{display:flex;min-width:0;min-height:32px;border:1px solid #333;border-radius:13px;background:#191919;align-items:stretch;overflow:hidden;box-sizing:border-box}
+    .st-day-page .st-day-split{display:flex;min-width:0;height:var(--state-tile-height);min-height:var(--state-tile-height);max-height:var(--state-tile-height);border:1px solid #333;border-radius:13px;background:#191919;align-items:stretch;overflow:hidden;box-sizing:border-box}
     .st-day-page .st-day-split.chosen,.st-day-page .st-day-split.open{border-color:var(--day-outline)}
     .st-day-page .st-day-split button{background:transparent;border:0;color:#929292;min-width:0;min-height:0;margin:0;box-shadow:none;font:400 11.5px/1.16 -apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif;touch-action:manipulation}
-    .st-day-page .st-day-split-main{flex:1;display:flex;align-items:center;gap:4px;text-align:left;padding:4px 3px 4px 6px;overflow-wrap:normal}
+    .st-day-page .st-day-split-main{flex:1 1 0;display:flex;align-items:center;gap:4px;text-align:left;padding:3px 3px 3px 6px;overflow:hidden}
     .st-day-split-main svg{width:15px;height:15px;flex:none}
-    .st-day-split-main span{min-width:0;word-break:normal;overflow-wrap:normal;hyphens:none;white-space:normal}
-    .st-day-split-main span.long{font-size:10.25px;letter-spacing:-.18px;overflow-wrap:normal;word-break:normal}
+    .st-day-split-main span{flex:1;min-width:0;max-width:100%;word-break:normal;overflow-wrap:normal;hyphens:none;white-space:normal;overflow:hidden;line-height:1.16}
+    .st-day-split-main span[data-fit-overflow="true"]{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+    .st-day-split-main span[data-fit-single="true"]{display:block;white-space:nowrap;text-overflow:ellipsis}
     .st-day-page .st-day-split-edit{position:relative;width:26px;flex:none;display:grid;place-items:center;padding:0 2px 0 3px;border:0;font-size:12px;font-variant-numeric:tabular-nums}
     .st-day-split-edit::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:1px;background:#414141}
     .st-day-split-edit svg{width:15px;height:15px}
@@ -102,7 +103,7 @@
     .st-day-page .st-day-intensity-actions .st-day-chip:not(.chosen){background:transparent;border-color:#555;color:#b9b9b9}
     .st-day-page .st-day-intensity-actions .st-day-chip.chosen{background:#f5f5f5;border-color:#f5f5f5;color:#111;box-shadow:none}
     .st-day-page .st-day-intensity-actions button:disabled{opacity:.38}
-    @media(max-width:370px){.st-day-page .st-day-split-main{gap:3px;padding-left:4px}.st-day-split-main svg{width:13px;height:13px}.st-day-page .st-day-split-edit{width:23px}.st-day-split-main span.long{font-size:9.5px;letter-spacing:-.25px}}
+    @media(max-width:370px){.st-day-page .st-day-split-main{gap:3px;padding-left:4px}.st-day-split-main svg{width:13px;height:13px}.st-day-page .st-day-split-edit{width:23px}}
     @media(prefers-reduced-motion:reduce){.st-day-intensity-thumb{transition:none}}
     /* Original gold #08 miniature; leave native emoji as graceful fallback. */
     .st-day-moods button{display:grid;place-items:center;overflow:hidden;position:relative;touch-action:manipulation}
@@ -340,6 +341,41 @@
   function dayRefresh(){const wrap=document.querySelector("#st34Layer #stBody")?.parentElement,top=wrap?.scrollTop||0;showToday(true);if(wrap)wrap.scrollTop=top}
   function daySection(parent,title,html=""){const el=document.createElement("section");el.className="st-day-card";el.innerHTML='<h3>'+esc(title)+'</h3>'+html;parent.appendChild(el);return el}
   function dayButton(parent,title,sub,fn,cls=""){const btn=action(parent,title,sub,fn);btn.type="button";btn.classList.add("st-day-action");if(cls)btn.classList.add(cls);if(cls==="primary"){const subtitle=btn.querySelector("span");subtitle?.remove();const icon=document.createElement("span");icon.className="st-day-play";icon.innerHTML=dayIcon("M9 5l11 7-11 7z");btn.prepend(icon);const hint=document.createElement("p");hint.className="st-day-launch-hint";hint.textContent=sub;btn.after(hint)}return btn}
+  // Size text to the two-line interior, not the tile to its text.
+  // Whole words are preserved; exceptionally long custom names retain their
+  // full accessible name/title and are ellipsized only if they cannot fit.
+  let dayStateFitObserver=null;
+  function stateLabelLayout(words,width,measure){
+    for(const size of [11.5,11,10.5,10,9.5,9,8.5,8]){
+      let lines=1,current="",fits=true;
+      for(const word of words){
+        if(measure(word,size)>width){fits=false;break}
+        const next=current?current+" "+word:word;
+        if(measure(next,size)>width){lines++;current=word}else current=next;
+        if(lines>2){fits=false;break}
+      }
+      if(fits)return {size,overflow:false,single:false};
+    }
+    return {size:8,overflow:true,single:words.some(w=>measure(w,8)>width)}
+  }
+  function fitDayStateLabels(grid){
+    dayStateFitObserver?.disconnect();dayStateFitObserver=null;
+    const ctx=document.createElement("canvas").getContext("2d");if(!ctx)return;
+    function fit(){
+      if(!grid.isConnected)return;
+      for(const el of grid.querySelectorAll(".st-day-split-main span")){
+        const width=el.clientWidth;if(width<=0)continue;
+        const words=el.textContent.trim().split(/\s+/).filter(Boolean);
+        const measure=(t,size)=>{ctx.font=size+'px -apple-system, BlinkMacSystemFont, "SF Pro Text", Arial, sans-serif';return ctx.measureText(t).width};
+        const result=stateLabelLayout(words,width,measure);
+        el.style.fontSize=result.size+"px";
+        el.dataset.fitOverflow=String(result.overflow);
+        el.dataset.fitSingle=String(result.single);
+      }
+    }
+    fit();requestAnimationFrame(fit);
+    if(typeof ResizeObserver==="function"){dayStateFitObserver=new ResizeObserver(fit);dayStateFitObserver.observe(grid)}
+  }
   function showToday(refresh=false){
     C.setNav("today");const d=C.getData(),s=current(),now=new Date(),today=dayKey(now);
     if(!daySelected)daySelected=today;if(!dayMonth)dayMonth=new Date(now.getFullYear(),now.getMonth(),1);
@@ -409,7 +445,7 @@
         const split=document.createElement("div");split.className="st-day-split"+(active?" chosen":"")+(open?" open":"");row.append(split);
         const main=document.createElement("button");main.type="button";main.className="st-day-split-main";main.disabled=!isToday;main.setAttribute("aria-pressed",String(active));
         const art=C.personalStateArt?.(st.name),icon=art?.[1]||"M3 12h4l3-6 4 12 3-6h4";
-        main.innerHTML=dayIcon(icon)+'<span'+(st.name.split(/\s+/).some(w=>w.length>=14)?' class="long"':'')+'>'+esc(st.name)+'</span>';main.onclick=()=>writeState(st,!active,null);split.append(main);
+        main.innerHTML=dayIcon(icon)+'<span>'+esc(st.name)+'</span>';main.title=st.name;main.setAttribute("aria-label",st.name);main.onclick=()=>writeState(st,!active,null);split.append(main);
         const edit=document.createElement("button");edit.type="button";edit.className="st-day-split-edit";edit.disabled=!isToday;edit.setAttribute("aria-label","Интенсивность: "+st.name);edit.setAttribute("aria-expanded",String(open));edit.innerHTML=active&&prior.intensity!==null?esc(String(prior.intensity)):dayIcon("M4 6h4 M12 6h8 M9 3v6 M4 12h9 M17 12h3 M14 9v6 M4 18h4 M12 18h8 M9 15v6");
         edit.onclick=()=>{dayStateEdit=open?null:st.id;dayRefresh()};split.append(edit)
       }
@@ -427,6 +463,7 @@
         without.onclick=()=>writeState(st,true,null);save.onclick=()=>{if(draft!==null)writeState(st,true,draft)};paint()
       }
     }
+    fitDayStateLabels(stateGrid);
     if(isToday&&dayStatePicker){const picker=document.createElement("div");picker.className="st-day-inline";picker.innerHTML='<b>Что хочется отслеживать?</b><div class="st-day-quick"></div>';stateBox.append(picker);const add=name=>{if(C.addPersonalState?.(name)){dayStatePicker=false;dayRefresh()}};for(const name of C.personalStatePresets||[])if(!states.some(x=>x.name.toLowerCase()===name.toLowerCase()))chip(picker.querySelector(".st-day-quick"),"+ "+name,()=>add(name));custom(picker,"Своё состояние",add)}
     if(!states.length&&!dayStatePicker){const p=document.createElement("p");p.className="st-day-small";p.textContent="Добавь то, за чем хочется наблюдать.";stateBox.append(p)}
     const tagBox=daySection(b,isToday?"Что было сегодня?":daySelected>today?"События дня":"Что было в этот день?",'<div class="st-day-tags"></div>'),tagGrid=tagBox.querySelector(".st-day-tags"),selected=new Map();

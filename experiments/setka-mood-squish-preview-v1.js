@@ -63,7 +63,7 @@ function face(ctx,value,live){
  const dx=(p[0]-HOME[4][0])*unit*.75,dy=-(p[1]-HOME[4][1])*unit*.75;
  const span=live&&movers?((movers[1].p[0]+movers[3].p[0]-movers[0].p[0]-movers[2].p[0])-(HOME[1][0]+HOME[3][0]-HOME[0][0]-HOME[2][0])):0;
  const tilt=live&&movers?clamp((movers[1].p[1]-movers[0].p[1]-(HOME[1][1]-HOME[0][1]))*.25,-.12,.12):0;
- ctx.save();ctx.translate(SIZE*.49+dx,SIZE*.47+dy);ctx.rotate(-tilt);ctx.scale(.68*clamp(1+span*.13,.9,1.1),.68*clamp(1-span*.08,.93,1.07));
+ ctx.save();ctx.translate(SIZE*.49+dx,SIZE*.47+dy);ctx.rotate(-tilt);ctx.scale(.90*clamp(1+span*.13,.9,1.1),.90*clamp(1-span*.08,.93,1.07));
  const ink="#382006";ctx.strokeStyle=ink;ctx.lineWidth=4.7;ctx.lineCap="round";ctx.lineJoin="round";
  if(value===1){
   line(ctx,c=>{c.moveTo(-17,-11);c.lineTo(-8,-5);c.lineTo(-17,1);c.moveTo(17,-11);c.lineTo(8,-5);c.lineTo(17,1)});
