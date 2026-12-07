@@ -40,8 +40,8 @@
     .st-day-page.has-day-mood .st-day-card{border-color:color-mix(in srgb,var(--day-accent) 21%,#292929);transition:border-color .2s}
     .st-day-page .st-day-moods button.chosen,.st-day-page .st-day-chip.chosen,.st-day-page .st-day-tags button.chosen{background:var(--day-tint);border-color:var(--day-outline);color:var(--day-accent-text);box-shadow:0 0 12px color-mix(in srgb,var(--day-accent) 12%,transparent);transition:background .2s,border-color .2s,color .2s}
     .st-day-page .st-day-moods button.chosen{background:#1b1b1b;filter:none;opacity:1}
-    .st-day-page .st-day-mood-save:not(:disabled){background:#202020;border-color:var(--day-outline);color:var(--day-accent-text)}
-    .st-day-page .st-day-state-chip.chosen .st-day-state-icon,.st-day-page .st-day-state-chip.chosen .st-day-state-score,.st-day-page .st-day-tags button.chosen svg{color:var(--day-accent-text)}
+    .st-day-page .st-day-mood-save:not(:disabled){background:#202020;border-color:var(--day-outline);color:#fff}
+    .st-day-page .st-day-chip.chosen,.st-day-page .st-day-tags button.chosen,.st-day-page .st-day-state-chip.chosen .st-day-state-score{color:#fff}.st-day-page .st-day-state-chip.chosen .st-day-state-icon,.st-day-page .st-day-tags button.chosen svg{color:var(--day-accent-text)}
     .st-day-page .st-day-plus[aria-expanded="true"]{background:#191919;border-color:var(--day-outline);color:var(--day-accent-text)}
     .st-day-page .st-day-calendar .st-day-date{--date-accent:#929292}
     .st-day-page .st-day-calendar .st-day-date .st-day-orbit{background:#1b1b1b;border-color:#3c3c3c;color:#929292}
@@ -52,7 +52,7 @@
     .st-day-page .st-day-calendar .st-day-date.center-focus:not(.has-date-mood) .st-day-orbit,.st-day-page .st-day-month-grid .st-day-date.selected:not(.has-date-mood) .st-day-orbit{outline-color:#ddd!important}
     .st-day-page .st-day-calendar .st-day-date.has-date-mood.center-focus .st-day-orbit{box-shadow:0 0 14px color-mix(in srgb,var(--date-accent) 25%,transparent)}
     .st-day-page .st-day-calendar .st-day-date.has-date-mood.center-focus .st-day-date-number{color:color-mix(in srgb,var(--date-accent) 65%,#fff)}
-    .st-day-page.has-day-mood .st-day-counter-cell svg,.st-day-page.has-day-mood .st-day-counter-cell b{color:var(--day-accent-text)}.st-day-page.has-day-mood .st-day-counter{border-color:color-mix(in srgb,var(--day-accent) 22%,#292929)}
+    .st-day-page.has-day-mood .st-day-counter-cell svg{color:var(--day-accent-text)}.st-day-page.has-day-mood .st-day-counter-cell b{color:#fff}.st-day-page.has-day-mood .st-day-counter{border-color:color-mix(in srgb,var(--day-accent) 22%,#292929)}
     .st-journal-page.has-day-mood .st-journal-icon{color:var(--day-accent-text);background:#222}
     .st34-user-insight{border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:17px;margin:10px 0;background:#090909}
     .st34-user-insight h3{font-size:15px;margin:0 0 8px}.st34-user-insight p{font-size:12px;line-height:1.5;color:rgba(255,255,255,.58);margin:0}
