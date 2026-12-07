@@ -87,11 +87,15 @@
     .st-day-intensity-dots i.lit{background:var(--day-accent)}
     .st-day-page .st-day-intensity-rail input[type=range]{position:absolute;left:0;top:0;width:100%;height:32px;min-height:0;padding:0;margin:0;appearance:none;-webkit-appearance:none;background:transparent;border:0;box-shadow:none;touch-action:pan-y;cursor:pointer;outline-offset:2px}
     .st-day-intensity-rail input::-webkit-slider-runnable-track{height:22px;background:transparent;border:0}
-    .st-day-intensity-rail input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:32px;height:22px;margin:0;border-radius:999px;border:0;background:#fafafa;box-shadow:0 1px 4px #0004;transition:transform .20s cubic-bezier(.2,.85,.25,1.15),background .16s,box-shadow .16s}
+    .st-day-intensity-rail input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:32px;height:22px;margin:0;border-radius:999px;border:0;background:transparent;box-shadow:none}
     .st-day-intensity-rail input::-moz-range-track{height:22px;background:transparent;border:0}
-    .st-day-intensity-rail input::-moz-range-thumb{width:32px;height:22px;border-radius:999px;border:0;background:#fafafa;box-shadow:0 1px 4px #0004;transition:transform .20s cubic-bezier(.2,.85,.25,1.15),background .16s,box-shadow .16s}
-    .st-day-intensity-rail.dragging input::-webkit-slider-thumb{transform:scale(1.28,1.16);background:rgba(250,250,250,.48);box-shadow:0 1px 6px #0003,inset 0 0 0 1px #ffffff38;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
-    .st-day-intensity-rail.dragging input::-moz-range-thumb{transform:scale(1.28,1.16);background:rgba(250,250,250,.48);box-shadow:0 1px 6px #0003,inset 0 0 0 1px #ffffff38}
+    .st-day-intensity-rail input::-moz-range-thumb{width:32px;height:22px;border-radius:999px;border:0;background:transparent;box-shadow:none}
+    .st-day-intensity-thumb-lane{position:absolute;left:16px;right:16px;top:0;height:32px;pointer-events:none;z-index:1}
+    .st-day-intensity-thumb{position:absolute;left:var(--intensity-progress);top:50%;width:32px;height:22px;box-sizing:border-box;border-radius:999px;transform:translate(-50%,-50%);background:#fafafa;border:1px solid transparent;box-shadow:0 1px 4px #0004;pointer-events:none;transition:width .20s cubic-bezier(.2,.85,.25,1.15),height .20s cubic-bezier(.2,.85,.25,1.15),background .14s,border-color .14s,box-shadow .14s}
+    .st-day-intensity-rail.dragging .st-day-intensity-thumb{width:52px;height:33px;background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.035) 43%,rgba(255,255,255,.075) 100%);border-color:rgba(255,255,255,.13);box-shadow:0 3px 9px #0008,inset 0 1px 2px #ffffff0b,inset 0 -1px 2px #ffffff08}
+    .st-day-intensity-rail:focus-within .st-day-intensity-thumb{outline:0}
+    .st-day-intensity-rail:has(input:focus-visible) .st-day-intensity-thumb{outline:1px solid #aaa;outline-offset:3px}
+    .st-day-intensity-rail input[type=range]{z-index:2}
     .st-day-intensity-labels{display:flex;justify-content:space-between;color:#999;font-size:10px;line-height:1.2;margin-top:-3px}
     .st-day-intensity-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:3px}
     .st-day-page .st-day-intensity-actions .st-day-chip{min-height:28px;height:28px;border-radius:999px;font-size:12px;font-weight:500;padding:0 6px;box-shadow:none;line-height:1}
@@ -99,7 +103,7 @@
     .st-day-page .st-day-intensity-actions .st-day-chip.chosen{background:#f5f5f5;border-color:#f5f5f5;color:#111;box-shadow:none}
     .st-day-page .st-day-intensity-actions button:disabled{opacity:.38}
     @media(max-width:370px){.st-day-page .st-day-split-main{gap:3px;padding-left:4px}.st-day-split-main svg{width:13px;height:13px}.st-day-page .st-day-split-edit{width:23px}.st-day-split-main span.long{font-size:9.5px;letter-spacing:-.25px}}
-    @media(prefers-reduced-motion:reduce){.st-day-intensity-rail input::-webkit-slider-thumb,.st-day-intensity-rail input::-moz-range-thumb{transition:none}}
+    @media(prefers-reduced-motion:reduce){.st-day-intensity-thumb{transition:none}}
     /* Original gold #08 miniature; leave native emoji as graceful fallback. */
     .st-day-moods button{display:grid;place-items:center;overflow:hidden;position:relative;touch-action:manipulation}
     .st-day-moods button .st-day-native-face[hidden]{display:none}
@@ -412,13 +416,13 @@
       if(isToday&&pair.some(st=>st.id===dayStateEdit)){
         const st=pair.find(st=>st.id===dayStateEdit),prior=stateMap.get(st.id),art=C.personalStateArt?.(st.name);
         const editor=document.createElement("div");editor.className="st-day-inline st-day-intensity-editor";stateGrid.append(editor);
-        editor.innerHTML='<div class="st-day-intensity-head">'+dayIcon(art?.[1]||"M3 12h4l3-6 4 12 3-6h4")+'<b>'+esc(st.name)+'</b><output></output><button type="button" class="st-day-intensity-close" aria-label="Закрыть">×</button></div><div class="st-day-intensity-rail"><div class="st-day-intensity-track"></div><div class="st-day-intensity-dots" aria-hidden="true"></div><input type="range" min="0" max="10" step="1" aria-label="'+esc(st.name)+': интенсивность"></div><div class="st-day-intensity-labels"><span>Слабо</span><span>Очень сильно</span></div><div class="st-day-intensity-actions"><button type="button" class="st-day-chip">Без оценки</button><button type="button" class="st-day-chip chosen">Отметить</button></div>';
+        editor.innerHTML='<div class="st-day-intensity-head">'+dayIcon(art?.[1]||"M3 12h4l3-6 4 12 3-6h4")+'<b>'+esc(st.name)+'</b><output></output><button type="button" class="st-day-intensity-close" aria-label="Закрыть">×</button></div><div class="st-day-intensity-rail"><div class="st-day-intensity-track"></div><div class="st-day-intensity-dots" aria-hidden="true"></div><div class="st-day-intensity-thumb-lane" aria-hidden="true"><div class="st-day-intensity-thumb"></div></div><input type="range" min="0" max="10" step="1" aria-label="'+esc(st.name)+': интенсивность"></div><div class="st-day-intensity-labels"><span>Слабо</span><span>Очень сильно</span></div><div class="st-day-intensity-actions"><button type="button" class="st-day-chip">Без оценки</button><button type="button" class="st-day-chip chosen">Отметить</button></div>';
         const rail=editor.querySelector(".st-day-intensity-rail"),range=rail.querySelector("input"),dots=rail.querySelector(".st-day-intensity-dots"),out=editor.querySelector("output");
         let draft=prior?.selected&&Number.isInteger(prior.intensity)?prior.intensity:null;range.value=String(draft??5);
         for(let n=0;n<=10;n++){const dot=document.createElement("i");dots.append(dot)}
         const [without,save]=editor.querySelectorAll(".st-day-intensity-actions button");
         function paint(){rail.style.setProperty("--intensity-progress",(Number(range.value)*10)+"%");rail.classList.toggle("unrated",draft===null);for(const [n,dot] of [...dots.children].entries())dot.classList.toggle("lit",draft!==null&&n<=draft);out.textContent=draft===null?"—":draft+"/10";save.disabled=draft===null}
-        range.addEventListener("input",()=>{draft=Number(range.value);paint()});range.addEventListener("change",()=>{draft=Number(range.value);paint()});range.addEventListener("pointerdown",()=>rail.classList.add("dragging"));range.addEventListener("pointerup",()=>{if(draft===null&&rail.classList.contains("dragging")){draft=Number(range.value);paint()}rail.classList.remove("dragging")});for(const type of ["pointercancel","lostpointercapture","blur"])range.addEventListener(type,()=>rail.classList.remove("dragging"));
+        range.addEventListener("input",()=>{draft=Number(range.value);paint()});range.addEventListener("change",()=>{draft=Number(range.value);paint()});let draggingTouch=false;const beginDrag=()=>rail.classList.add("dragging");function endDrag(commit=false){if(commit&&draft===null&&rail.classList.contains("dragging")){draft=Number(range.value);paint()}rail.classList.remove("dragging")}range.addEventListener("pointerdown",beginDrag);range.addEventListener("pointerup",()=>{if(!draggingTouch)endDrag(true)});for(const type of ["pointercancel","lostpointercapture","blur"])range.addEventListener(type,()=>{if(!draggingTouch)endDrag()});range.addEventListener("touchstart",()=>{draggingTouch=true;beginDrag()},{passive:true});range.addEventListener("touchend",()=>{draggingTouch=false;endDrag(true)},{passive:true});range.addEventListener("touchcancel",()=>{draggingTouch=false;endDrag()},{passive:true});range.addEventListener("mouseleave",e=>{if(!draggingTouch&&!e.buttons)endDrag()});
         editor.querySelector(".st-day-intensity-close").onclick=()=>{dayStateEdit=null;dayRefresh()};
         without.onclick=()=>writeState(st,true,null);save.onclick=()=>{if(draft!==null)writeState(st,true,draft)};paint()
       }
