@@ -43,17 +43,27 @@
     .st-day-page .st-day-mood-save:not(:disabled){background:#202020;border-color:var(--day-outline);color:#fff}
     .st-day-page .st-day-chip.chosen,.st-day-page .st-day-tags button.chosen,.st-day-page .st-day-state-chip.chosen .st-day-state-score{color:#fff}.st-day-page .st-day-state-chip.chosen .st-day-state-icon,.st-day-page .st-day-tags button.chosen svg{color:var(--day-accent-text)}
     .st-day-page .st-day-plus[aria-expanded="true"]{background:#191919;border-color:var(--day-outline);color:var(--day-accent-text)}
-    .st-day-page .st-day-calendar .st-day-date{--date-accent:#929292}
-    .st-day-page .st-day-calendar .st-day-date .st-day-orbit{background:#1b1b1b;border-color:#3c3c3c;color:#929292}
-    .st-day-page .st-day-calendar .st-day-date.played .st-day-orbit,.st-day-page .st-day-calendar .st-day-date.has-date-mood .st-day-orbit{background:#1b1b1b;border-color:color-mix(in srgb,var(--date-accent) 84%,#333);color:var(--date-accent)}
+    /* Static selection ring sits above the scrolling dates, never inside a tile. */
+    .st-day-page .st-day-calendar .st-day-date{--date-accent:#eee}
+    .st-day-page .st-day-calendar .st-day-date .st-day-orbit{background:#1b1b1b;border:1px solid #3c3c3c;box-sizing:border-box;color:var(--date-accent);overflow:hidden}
+    .st-day-page .st-day-calendar .st-day-date.has-footprint .st-day-orbit{border-color:#444}
     .st-day-page .st-day-calendar .st-day-date.has-date-mood .st-day-date-number{color:color-mix(in srgb,var(--date-accent) 64%,#fff)}
-    .st-day-page .st-day-calendar .st-day-date.has-date-mood:not(.played) .st-day-orbit::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--date-accent);box-shadow:0 0 8px var(--date-accent)}
-    .st-day-page .st-day-calendar .st-day-date.center-focus .st-day-orbit,.st-day-page .st-day-month-grid .st-day-date.selected .st-day-orbit{outline:1px solid var(--date-accent,#ddd)!important;outline-offset:1px}
-    .st-day-page .st-day-calendar .st-day-date.center-focus:not(.has-date-mood) .st-day-orbit,.st-day-page .st-day-month-grid .st-day-date.selected:not(.has-date-mood) .st-day-orbit{outline-color:#ddd!important}
-    .st-day-page .st-day-calendar .st-day-date.has-date-mood.center-focus .st-day-orbit{box-shadow:0 0 14px color-mix(in srgb,var(--date-accent) 25%,transparent)}
-    .st-day-page .st-day-calendar .st-day-date.has-date-mood.center-focus .st-day-date-number{color:color-mix(in srgb,var(--date-accent) 65%,#fff)}
-    .st-day-page.has-day-mood .st-day-counter-cell svg{color:var(--day-accent-text)}.st-day-page.has-day-mood .st-day-counter-cell b{color:#fff}.st-day-page.has-day-mood .st-day-counter{border-color:color-mix(in srgb,var(--day-accent) 22%,#292929)}
-    .st-journal-page.has-day-mood .st-journal-icon{color:var(--day-accent-text);background:#222}
+    .st-day-page .st-day-carousel-lane .st-day-date .st-day-orbit{outline:none!important;box-shadow:none!important;transform:none;width:min(80%,35px);transition:none}
+    .st-day-page .st-day-carousel-lane .st-day-date.center-focus .st-day-orbit,.st-day-page .st-day-carousel-lane .st-day-date.selected .st-day-orbit{outline:none!important;box-shadow:none!important}
+    .st-day-carousel-viewport{position:relative;padding-top:3px;overflow:hidden}
+    .st-day-carousel-center{position:absolute;z-index:3;top:45px;left:50%;width:min(47px,14.2857%);aspect-ratio:1;border:1.6px solid var(--calendar-frame,#eee);box-sizing:border-box;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+    .st-day-carousel-lane .st-day-date{flex:0 0 7.692307692%;width:7.692307692%}
+    .st-day-carousel-lane .st-day-date-number{transform:none}
+    .st-day-page .st-day-month-grid .st-day-date.selected .st-day-orbit{outline:1.5px solid var(--date-accent)!important;outline-offset:2px}
+    .st-day-month-viewport{overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;min-width:0;position:relative}
+    .st-day-month-lane{display:flex;width:100%;will-change:transform;transform:translate3d(-100%,0,0)}
+    .st-day-month-panel{flex:0 0 100%;min-width:0;box-sizing:border-box;padding:0 2px}
+    .st-day-month-panel .st-day-month-grid{grid-template-rows:20px repeat(6,56px);margin-top:4px;gap:3px}
+    .st-day-month-panel .st-day-grid>span{display:grid;place-items:center}
+    .st-day-month-panel .st-day-date{height:56px;box-sizing:border-box;grid-template-rows:35px 15px;gap:1px;padding:2px 0;touch-action:pan-y}
+    .st-day-month-panel .st-day-orbit-slot{height:35px}
+    .st-day-month-panel .st-day-orbit{width:min(85%,35px)}
+    @media(prefers-reduced-motion:reduce){.st-day-month-lane{transition:none!important}}
     /* Match approved chat UI: compact split capsule; neutral native-style
        rail, only its tiny lower ticks carry the day colour. */
     .st-day-page:not(.has-day-mood){--day-accent:#eee}
@@ -264,7 +274,22 @@
   function dayDistance(from,to){const a=dayDate(from),b=dayDate(to);return Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000)}
   function shiftDay(k,amount,monthly=false){const date=dayDate(k);if(monthly){const n=date.getDate();date.setDate(1);date.setMonth(date.getMonth()+amount);date.setDate(Math.min(n,new Date(date.getFullYear(),date.getMonth()+1,0).getDate()))}else date.setDate(date.getDate()+amount*7);return dayKey(date)}
   const dayIcon=(path,cls="")=>'<svg class="'+cls+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
-  const dayOrbit='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width=".9" aria-hidden="true"><ellipse cx="16" cy="16" rx="7" ry="13"/><ellipse cx="16" cy="16" rx="7" ry="13" transform="rotate(60 16 16)"/><ellipse cx="16" cy="16" rx="7" ry="13" transform="rotate(120 16 16)"/></svg>';
+  // One central activity mark and five category dots; one orbit per completed minute.
+  function dayFootprint(row){
+    const mood=lastDayMood(row),events=new Map();
+    for(const e of row?.marks||[])if(e.type==="day_context_v1"&&e.payload?.key)events.set(e.payload.key,e.payload.selected===true);
+    const flags=[mood!==null,[...activeDayStates(row).values()].some(x=>x.selected),[...events.values()].some(Boolean),Boolean(row?.notes?.length),Boolean(row?.pulse)];
+    const ms=Math.max(0,Number(row?.ms)||0),minutes=Math.floor(ms/60000);
+    return {mood,flags,minutes,active:ms>0||flags.some(Boolean)};
+  }
+  function dayFootprintSvg(mark){
+    if(!mark.active)return "";
+    const n=mark.minutes,stroke=n>90?.52:n>40?.75:1.15,alpha=n>90?Math.max(.045,.38*Math.sqrt(90/n)):n>40?.55:.85;
+    let svg='<svg viewBox="0 0 220 220" fill="none" aria-hidden="true"><g transform="translate(110 110)">';
+    for(let i=0;i<n;i++)svg+='<ellipse rx="'+(24+2.5*Math.sin(i*.073)).toFixed(2)+'" ry="'+(65+3*Math.sin(i*.037)).toFixed(2)+'" transform="rotate('+((i*5.7-20)%360).toFixed(2)+')" stroke="currentColor" stroke-width="'+stroke+'" opacity="'+alpha.toFixed(3)+'"/>';
+    for(let i=0;i<5;i++)svg+='<circle cx="'+(86*Math.sin(i*Math.PI*2/5)).toFixed(2)+'" cy="'+(-86*Math.cos(i*Math.PI*2/5)).toFixed(2)+'" r="4.5" fill="'+(mark.flags[i]?"currentColor":"#353535")+'"/>';
+    return svg+'<circle r="5" fill="currentColor"/></g></svg>';
+  }
   function dayRows(d){
     const map=new Map(),at=k=>{if(!map.has(k))map.set(k,{ex:[],sessions:[],notes:[],checks:[],marks:[]});return map.get(k)};
     const covered=new Set();
@@ -273,6 +298,11 @@
     for(const n of d.notes||[]){const k=localDay(n.observedAt,n.localOffsetMinutes);if(k)at(k).notes.push(n)}
     for(const c of d.checkins||[]){const k=localDay(c.observedAt,c.localOffsetMinutes);if(k)at(k).checks.push(c)}
     for(const e of d.events||[]){if(!["day_mood_v1","day_context_v1","day_state_v1"].includes(e.type)||!/^\d{4}-\d{2}-\d{2}$/.test(e.payload?.day||""))continue;at(e.payload.day).marks.push(e)}
+    const sessionOffsets=new Map((d.sessions||[]).map(s=>[s.id,s.localOffsetMinutes]));
+    for(const sample of C.pulse?.realHeartRates?.(d.physio?.samples)||[]){
+      const k=localDay(sample.observedAt,sample.localOffsetMinutes??sample.payload?.localOffsetMinutes??sessionOffsets.get(sample.sessionId));
+      if(k)at(k).pulse=true;
+    }
     for(const r of map.values()){r.marks.sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt));r.ms=r.ex.reduce((n,x)=>n+Number(x.durationMs),0)+r.sessions.filter(s=>!covered.has(s.id)).reduce((n,s)=>n+(Array.isArray(s.usage)?s.usage.reduce((a,x)=>a+Math.max(0,Number(x.durationMs)||0),0):Math.max(0,Number(s.measuredActiveMs)||0)+Math.max(0,Number(s.afterFeedbackActiveMs)||0)),0);r.played=r.ms>0}
     return map
   }
@@ -382,35 +412,80 @@
     const existing=refresh===true?document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)"):null,b=existing||C.screen("Сегодня","","SETKA",C.showPatterns);if(existing)b.replaceChildren();b.classList.add("st-day-page");
     const all=dayRows(d),r=all.get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[],ms:0,played:false},isToday=daySelected===today;applyDayMoodTheme(b,lastDayMood(r));
     const calendar=document.createElement("section");calendar.className="st-day-calendar";calendar.innerHTML='<div class="st-day-month"><span>'+esc(dayDate(daySelected).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"}))+'</span><button type="button" class="st-day-toggle" aria-expanded="'+dayFull+'">'+esc(dayMonth.toLocaleDateString("ru-RU",{month:"long"}))+' '+(dayFull?"⌃":"⌄")+'</button></div>';b.append(calendar);
-    const toggle=calendar.querySelector(".st-day-toggle");toggle.onclick=()=>{dayFull=!dayFull;dayRefresh()};
+    const toggle=calendar.querySelector(".st-day-toggle");toggle.onclick=()=>{dayFull=!dayFull;const date=dayDate(daySelected);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);dayRefresh()};
     function selectDate(k,closeMonth=false){daySelected=k;const date=dayDate(k);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);if(closeMonth)dayFull=false;dayStateEdit=null;dayMoodDraft=null;dayStatePicker=false;dayTagPicker=false;dayRefresh()}
-    function dateButton(k,withWeekday=false){const date=dayDate(k),row=all.get(k),btn=document.createElement("button");btn.type="button";btn.dataset.day=k;const dateMood=lastDayMood(row);btn.style.setProperty("--date-accent",dateMood===null?"#929292":dayMoodColor(dateMood));btn.className="st-day-date"+(dateMood!==null?" has-date-mood":"")+(row?.played?" played":"")+(k===daySelected?" selected":"")+(k>today?" future":"")+(k===today?" actual-today":"");btn.setAttribute("aria-label",k+(k===today?", сегодня":"")+(row?.played?", играл со сквишами":""));btn.setAttribute("aria-pressed",String(k===daySelected));if(k===today)btn.setAttribute("aria-current","date");btn.innerHTML=(withWeekday?'<span class="st-day-weekday">'+["Вс","Пн","Вт","Ср","Чт","Пт","Сб"][date.getDay()]+'</span>':"")+'<span class="st-day-orbit-slot"><span class="st-day-orbit">'+(row?.played?dayOrbit:"")+'</span></span><span class="st-day-date-number">'+date.getDate()+'</span>';return btn}
+    const footprintCache=new Map();
+    function footprint(k){if(!footprintCache.has(k)){const mark=dayFootprint(all.get(k));footprintCache.set(k,{...mark,svg:dayFootprintSvg(mark)})}return footprintCache.get(k)}
+    function dateButton(k,withWeekday=false){
+      const date=dayDate(k),mark=footprint(k),btn=document.createElement("button");btn.type="button";btn.dataset.day=k;
+      btn.style.setProperty("--date-accent",dayMoodColor(mark.mood));
+      btn.className="st-day-date"+(mark.mood!==null?" has-date-mood":"")+(mark.active?" has-footprint":"")+(k===daySelected?" selected":"")+(k>today?" future":"")+(k===today?" actual-today":"");
+      const names=["настроение","состояния","события","заметки","биосквиш"],summary=names.filter((_,i)=>mark.flags[i]);
+      if(all.get(k)?.ms>0)summary.push("сквиши: "+(mark.minutes?mark.minutes+" мин":"менее минуты"));
+      btn.setAttribute("aria-label",k+(k===today?", сегодня":"")+(summary.length?", "+summary.join(", "):", нет отметок"));btn.setAttribute("aria-pressed",String(k===daySelected));if(k===today)btn.setAttribute("aria-current","date");
+      btn.innerHTML=(withWeekday?'<span class="st-day-weekday">'+["Вс","Пн","Вт","Ср","Чт","Пт","Сб"][date.getDay()]+'</span>':"")+'<span class="st-day-orbit-slot"><span class="st-day-orbit">'+mark.svg+'</span></span><span class="st-day-date-number">'+date.getDate()+'</span>';return btn
+    }
+    const reduced=()=>window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches===true;
     let animateTo=null;
     if(dayFull){
       const nav=document.createElement("div");nav.className="st-day-month-nav";nav.innerHTML='<button type="button" aria-label="Предыдущий месяц">‹</button><b>'+esc(dayMonth.toLocaleDateString("ru-RU",{month:"long",year:"numeric"}))+'</b><button type="button" aria-label="Следующий месяц">›</button>';calendar.append(nav);
-      const [prev,next]=nav.querySelectorAll("button");const moveMonth=dir=>{dayMonth=new Date(dayMonth.getFullYear(),dayMonth.getMonth()+dir,1);dayRefresh()};prev.onclick=()=>moveMonth(-1);next.onclick=()=>moveMonth(1);
-      const grid=document.createElement("div");grid.className="st-day-grid st-day-month-grid";calendar.append(grid);
-      for(const label of ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"]){const x=document.createElement("span");x.textContent=label;grid.append(x)}
-      for(let i=0;i<(dayMonth.getDay()+6)%7;i++)grid.append(document.createElement("span"));
-      for(let i=1;i<=new Date(dayMonth.getFullYear(),dayMonth.getMonth()+1,0).getDate();i++){const k=dayKey(new Date(dayMonth.getFullYear(),dayMonth.getMonth(),i)),btn=dateButton(k);btn.onclick=()=>selectDate(k,true);grid.append(btn)}
+      const viewport=document.createElement("div");viewport.className="st-day-month-viewport";viewport.tabIndex=0;viewport.setAttribute("aria-label","Месяцы. Листай влево и вправо");calendar.append(viewport);
+      const lane=document.createElement("div");lane.className="st-day-month-lane";viewport.append(lane);
+      for(const delta of [-1,0,1]){
+        const month=new Date(dayMonth.getFullYear(),dayMonth.getMonth()+delta,1),panel=document.createElement("div");panel.className="st-day-month-panel";if(delta)panel.setAttribute("aria-hidden","true");lane.append(panel);
+        const grid=document.createElement("div");grid.className="st-day-grid st-day-month-grid";panel.append(grid);
+        for(const label of ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"]){const el=document.createElement("span");el.textContent=label;grid.append(el)}
+        const first=(month.getDay()+6)%7,count=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
+        for(let i=0;i<42;i++){const day=i-first+1;if(day<1||day>count){grid.append(document.createElement("span"));continue}const k=dayKey(new Date(month.getFullYear(),month.getMonth(),day)),btn=dateButton(k);if(delta)btn.tabIndex=-1;grid.append(btn)}
+      }
+      let drag=null,busy=false,suppress=false,timer=0;
+      function paintMonth(pos,animate=false){lane.style.transition=animate&&!reduced()?"transform 280ms cubic-bezier(.22,.8,.25,1)":"none";lane.style.transform="translate3d("+(-100*(1+pos))+"%,0,0)"}
+      function moveMonth(dir){if(busy)return;busy=true;paintMonth(dir,true);const done=()=>{clearTimeout(timer);lane.removeEventListener("transitionend",end);if(!viewport.isConnected)return;if(dir){dayMonth=new Date(dayMonth.getFullYear(),dayMonth.getMonth()+dir,1);dayRefresh()}else{busy=false;suppress=false}};const end=e=>{if(e.target===lane&&e.propertyName==="transform")done()};if(reduced()){done();return}lane.addEventListener("transitionend",end);timer=setTimeout(done,340)}
+      const [prev,next]=nav.querySelectorAll("button");prev.onclick=()=>moveMonth(-1);next.onclick=()=>moveMonth(1);
+      viewport.addEventListener("pointerdown",e=>{if(busy||e.button!==0||!e.isPrimary)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,lastX:e.clientX,lastT:e.timeStamp,v:0,pos:0,mode:null};suppress=false});
+      viewport.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.mode&&Math.max(Math.abs(dx),Math.abs(dy))>7){drag.mode=Math.abs(dx)>Math.abs(dy)*1.15?"h":"v";if(drag.mode==="h"){suppress=true;try{viewport.setPointerCapture(e.pointerId)}catch(_){}}}if(drag.mode!=="h")return;if(e.cancelable)e.preventDefault();const dt=Math.max(1,e.timeStamp-drag.lastT);drag.v=.28*drag.v+.72*(e.clientX-drag.lastX)/dt;drag.lastX=e.clientX;drag.lastT=e.timeStamp;drag.pos=Math.max(-1,Math.min(1,-dx/Math.max(1,viewport.clientWidth)));paintMonth(drag.pos)});
+      viewport.addEventListener("pointerup",e=>{if(!drag||drag.id!==e.pointerId)return;const g=drag;drag=null;if(g.mode!=="h")return;const v=e.timeStamp-g.lastT<100?g.v:0;moveMonth(Math.abs(g.pos)>.24?Math.sign(g.pos):Math.abs(v)>.35?-Math.sign(v):0)});
+      viewport.addEventListener("pointercancel",()=>{const g=drag;drag=null;if(g?.mode==="h")moveMonth(0)});
+      viewport.addEventListener("click",e=>{if(suppress||busy){e.preventDefault();return}const btn=e.target.closest?.("button[data-day]");if(btn)selectDate(btn.dataset.day,true)});
+      viewport.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();moveMonth(e.key==="ArrowLeft"?-1:1)}});
     }else{
       const track=document.createElement("div");track.className="st-day-calendar-track st-day-carousel";track.innerHTML='<span class="st-day-side-hint left" aria-hidden="true">‹<br>⋮</span><div class="st-day-carousel-viewport" role="group" tabindex="0" aria-label="Даты. Листай влево и вправо"></div><span class="st-day-side-hint right" aria-hidden="true">›<br>⋮</span>';calendar.append(track);
-      const viewport=track.querySelector(".st-day-carousel-viewport"),lane=document.createElement("div");lane.className="st-day-carousel-lane";viewport.append(lane);
-      for(let i=-6;i<=6;i++){const btn=dateButton(offsetDay(daySelected,i),true);btn.dataset.offset=String(i);btn.tabIndex=i===0?0:-1;lane.append(btn)}
-      let drag=null,busy=false,suppressClick=false,settleTimer=0;
-      const cell=()=>viewport.clientWidth/7;
-      function paint(position,animate=false){const w=cell();lane.style.transition=animate?"transform 260ms cubic-bezier(.22,.8,.25,1)":"none";lane.style.transform="translate3d("+((-3-position)*w)+"px,0,0)";for(const btn of lane.children){const dist=Math.abs(Number(btn.dataset.offset)-position),scale=1+.28*Math.max(0,1-dist);btn.style.setProperty("--day-scale",String(scale));btn.style.setProperty("--day-emphasis",String(Math.max(0,1-dist)));btn.classList.toggle("center-focus",dist<.5)}}
-      const reduced=()=>window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches===true;
-      function settle(step){if(busy)return;step=Math.max(-3,Math.min(3,Math.round(step)));busy=true;const end=()=>{clearTimeout(settleTimer);lane.removeEventListener("transitionend",transition);if(!track.isConnected)return;if(step)selectDate(offsetDay(daySelected,step));else{busy=false;paint(0);suppressClick=false}};const transition=ev=>{if(ev.target===lane&&ev.propertyName==="transform")end()};if(reduced()){paint(step,false);end();return}lane.addEventListener("transitionend",transition);paint(step,true);settleTimer=setTimeout(end,330)}
-      animateTo=k=>{const n=dayDistance(daySelected,k);if(Math.abs(n)>3){selectDate(k);return}settle(n)};
-      paint(0);
-      requestAnimationFrame(()=>{if(track.isConnected&&!busy&&!drag)paint(0)});
-      viewport.addEventListener("pointerdown",ev=>{if(busy||ev.button!==0||!ev.isPrimary)return;drag={id:ev.pointerId,x:ev.clientX,y:ev.clientY,mode:null,pos:0};suppressClick=false});
-      viewport.addEventListener("pointermove",ev=>{if(!drag||drag.id!==ev.pointerId||busy)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;if(!drag.mode&&Math.max(Math.abs(dx),Math.abs(dy))>7){drag.mode=Math.abs(dx)>Math.abs(dy)*1.2?"horizontal":"vertical";if(drag.mode==="horizontal"){suppressClick=true;try{viewport.setPointerCapture(ev.pointerId)}catch(_){}}}if(drag.mode!=="horizontal")return;if(ev.cancelable)ev.preventDefault();drag.pos=Math.max(-3,Math.min(3,-dx/Math.max(1,cell())));paint(drag.pos)});
-      viewport.addEventListener("pointerup",ev=>{if(!drag||drag.id!==ev.pointerId)return;const g=drag;drag=null;if(g.mode!=="horizontal")return;const step=Math.abs(g.pos)<.24?0:Math.sign(g.pos)*Math.max(1,Math.round(Math.abs(g.pos)));settle(step)});
-      viewport.addEventListener("pointercancel",()=>{if(!drag)return;const moved=drag.mode==="horizontal";drag=null;if(moved)settle(0)});
-      viewport.addEventListener("click",ev=>{if(suppressClick||busy){ev.preventDefault();ev.stopImmediatePropagation();return}const btn=ev.target.closest?.("button[data-day]");if(btn)animateTo(btn.dataset.day)});
-      viewport.addEventListener("keydown",ev=>{if(ev.key==="ArrowLeft"||ev.key==="ArrowRight"){ev.preventDefault();settle(ev.key==="ArrowLeft"?-1:1)}});
+      const viewport=track.querySelector(".st-day-carousel-viewport"),lane=document.createElement("div"),ring=document.createElement("span");lane.className="st-day-carousel-lane";ring.className="st-day-carousel-center";ring.setAttribute("aria-hidden","true");viewport.append(lane,ring);
+      const origin=daySelected,cell=()=>Math.max(1,viewport.clientWidth/7);let position=0,velocity=0,mode="idle",frame=0,lastFrame=0,drag=null,suppress=false,windowCenter=null;
+      const nodes=new Map(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+      function paint(){
+        const center=Math.round(position);
+        if(center!==windowCenter){
+          const wanted=new Set();for(let i=center-6;i<=center+6;i++){wanted.add(i);if(!nodes.has(i)){const btn=dateButton(offsetDay(origin,i),true);btn.dataset.offset=String(i);nodes.set(i,btn)}}
+          for(const [i,btn] of nodes)if(!wanted.has(i)){btn.remove();nodes.delete(i)}
+          for(let i=center-6;i<=center+6;i++)lane.append(nodes.get(i));windowCenter=center;
+          const date=dayDate(offsetDay(origin,center));calendar.querySelector(".st-day-month>span").textContent=date.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});toggle.textContent=date.toLocaleDateString("ru-RU",{month:"long"})+" ⌄";
+          ring.style.setProperty("--calendar-frame",dayMoodColor(footprint(offsetDay(origin,center)).mood));
+          for(const [i,btn] of nodes){btn.classList.toggle("center-focus",i===center);btn.tabIndex=i===center?0:-1}
+        }
+        lane.style.transition="none";lane.style.transform="translate3d("+((-3-(position-center))*cell())+"px,0,0)";
+      }
+      function stop(){if(frame)cancelAnimationFrame(frame);frame=0;lastFrame=0;mode="idle";velocity=0}
+      function commit(){const n=Math.round(position);stop();position=n;paint();if(n&&track.isConnected)selectDate(offsetDay(origin,n));else suppress=false}
+      // Same exponential friction and snap constants as ALMA above the lotus.
+      function tick(t){if(!track.isConnected){stop();return}const dt=Math.max(1,Math.min(34,t-(lastFrame||t)));lastFrame=t;
+        if(mode==="inertia"){position+=velocity*dt;velocity*=Math.exp(-.0065*dt);if(Math.abs(velocity)<=.00072)mode="snap"}
+        else if(mode==="snap"){const distance=Math.round(position)-position;position+=distance*(1-Math.exp(-dt*.028));if(Math.abs(distance)<.0018){commit();return}}
+        else if(mode==="target"){const distance=target-position;position+=distance*(1-Math.exp(-dt*.028));if(Math.abs(distance)<.0018){position=target;commit();return}}
+        else return;paint();frame=requestAnimationFrame(tick)
+      }
+      let target=0;
+      function settle(v=0){stop();if(reduced()){commit();return}velocity=clamp(v,-.12,.12);mode=Math.abs(velocity)>=.0024?"inertia":"snap";frame=requestAnimationFrame(tick)}
+      function go(n){stop();target=n;if(reduced()){position=n;commit();return}mode="target";suppress=true;frame=requestAnimationFrame(tick)}
+      animateTo=k=>go(dayDistance(origin,k));
+      paint();requestAnimationFrame(()=>{if(track.isConnected)paint()});
+      viewport.addEventListener("pointerdown",e=>{if(e.button!==0||!e.isPrimary)return;stop();drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastT:e.timeStamp,v:0,mode:null};suppress=false});
+      viewport.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.mode&&Math.max(Math.abs(dx),Math.abs(dy))>7){drag.mode=Math.abs(dx)>Math.abs(dy)*1.2?"h":"v";if(drag.mode==="h"){suppress=true;try{viewport.setPointerCapture(e.pointerId)}catch(_){}}}if(drag.mode!=="h")return;if(e.cancelable)e.preventDefault();const delta=e.clientX-drag.lastX,dt=Math.max(1,e.timeStamp-drag.lastT);position-=delta/cell();drag.v=.28*drag.v+.72*(-delta/cell()/dt);drag.lastX=e.clientX;drag.lastT=e.timeStamp;paint()});
+      viewport.addEventListener("pointerup",e=>{if(!drag||drag.id!==e.pointerId)return;const g=drag;drag=null;if(g.mode==="h")settle(e.timeStamp-g.lastT<100?g.v:0);else if(g.mode==="v")settle(0)});
+      viewport.addEventListener("pointercancel",()=>{drag=null;settle(0)});
+      viewport.addEventListener("click",e=>{if(suppress||mode!=="idle"){e.preventDefault();return}const btn=e.target.closest?.("button[data-day]");if(btn)animateTo(btn.dataset.day)});
+      viewport.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();go(Math.round(position)+(e.key==="ArrowLeft"?-1:1))}});
+      viewport.addEventListener("wheel",e=>{if(Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();go(Math.round(position)+Math.sign(e.deltaX))},{passive:false});
     }
     if(isToday){
       if(s?.phase==="feedback")dayButton(b,"Продолжить оценку","Остался последний короткий шаг",()=>original.showToday(),"primary");
