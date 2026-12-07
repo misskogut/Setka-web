@@ -50,6 +50,15 @@
     .st-day-page .st-day-calendar .st-day-date.has-date-mood .st-day-date-number{color:color-mix(in srgb,var(--date-accent) 64%,#fff)}
     .st-day-page .st-day-carousel-lane .st-day-date .st-day-orbit{outline:none!important;box-shadow:none!important;transform:scale(var(--day-scale,1));width:var(--calendar-dot,34px);max-width:none;transition:none;transform-origin:center}
     .st-day-page .st-day-carousel-lane .st-day-date.center-focus .st-day-orbit,.st-day-page .st-day-carousel-lane .st-day-date.selected .st-day-orbit{outline:none!important;box-shadow:none!important}
+    /* Same black active surface as moods, states and events. Blend by distance
+       to the fixed central ring, not by the previously selected date. */
+    .st-day-page .st-day-carousel-lane .st-day-date.center-focus .st-day-orbit{background:#080808}
+    @supports(background:color-mix(in srgb,#080808 50%,#1b1b1b)){
+      .st-day-page .st-day-carousel-lane .st-day-date .st-day-orbit,
+      .st-day-page .st-day-carousel-lane .st-day-date.center-focus .st-day-orbit{background:color-mix(in srgb,#080808 calc(var(--day-emphasis,0)*100%),#1b1b1b)}
+    }
+    .st-day-page .st-day-carousel-lane .st-day-date.center-focus .st-day-date-number{color:var(--date-accent,#eee)}
+
     /* Full-bleed calendar only; other cards keep their existing margins. */
     .st-day-page .st-day-calendar:has(.st-day-carousel){overflow:visible;padding-left:0;padding-right:0;min-width:0}
     .st-day-page .st-day-calendar:has(.st-day-carousel) .st-day-month{padding:0 2px}
@@ -178,7 +187,7 @@
     .st-day-guide-date .st-day-guide-glyph{width:min(84%,36px)}
     .st-day-guide-date.is-focus{position:relative;color:var(--guide-accent,#eee);font-weight:650;font-size:17px}
     .st-day-guide-date.is-focus::before{content:"";position:absolute;top:45px;left:50%;width:54px;height:54px;transform:translate(-50%,-50%);border:1.5px solid var(--guide-accent,#eee);border-radius:50%;pointer-events:none;box-sizing:border-box}
-    .st-day-guide-date.is-focus .st-day-guide-glyph{width:42px}
+    .st-day-guide-date.is-focus .st-day-guide-glyph{width:42px;background:#080808}
     .st-day-guide-date small{font-size:10px;font-weight:400}
     .st-day-guide-tip{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
     .st-day-guide-tip svg{width:24px;height:24px;color:#aaa}
