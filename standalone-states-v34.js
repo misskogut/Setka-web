@@ -3,7 +3,7 @@
   const C=window.SetkaStandaloneV34;
   if(!C)return;
 
-  const PRESETS=["Внутреннее спокойствие","Радость","Вдохновение","Ясность мышления","Концентрация","Энергия","Расслабление","Качество сна","Внутреннее напряжение","Усталость","Трудно заснуть","Головная боль","Туман в голове","Усталость глаз","Раздражительность"];
+  const PRESETS=["Внутреннее спокойствие","Радость","Вдохновение","Ясность мышления","Концентрация","Энергия","Расслабление","Качество сна","Внутреннее напряжение","Стресс","Усталость","Трудно заснуть","Головная боль","Туман в голове","Усталость глаз","Раздражительность"];
   const esc=C.esc,dt=C.dt;
   let currentRange=30;
   let expandedStateId=null;
@@ -244,7 +244,7 @@
     if(/сон|заснут/.test(n))return ["#a6b5eb","M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"];
     if(/энерги|бодр|устал/.test(n))return ["#e7cc91","M13 2 4 14h7l-1 8 10-13h-8z"];
     if(/радост|раздраж|тревог/.test(n))return ["#e3a9ba","M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6z"];
-    if(/спокой|расслаб|напряж/.test(n))return ["#a8d0bd","M2 7c4-5 7 5 11 0s7 0 9 0 M2 12c4-5 7 5 11 0s7 0 9 0 M2 17c4-5 7 5 11 0s7 0 9 0"];
+    if(/спокой|расслаб|напряж|стресс/.test(n))return ["#a8d0bd","M2 7c4-5 7 5 11 0s7 0 9 0 M2 12c4-5 7 5 11 0s7 0 9 0 M2 17c4-5 7 5 11 0s7 0 9 0"];
     return ["#c6a9e8","M12 2v4 M12 18v4 M2 12h4 M18 12h4 M5 5l3 3 M16 16l3 3 M5 19l3-3 M16 8l3-3 M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"]
   }
   function stateMini(pts){const p=pts.slice(-7).filter(x=>x.intensity!=null&&Number.isFinite(Number(x.intensity)));if(p.length<2)return "";return '<svg class="st34-state-mini" viewBox="0 0 44 24" aria-hidden="true"><polyline points="'+p.map((x,i)=>[2+i*40/(p.length-1),22-Math.min(10,Math.max(0,Number(x.intensity)))*2].join(",")).join(" ")+'" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
