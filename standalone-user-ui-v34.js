@@ -54,39 +54,52 @@
     .st-day-page .st-day-calendar .st-day-date.has-date-mood.center-focus .st-day-date-number{color:color-mix(in srgb,var(--date-accent) 65%,#fff)}
     .st-day-page.has-day-mood .st-day-counter-cell svg{color:var(--day-accent-text)}.st-day-page.has-day-mood .st-day-counter-cell b{color:#fff}.st-day-page.has-day-mood .st-day-counter{border-color:color-mix(in srgb,var(--day-accent) 22%,#292929)}
     .st-journal-page.has-day-mood .st-journal-icon{color:var(--day-accent-text);background:#222}
-    /* Optional day-state intensity: split target, local row editor, one native drag rail. */
+    /* Match approved chat UI: compact split capsule; neutral native-style
+       rail, only its tiny lower ticks carry the day colour. */
     .st-day-page:not(.has-day-mood){--day-accent:#eee}
     .st-day-split-grid{display:grid;gap:7px;min-width:0}
-    .st-day-split-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-    .st-day-split{display:flex;min-width:0;min-height:42px;border:1px solid #333;border-radius:12px;background:#1a1a1a;align-items:stretch;overflow:hidden}
-    .st-day-split.chosen,.st-day-split.open{border-color:var(--day-outline)}
-    .st-day-split button{background:transparent;border:0;color:#929292;min-width:0;font:inherit;font-size:12px;touch-action:manipulation}
-    .st-day-split-main{flex:1;display:flex;align-items:center;gap:5px;text-align:left;padding:7px 6px;overflow-wrap:anywhere}
-    .st-day-split-main svg{width:16px;height:16px;flex:none}.st-day-split-main span{min-width:0}
-    .st-day-split-edit{width:38px;flex:none;display:grid;place-items:center;border-left:1px solid #383838!important;font-variant-numeric:tabular-nums}
-    .st-day-split-edit svg{width:16px;height:16px}.st-day-split.chosen .st-day-split-main span{color:#fff}
-    .st-day-split.chosen svg,.st-day-split.open .st-day-split-edit,.st-day-split.chosen .st-day-split-edit{color:var(--day-accent)}
+    .st-day-split-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:stretch}
+    .st-day-page .st-day-split{display:flex;min-width:0;min-height:32px;border:1px solid #333;border-radius:13px;background:#191919;align-items:stretch;overflow:hidden;box-sizing:border-box}
+    .st-day-page .st-day-split.chosen,.st-day-page .st-day-split.open{border-color:var(--day-outline)}
+    .st-day-page .st-day-split button{background:transparent;border:0;color:#929292;min-width:0;min-height:0;margin:0;box-shadow:none;font:400 11.5px/1.16 -apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif;touch-action:manipulation}
+    .st-day-page .st-day-split-main{flex:1;display:flex;align-items:center;gap:4px;text-align:left;padding:4px 3px 4px 6px;overflow-wrap:normal}
+    .st-day-split-main svg{width:15px;height:15px;flex:none}
+    .st-day-split-main span{min-width:0;word-break:normal;overflow-wrap:normal;hyphens:none;white-space:normal}
+    .st-day-split-main span.long{font-size:10.25px;letter-spacing:-.18px;overflow-wrap:normal;word-break:normal}
+    .st-day-page .st-day-split-edit{position:relative;width:26px;flex:none;display:grid;place-items:center;padding:0 2px 0 3px;border:0;font-size:12px;font-variant-numeric:tabular-nums}
+    .st-day-split-edit::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:1px;background:#414141}
+    .st-day-split-edit svg{width:15px;height:15px}
+    .st-day-split.chosen .st-day-split-main span{color:#f2f2f2}
+    .st-day-split.chosen svg,.st-day-page .st-day-split.open .st-day-split-edit,.st-day-page .st-day-split.chosen .st-day-split-edit{color:var(--day-accent)}
     .st-day-split button:disabled{opacity:1}
-    .st-day-page .st-day-intensity-editor{margin:0;padding:10px;border:1px solid var(--day-outline);border-radius:13px;gap:6px;background:#171717}
-    .st-day-intensity-head{display:flex;align-items:center;gap:6px;min-width:0}.st-day-intensity-head svg{width:17px;height:17px;color:var(--day-accent);flex:none}.st-day-intensity-head b{font-size:12px;flex:1;overflow-wrap:anywhere}.st-day-intensity-head output{font-size:17px;font-weight:600;color:var(--day-accent);white-space:nowrap;font-variant-numeric:tabular-nums}
-    .st-day-intensity-close{width:32px;height:32px;background:none;border:0;color:#999;font-size:23px;line-height:1}
-    .st-day-intensity-rail{position:relative;height:38px;--intensity-progress:50%;--thumb-size:26px}
-    .st-day-intensity-track{position:absolute;left:13px;right:13px;top:18px;height:2px;border-radius:10px;background:#444;pointer-events:none}
-    .st-day-intensity-track:before{content:"";display:block;height:100%;width:var(--intensity-progress);background:var(--day-accent);opacity:.65;border-radius:10px}
-    .st-day-intensity-rail.unrated .st-day-intensity-track:before{width:0}
-    .st-day-intensity-dots{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;margin:0 -3px}
-    .st-day-intensity-dots i{width:6px;height:6px;border-radius:50%;background:#666;flex:none}
-    .st-day-intensity-dots i.lit{background:var(--day-accent);box-shadow:0 0 6px var(--day-accent)}
-    .st-day-intensity-rail input[type=range]{position:absolute;inset:0;width:100%;height:38px;padding:0;margin:0;appearance:none;-webkit-appearance:none;background:transparent;border:0;touch-action:pan-y;cursor:pointer;outline-offset:2px}
-    .st-day-intensity-rail input::-webkit-slider-runnable-track{height:26px;background:transparent;border:0}
-    .st-day-intensity-rail input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;border:1px solid #ffffff85;background:radial-gradient(circle at 34% 25%,#ffffffa0,transparent 70%),color-mix(in srgb,var(--day-accent) 25%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--day-accent) 25%,transparent),inset 0 0 5px #ffffff40;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);transition:transform .15s}
-    .st-day-intensity-rail input::-moz-range-track{height:26px;background:transparent;border:0}
-    .st-day-intensity-rail input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;border:1px solid #ffffff85;background:radial-gradient(circle at 34% 25%,#ffffffa0,transparent 70%),color-mix(in srgb,var(--day-accent) 25%,transparent);box-shadow:0 0 10px color-mix(in srgb,var(--day-accent) 25%,transparent);transition:transform .15s}
-    .st-day-intensity-rail.dragging input::-webkit-slider-thumb{transform:scale(1.24);background:color-mix(in srgb,var(--day-accent) 30%,transparent)}
-    .st-day-intensity-rail.dragging input::-moz-range-thumb{transform:scale(1.24)}
-    .st-day-intensity-labels{display:flex;justify-content:space-between;color:#999;font-size:10px}
-    .st-day-intensity-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}
-    .st-day-intensity-actions button:disabled{opacity:.38}.st-day-intensity-actions .st-day-chip{min-height:36px}
+    .st-day-page .st-day-state-card .st-day-plus{width:22px;height:22px;font-size:17px;line-height:1;background:transparent;border-color:#575757}
+    .st-day-page .st-day-intensity-editor{margin:2px 0;padding:10px;border:1px solid var(--day-outline);border-radius:14px;gap:6px;background:#181818}
+    .st-day-intensity-head{display:flex;align-items:center;gap:6px;min-width:0}
+    .st-day-intensity-head svg{width:17px;height:17px;color:var(--day-accent);flex:none}
+    .st-day-intensity-head b{font-size:13px;font-weight:550;flex:1;overflow-wrap:normal;line-height:1.2}
+    .st-day-intensity-head output{font-size:18px;font-weight:650;color:var(--day-accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+    .st-day-page .st-day-intensity-close{width:20px;height:26px;min-height:0;flex:none;background:none;border:0;padding:0;color:#929292;font-size:20px;line-height:1;box-shadow:none}
+    .st-day-intensity-rail{position:relative;height:39px;margin:4px 0 0;--intensity-progress:50%;--thumb-width:32px}
+    .st-day-intensity-track{position:absolute;left:16px;right:16px;top:13.5px;height:5px;border-radius:99px;background:#353535;pointer-events:none}
+    .st-day-intensity-track:before{content:"";display:block;height:100%;width:var(--intensity-progress);background:#0b0b0b;border-radius:99px}
+    .st-day-intensity-dots{position:absolute;left:14.5px;right:14.5px;top:27px;height:3px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+    .st-day-intensity-dots i{width:3px;height:3px;border-radius:50%;background:#454545;flex:none;transition:background .12s}
+    .st-day-intensity-dots i.lit{background:var(--day-accent)}
+    .st-day-page .st-day-intensity-rail input[type=range]{position:absolute;left:0;top:0;width:100%;height:32px;min-height:0;padding:0;margin:0;appearance:none;-webkit-appearance:none;background:transparent;border:0;box-shadow:none;touch-action:pan-y;cursor:pointer;outline-offset:2px}
+    .st-day-intensity-rail input::-webkit-slider-runnable-track{height:22px;background:transparent;border:0}
+    .st-day-intensity-rail input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:32px;height:22px;margin:0;border-radius:999px;border:0;background:#fafafa;box-shadow:0 1px 4px #0004;transition:transform .20s cubic-bezier(.2,.85,.25,1.15),background .16s,box-shadow .16s}
+    .st-day-intensity-rail input::-moz-range-track{height:22px;background:transparent;border:0}
+    .st-day-intensity-rail input::-moz-range-thumb{width:32px;height:22px;border-radius:999px;border:0;background:#fafafa;box-shadow:0 1px 4px #0004;transition:transform .20s cubic-bezier(.2,.85,.25,1.15),background .16s,box-shadow .16s}
+    .st-day-intensity-rail.dragging input::-webkit-slider-thumb{transform:scale(1.28,1.16);background:rgba(250,250,250,.48);box-shadow:0 1px 6px #0003,inset 0 0 0 1px #ffffff38;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+    .st-day-intensity-rail.dragging input::-moz-range-thumb{transform:scale(1.28,1.16);background:rgba(250,250,250,.48);box-shadow:0 1px 6px #0003,inset 0 0 0 1px #ffffff38}
+    .st-day-intensity-labels{display:flex;justify-content:space-between;color:#999;font-size:10px;line-height:1.2;margin-top:-3px}
+    .st-day-intensity-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:3px}
+    .st-day-page .st-day-intensity-actions .st-day-chip{min-height:28px;height:28px;border-radius:999px;font-size:12px;font-weight:500;padding:0 6px;box-shadow:none;line-height:1}
+    .st-day-page .st-day-intensity-actions .st-day-chip:not(.chosen){background:transparent;border-color:#555;color:#b9b9b9}
+    .st-day-page .st-day-intensity-actions .st-day-chip.chosen{background:#f5f5f5;border-color:#f5f5f5;color:#111;box-shadow:none}
+    .st-day-page .st-day-intensity-actions button:disabled{opacity:.38}
+    @media(max-width:370px){.st-day-page .st-day-split-main{gap:3px;padding-left:4px}.st-day-split-main svg{width:13px;height:13px}.st-day-page .st-day-split-edit{width:23px}.st-day-split-main span.long{font-size:9.5px;letter-spacing:-.25px}}
+    @media(prefers-reduced-motion:reduce){.st-day-intensity-rail input::-webkit-slider-thumb,.st-day-intensity-rail input::-moz-range-thumb{transition:none}}
     /* Original gold #08 miniature; leave native emoji as graceful fallback. */
     .st-day-moods button{display:grid;place-items:center;overflow:hidden;position:relative;touch-action:manipulation}
     .st-day-moods button .st-day-native-face[hidden]{display:none}
@@ -376,7 +389,7 @@
     for(const [v,f] of C.FACES.slice().sort((a,b)=>a[0]-b[0])){const btn=document.createElement("button");btn.type="button";const native=document.createElement("span");native.className="st-day-native-face";native.textContent=f;btn.append(native);btn.dataset.value=String(v);btn.disabled=!isToday;btn.setAttribute("aria-label",["Очень тяжело","Не очень","Нейтрально","Хорошо","Отлично"][v-1]);btn.onclick=()=>{const shown=dayMoodDraft?.day===daySelected?dayMoodDraft.value:lastMood;dayMoodDraft={day:daySelected,value:shown===v?null:v};paintMood()};faces.append(btn)}
     confirm.onclick=()=>{if(confirm.disabled||dayMoodDraft?.day!==daySelected)return;const value=dayMoodDraft.value;dayMoodDraft=null;confirm.disabled=true;dayRecord("day_mood_v1",value===null?{value:null,confirmed:true,selected:false,replacesEventId:lastMoodEvent?.id||null}:{value,confirmed:true,selected:true});dayRefresh()};
     paintMood();
-    const states=(d.symptoms||[]).filter(x=>x.active!==false),stateBox=daySection(b,"Мои состояния");
+    const states=(d.symptoms||[]).filter(x=>x.active!==false),stateBox=daySection(b,"Мои состояния");stateBox.classList.add("st-day-state-card");
     function plus(box,open,toggle,label){const btn=document.createElement("button");btn.type="button";btn.className="st-day-plus";btn.textContent=open?"−":"+";btn.setAttribute("aria-label",label);btn.setAttribute("aria-expanded",String(open));btn.onclick=toggle;box.querySelector("h3").append(btn)}
     function chip(parent,label,onClick,cls=""){const btn=document.createElement("button");btn.type="button";btn.className="st-day-chip "+cls;btn.textContent=label;btn.onclick=onClick;parent.append(btn);return btn}
     function custom(parent,placeholder,fn){const form=document.createElement("form");form.className="st-day-custom";const input=document.createElement("input");input.maxLength=80;input.placeholder=placeholder;input.setAttribute("aria-label",placeholder);const btn=document.createElement("button");btn.textContent="Добавить";btn.type="submit";form.append(input,btn);form.onsubmit=e=>{e.preventDefault();const name=input.value.trim();if(name)fn(name)};parent.append(form)}
@@ -392,20 +405,20 @@
         const split=document.createElement("div");split.className="st-day-split"+(active?" chosen":"")+(open?" open":"");row.append(split);
         const main=document.createElement("button");main.type="button";main.className="st-day-split-main";main.disabled=!isToday;main.setAttribute("aria-pressed",String(active));
         const art=C.personalStateArt?.(st.name),icon=art?.[1]||"M3 12h4l3-6 4 12 3-6h4";
-        main.innerHTML=dayIcon(icon)+'<span>'+esc(st.name)+'</span>';main.onclick=()=>writeState(st,!active,null);split.append(main);
-        const edit=document.createElement("button");edit.type="button";edit.className="st-day-split-edit";edit.disabled=!isToday;edit.setAttribute("aria-label","Интенсивность: "+st.name);edit.setAttribute("aria-expanded",String(open));edit.innerHTML=active&&prior.intensity!==null?esc(String(prior.intensity)):dayIcon("M4 7h16 M4 17h16 M9 4v6 M15 14v6");
+        main.innerHTML=dayIcon(icon)+'<span'+(st.name.split(/\s+/).some(w=>w.length>=14)?' class="long"':'')+'>'+esc(st.name)+'</span>';main.onclick=()=>writeState(st,!active,null);split.append(main);
+        const edit=document.createElement("button");edit.type="button";edit.className="st-day-split-edit";edit.disabled=!isToday;edit.setAttribute("aria-label","Интенсивность: "+st.name);edit.setAttribute("aria-expanded",String(open));edit.innerHTML=active&&prior.intensity!==null?esc(String(prior.intensity)):dayIcon("M4 6h4 M12 6h8 M9 3v6 M4 12h9 M17 12h3 M14 9v6 M4 18h4 M12 18h8 M9 15v6");
         edit.onclick=()=>{dayStateEdit=open?null:st.id;dayRefresh()};split.append(edit)
       }
       if(isToday&&pair.some(st=>st.id===dayStateEdit)){
         const st=pair.find(st=>st.id===dayStateEdit),prior=stateMap.get(st.id),art=C.personalStateArt?.(st.name);
         const editor=document.createElement("div");editor.className="st-day-inline st-day-intensity-editor";stateGrid.append(editor);
-        editor.innerHTML='<div class="st-day-intensity-head">'+dayIcon(art?.[1]||"M3 12h4l3-6 4 12 3-6h4")+'<b>'+esc(st.name)+'</b><output></output><button type="button" class="st-day-intensity-close" aria-label="Закрыть">×</button></div><div class="st-day-intensity-rail"><div class="st-day-intensity-track"><div class="st-day-intensity-dots"></div></div><input type="range" min="0" max="10" step="1" aria-label="'+esc(st.name)+': интенсивность"></div><div class="st-day-intensity-labels"><span>Слабо</span><span>Очень сильно</span></div><div class="st-day-intensity-actions"><button type="button" class="st-day-chip">Без оценки</button><button type="button" class="st-day-chip chosen">Отметить</button></div>';
+        editor.innerHTML='<div class="st-day-intensity-head">'+dayIcon(art?.[1]||"M3 12h4l3-6 4 12 3-6h4")+'<b>'+esc(st.name)+'</b><output></output><button type="button" class="st-day-intensity-close" aria-label="Закрыть">×</button></div><div class="st-day-intensity-rail"><div class="st-day-intensity-track"></div><div class="st-day-intensity-dots" aria-hidden="true"></div><input type="range" min="0" max="10" step="1" aria-label="'+esc(st.name)+': интенсивность"></div><div class="st-day-intensity-labels"><span>Слабо</span><span>Очень сильно</span></div><div class="st-day-intensity-actions"><button type="button" class="st-day-chip">Без оценки</button><button type="button" class="st-day-chip chosen">Отметить</button></div>';
         const rail=editor.querySelector(".st-day-intensity-rail"),range=rail.querySelector("input"),dots=rail.querySelector(".st-day-intensity-dots"),out=editor.querySelector("output");
         let draft=prior?.selected&&Number.isInteger(prior.intensity)?prior.intensity:null;range.value=String(draft??5);
         for(let n=0;n<=10;n++){const dot=document.createElement("i");dots.append(dot)}
         const [without,save]=editor.querySelectorAll(".st-day-intensity-actions button");
         function paint(){rail.style.setProperty("--intensity-progress",(Number(range.value)*10)+"%");rail.classList.toggle("unrated",draft===null);for(const [n,dot] of [...dots.children].entries())dot.classList.toggle("lit",draft!==null&&n<=draft);out.textContent=draft===null?"—":draft+"/10";save.disabled=draft===null}
-        range.addEventListener("input",()=>{draft=Number(range.value);paint()});range.addEventListener("change",()=>{draft=Number(range.value);paint()});range.addEventListener("pointerdown",()=>rail.classList.add("dragging"));for(const type of ["pointerup","pointercancel","lostpointercapture","blur"])range.addEventListener(type,()=>rail.classList.remove("dragging"));
+        range.addEventListener("input",()=>{draft=Number(range.value);paint()});range.addEventListener("change",()=>{draft=Number(range.value);paint()});range.addEventListener("pointerdown",()=>rail.classList.add("dragging"));range.addEventListener("pointerup",()=>{if(draft===null&&rail.classList.contains("dragging")){draft=Number(range.value);paint()}rail.classList.remove("dragging")});for(const type of ["pointercancel","lostpointercapture","blur"])range.addEventListener(type,()=>rail.classList.remove("dragging"));
         editor.querySelector(".st-day-intensity-close").onclick=()=>{dayStateEdit=null;dayRefresh()};
         without.onclick=()=>writeState(st,true,null);save.onclick=()=>{if(draft!==null)writeState(st,true,draft)};paint()
       }
