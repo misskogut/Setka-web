@@ -13,6 +13,26 @@
   const style=document.createElement("style");
   style.textContent=`
     .st34-pre-compact{display:flex;flex-direction:column;gap:6px;min-height:0}.st34-pre-compact .st-label{font-size:12px;margin:7px 0 4px}.st34-pre-compact .st-options{display:flex;flex-wrap:wrap;gap:5px;margin:0}.st34-pre-compact .st-opt{width:auto;min-height:32px;height:auto;padding:6px 10px;font-size:11px;border-radius:12px}.st34-pre-compact .st-faces{gap:5px;margin:0}.st34-pre-compact .st-face{min-height:34px;height:38px;font-size:23px;padding:0}.st34-pre-compact .st34-pre-start{position:sticky;bottom:0;z-index:2;min-height:44px;height:44px;margin:6px 0 0;background:#fff;color:#111;box-shadow:0 -5px 14px #090909}.st34-pre-states{border:1px solid #39393c;border-radius:12px;margin-top:9px;padding:10px;font-size:12px}.st34-pre-states summary{cursor:pointer}.st34-pre-states>div{max-height:26vh;overflow:auto}.st34-pre-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.st34-pre-chips button,.st34-pre-value>button{min-height:33px;background:#232327;border:1px solid #444;color:#eee;border-radius:10px;padding:5px 8px;font-size:11px}.st34-pre-chips button.sel{background:#514364;color:#f5eaff}.st34-pre-value{padding:8px 0}.st34-pre-value>button{margin-top:6px}
+
+    .st34-survey-polished .st-label{font-size:12px;font-weight:550;color:#b7b4bc;margin:19px 0 9px;line-height:1.35}
+    .st34-survey-polished .st-options{gap:7px}.st34-survey-polished .st-opt{min-height:35px;height:auto;padding:8px 12px;border-radius:13px;background:#151518;border:1px solid #303034;color:#dedce2;font-size:12px;line-height:1.2}
+    .st34-survey-polished .st-opt.sel{background:#ddd0ef;border-color:#ddd0ef;color:#21192b}
+    .st34-survey-polished .st-faces{gap:7px}.st34-survey-polished .st-face{height:45px;min-height:42px;border-radius:15px;background:#171719;border-color:#28282b;font-size:25px}
+    .st34-survey-polished .st-face.sel{background:#40334d;border-color:#b9a1d2}
+    .st34-pre-compact.st34-survey-polished{gap:14px}.st34-pre-compact .st34-pre-fields>.st-label:first-child{margin-top:3px}
+    .st34-pre-compact .st-options{display:flex;flex-wrap:wrap}.st34-pre-compact .st-opt{flex:0 1 auto}
+    .st34-survey-polished .st34-survey-submit{position:sticky;bottom:0;z-index:2;min-height:48px;height:48px;border-radius:17px;margin:16px 0 4px;background:#f7f5f8;color:#111;box-shadow:0 -8px 15px #0a0a0a;font-size:14px}
+    .st34-pre-compact .st34-pre-start{margin-top:3px}
+    .st34-pre-states{margin-top:20px;border-radius:16px;padding:13px;background:#141416;border-color:#303036;font-size:13px}
+    .st34-pre-states summary{color:#dedce2;line-height:1.4}.st34-pre-states>div{max-height:32vh;overflow:auto;overscroll-behavior:contain}
+    .st34-rating-card{margin:10px 0;padding:13px;background:#111113;border:1px solid #303033;border-radius:16px;display:grid;gap:8px}
+    .st34-rating-card.marked{border-color:#8b75a9;background:#1d1923}.st34-rating-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.st34-rating-head b{font-size:14px;font-weight:650;overflow-wrap:anywhere;min-width:0}.st34-rating-value{font-size:15px;color:#ded0f3;flex:none;font-variant-numeric:tabular-nums}
+    .st34-rating-card .st-range{margin:0;accent-color:#c8b4e3;min-height:22px}.st34-rating-ends{display:flex;justify-content:space-between;color:#88858e;font-size:10px;margin-top:-5px}
+    .st34-rating-confirm{justify-self:start;border:1px solid #49434f;background:#222027;color:#e2d7f1;border-radius:12px;padding:8px 12px;min-height:35px;font-size:12px}.st34-rating-confirm.sel{background:#dac9ee;border-color:#dac9ee;color:#21172d}
+    .st34-post-polished .st-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.st34-post-polished .st-opt{padding-inline:5px}
+    .st34-custom-time{display:grid;grid-template-columns:32px minmax(55px,1fr) 32px auto;gap:6px;align-items:center;background:#151518;border:1px solid #303036;border-radius:13px;padding:8px;margin-top:8px}
+    .st34-custom-time[hidden]{display:none}.st34-custom-time button{min-height:34px;border:1px solid #3b3742;background:#232027;border-radius:9px;color:#e4dbee;font-size:13px;padding:4px 7px}.st34-custom-time .apply{background:#ddd0ef;color:#21192b}.st34-custom-time input{width:100%;min-width:0;box-sizing:border-box;border:1px solid #3b3742;border-radius:9px;background:#0e0e10;color:#fff;text-align:center;padding:7px;font-size:16px}.st34-time-hint{font-size:11px;color:#aaa5af;margin:8px 0 0}
+    @media(max-height:680px){.st34-survey-polished .st-label{margin-top:13px}.st34-pre-states{margin-top:14px}.st34-pre-compact.st34-survey-polished{gap:8px}}
     .st34-pre-regular.hidden{display:none!important}
     .st34-explore-note{display:none;border:1px solid rgba(255,255,255,.14);border-radius:20px;background:#080808;padding:15px;margin:15px 0;color:rgba(255,255,255,.58);font-size:11px;line-height:1.5}
     .st34-explore-note.show{display:block}
@@ -44,6 +64,26 @@
     let value=null;const w=document.createElement("div");w.className="st-faces";
     for(const [v,t] of C.FACES){const b=document.createElement("button");b.className="st-face";b.type="button";b.textContent=t;b.onclick=()=>{value=v;[...w.children].forEach(x=>x.classList.remove("sel"));b.classList.add("sel")};w.appendChild(b)}
     parent.appendChild(w);return()=>value;
+  }
+  function durationSeconds(minutes){const n=Number(minutes);return Number.isInteger(n)&&n>=1&&n<=180?n*60:null}
+  function durationPicker(parent){
+    let value=null;const row=document.createElement("div");row.className="st-options";parent.append(row);
+    const hint=document.createElement("p");hint.className="st34-time-hint";hint.textContent="Без таймера";parent.append(hint);
+    const custom=document.createElement("div");custom.className="st34-custom-time";custom.hidden=true;
+    const minus=document.createElement("button"),plus=document.createElement("button"),apply=document.createElement("button"),input=document.createElement("input");
+    minus.type=plus.type=apply.type="button";minus.textContent="−";plus.textContent="+";minus.setAttribute("aria-label","Уменьшить время");plus.setAttribute("aria-label","Увеличить время");apply.textContent="Применить";apply.className="apply";
+    input.type="number";input.min="1";input.max="180";input.step="1";input.inputMode="numeric";input.value="25";input.setAttribute("aria-label","Длительность в минутах");
+    custom.append(minus,input,plus,apply);parent.append(custom);
+    function paint(btn){for(const el of row.children){el.classList.toggle("sel",el===btn);el.setAttribute("aria-pressed",String(el===btn))}hint.textContent=value===null?"Без таймера":value/60+" мин · выбранное время"}
+    for(const [v,t] of C.DURATIONS){const btn=document.createElement("button");btn.type="button";btn.className="st-opt";btn.textContent=t;btn.setAttribute("aria-pressed","false");btn.onclick=()=>{value=value===v?null:v;custom.hidden=true;customBtn.textContent="Своё";paint(value===null?null:btn)};row.append(btn)}
+    const customBtn=document.createElement("button");customBtn.type="button";customBtn.className="st-opt";customBtn.textContent="Своё";customBtn.setAttribute("aria-pressed","false");row.append(customBtn);
+    customBtn.onclick=()=>{custom.hidden=!custom.hidden};
+    const free=document.createElement("button");free.type="button";free.className="st-opt";free.textContent="Без таймера";free.setAttribute("aria-pressed","false");free.onclick=()=>{value=null;custom.hidden=true;customBtn.textContent="Своё";paint(free)};row.append(free);
+    const validate=()=>{apply.disabled=durationSeconds(input.value)===null;return !apply.disabled};
+    const step=delta=>{const n=Number(input.value);input.value=String(Math.max(1,Math.min(180,(Number.isFinite(n)&&n>0?Math.round(n):25)+delta)));validate()};
+    minus.onclick=()=>step(-1);plus.onclick=()=>step(1);input.oninput=validate;
+    apply.onclick=()=>{if(!validate())return;value=durationSeconds(input.value);customBtn.textContent="Своё · "+value/60+" мин";custom.hidden=true;paint(customBtn)};
+    return()=>value;
   }
   function activeStates(){return (C.getData().symptoms||[]).filter(x=>x.active!==false)}
   function latestFor(s){return (C.getData().checkins||[]).filter(x=>x.symptomId===s.id).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)).at(-1)||null}
@@ -95,20 +135,18 @@
     const active=C.getActiveSession();
     if(active&&["measured","after_feedback"].includes(active.phase)){C.hideLayer();if(pendingConfig)Setka.openConfig?.(clone(pendingConfig.config),pendingConfig.source);return}
     if(active?.phase==="feedback"||active?.phase==="done_feedback"){C.showToday();return}
-    const b=C.screen("Начать сессию","Все отметки по желанию. Можно начать сразу.","ПЕРЕД СЕССИЕЙ",C.showToday);b.classList.add("st34-pre-compact");
+    const b=C.screen("Начать сессию","Все отметки по желанию. Можно начать сразу.","ПЕРЕД СЕССИЕЙ",C.showToday);b.classList.add("st34-pre-compact","st34-survey-polished");
     const body=document.createElement("div");body.className="st34-pre-fields";b.append(body);
     label(body,"Что хочется сейчас?");const regular=document.createElement("div");regular.className="st34-pre-regular";
     let go;const getIntent=options(body,C.INTENTS,v=>{const explore=v===EXPLORE_KEY;regular.classList.toggle("hidden",explore);if(go)go.textContent=explore?"Начать исследование":"Начать сессию"});
     label(regular,"Как ты себя чувствуешь?");const getFace=faces(regular);
-    label(regular,"Сколько времени?");const getDuration=options(regular,C.DURATIONS);
-    const states=activeStates(),chosen=new Map();let editorId=null;
+    label(regular,"Сколько времени?");const getDuration=durationPicker(regular);
+    const states=activeStates(),chosen=new Map();
     if(states.length){const details=document.createElement("details");details.className="st34-pre-states";const summary=document.createElement("summary");summary.textContent="Какие состояния отслеживать?";details.append(summary);const panel=document.createElement("div");details.append(panel);regular.append(details);
-      function draw(){summary.textContent="Какие состояния отслеживать?"+(chosen.size?" · "+chosen.size:"");panel.replaceChildren();const chips=document.createElement("div");chips.className="st34-pre-chips";panel.append(chips);for(const s of states){const btn=document.createElement("button");btn.type="button";btn.textContent=s.name+(chosen.has(s.id)?" · "+chosen.get(s.id)+"/10":"");btn.classList.toggle("sel",chosen.has(s.id));btn.onclick=()=>{editorId=editorId===s.id?null:s.id;draw()};chips.append(btn)}
-        const st=states.find(s=>s.id===editorId);if(!st)return;const box=document.createElement("div");box.className="st34-pre-value";const title=document.createElement("span");title.textContent=st.name+" · как ощущается?";box.append(title);const scale=document.createElement("div");scale.className="st34-pre-chips";box.append(scale);for(let v=0;v<=10;v++){const btn=document.createElement("button");btn.type="button";btn.textContent=String(v);btn.onclick=()=>{chosen.set(st.id,v);editorId=null;draw()};scale.append(btn)}if(chosen.has(st.id)){const btn=document.createElement("button");btn.type="button";btn.textContent="Не отслеживать";btn.onclick=()=>{chosen.delete(st.id);editorId=null;draw()};box.append(btn)}panel.append(box)}
-      draw();
+      for(const s of states){const last=latestFor(s);C.sessionStateMarkCard(panel,s,last&&last.intensity!=null?Number(last.intensity):null,value=>{if(value===null)chosen.delete(s.id);else chosen.set(s.id,value);summary.textContent="Какие состояния отслеживать?"+(chosen.size?" · "+chosen.size:"")})}
     }
     body.append(regular);
-    go=document.createElement("button");go.className="st-primary st34-pre-start";go.type="button";go.textContent="Начать сессию";b.append(go);
+    go=document.createElement("button");go.className="st-primary st34-pre-start st34-survey-submit";go.type="button";go.textContent="Начать сессию";b.append(go);
     go.onclick=()=>{if(go.disabled)return;go.disabled=true;const key=getIntent()||null;if(key===EXPLORE_KEY){markExplorationSession(pendingConfig);return}
       const preState=getFace()??null,plannedSeconds=getDuration()??null,selected=states.filter(s=>chosen.has(s.id)),symptomGetters=selected.map(s=>[s,()=>chosen.get(s.id)]);
       originalStart({requestKey:key,preState,plannedSeconds,symptomGetters,pendingConfig});
