@@ -91,7 +91,8 @@ function visible(){
  const layer=root.closest("#st34Layer");if(layer?.classList.contains("hidden")||layer?.hidden)return false;
  const r=root.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight;
 }
-function activeButton(){return buttons.find(b=>Number(b.dataset.value)===selected)}
+let activeId=null;
+function activeButton(){return buttons.find(b=>activeId!==null?b.dataset.moodId===activeId:Number(b.dataset.value)===selected)}
 function tick(now){
  loop=0;if(!visible()||!liveKey||!activeButton())return;
  const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;advance(dt);
@@ -104,16 +105,17 @@ function tick(now){
 function wake(){if(!loop&&liveKey&&visible()){last=0;loop=requestAnimationFrame(tick)}}
 function update(nextRoot,value,options={}){
  const nextSelected=Number.isInteger(value)&&value>=1&&value<=5?value:null;
- const key=options.live===true&&nextSelected!==null?String(options.day||"")+":"+nextSelected:null;
+ const nextId=options.activeId==null?null:String(options.activeId);
+ const key=options.live===true&&nextSelected!==null?String(options.day||"")+":"+(nextId??nextSelected):null;
  const rootChanged=root!==nextRoot,changed=key!==liveKey;
  if(rootChanged||changed)stop();
  if(rootChanged){
   observer?.disconnect();root=nextRoot;buttons=[...root.querySelectorAll("button[data-value]")];
   if(!setup())return;
-  for(const b of buttons){const fallback=b.querySelector(".st-day-native-face");const canvas=makeCanvas();canvas.className="st-day-squish-face";canvas.setAttribute("aria-hidden","true");b.append(canvas);if(fallback)fallback.hidden=true;draw(b)}
+  for(const b of buttons){const fallback=b.querySelector(".st-day-native-face");const canvas=b.querySelector("canvas.st-day-squish-face")||makeCanvas();canvas.className="st-day-squish-face";canvas.setAttribute("aria-hidden","true");b.append(canvas);if(fallback)fallback.hidden=true;draw(b)}
   if(typeof IntersectionObserver==="function"){observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))wake();else stop()});observer.observe(root)}
  }else if(changed){for(const b of buttons)draw(b)}
- selected=nextSelected;liveKey=key;
+ selected=nextSelected;activeId=nextId;liveKey=key;
  if(changed&&key)resetSimulation();
  if(rootChanged&&!changed&&key&&movers&&lastMesh)draw(activeButton(),true);
  if(key)wake();
