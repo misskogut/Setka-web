@@ -42,9 +42,9 @@
   function data(){return C.getData()}
   function cutoff(range){return range?Date.now()-range*86400000:0}
   function activeStates(){return (data().symptoms||[]).filter(x=>x.active!==false)}
-  function pointsFor(s,range){const min=cutoff(range);return (data().checkins||[]).filter(x=>x.symptomId===s.id&&Date.parse(x.observedAt)>=min).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))}
+  function pointsFor(s,range){const min=cutoff(range);return C.stateObservations(data(),{includeUnrated:false}).filter(x=>x.symptomId===s.id&&Date.parse(x.observedAt)>=min).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))}
   function avg(a){return a.length?a.reduce((p,q)=>p+q,0)/a.length:null}
-  function latestFor(s){return (data().checkins||[]).filter(x=>x.symptomId===s.id).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)).at(-1)||null}
+  function latestFor(s){return C.stateObservations(data()).filter(x=>x.symptomId===s.id).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)).at(-1)||null}
 
   // This screen is local-first: never imply a cloud backup before its API
   // confirms a private archive write. A missing remote archive is not a zero.
@@ -249,7 +249,7 @@
   }
   function stateMini(pts){const p=pts.slice(-7).filter(x=>x.intensity!=null&&Number.isFinite(Number(x.intensity)));if(p.length<2)return "";return '<svg class="st34-state-mini" viewBox="0 0 44 24" aria-hidden="true"><polyline points="'+p.map((x,i)=>[2+i*40/(p.length-1),22-Math.min(10,Math.max(0,Number(x.intensity)))*2].join(",")).join(" ")+'" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
   function renderStateCard(parent,s,range){
-    const pts=pointsFor(s,range),latestPoint=latestFor(s),latest=latestPoint?Number(latestPoint.intensity):null,trend=trendObservation(pts),setka=setkaObservation(s,range);
+    const pts=pointsFor(s,range),latestPoint=latestFor(s),latest=Number.isInteger(latestPoint?.intensity)?latestPoint.intensity:null,trend=trendObservation(pts),setka=setkaObservation(s,range);
     const card=document.createElement("section");card.className="st34-state-card";const [accent,path]=stateArt(s.name);card.style.setProperty("--state-accent",latestPoint?accent:"#919191");
     const head=document.createElement("div");head.className="st34-state-head";head.innerHTML=`<span class="st34-state-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></span><div><div class="st34-state-name">${esc(s.name)}</div><div class="st34-state-last">${latestPoint?esc(dt(latestPoint.observedAt)):"Пока нет отметок"}</div></div>${stateMini(pointsFor(s,0))}<div class="st34-state-now">${latest===null?"—":latest+"/10"}</div>`;card.appendChild(head);
 
