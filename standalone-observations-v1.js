@@ -112,7 +112,7 @@
     for(const at of row?.pulseTimes||[])points.push(point(at.at,at.offset));
     const hours=new Map();
     for(const p of points.filter(p=>p.minute!==null).sort((a,b)=>a.minute-b.minute||Date.parse(a.at)-Date.parse(b.at))){
-      const previous=moodPoints.filter(m=>m.minute<=p.minute).at(-1);hours.set(Math.floor(p.minute/60),{hour:Math.floor(p.minute/60),value:previous?.value??null})
+      const previous=moodPoints.filter(m=>m.minute<=p.minute).at(-1),hour=Math.floor(p.minute/60),existing=hours.get(hour);hours.set(hour,{hour,minute:existing?.minute??p.minute,value:previous?.value??null})
     }
     return {moods:moodPoints,hours:[...hours.values()]};
   }
@@ -152,6 +152,7 @@
   }
   function dayClockSegments(timeline,elapsed,active,palette){
     const end=Math.max(0,Math.min(1440,Number(elapsed)||0));if(!active||end===0)return [];
+    const uniform=palette[timeline?.uniformMood];if(uniform)return [{start:0,end,color:uniform,colorEnd:uniform}];
     const moods=(timeline?.moods||[]).filter(p=>Number.isFinite(p.minute)&&p.minute>=0&&p.minute<=end&&palette[p.value]).sort((a,b)=>a.minute-b.minute);
     const first=moods[0]?.minute,fade=first===undefined?0:Math.max(0,first-20);
     const bounds=[0,...new Set([fade,...moods.map(p=>p.minute)].filter(v=>v>0&&v<end)),end].sort((a,b)=>a-b),out=[];

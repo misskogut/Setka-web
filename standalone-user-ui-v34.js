@@ -89,9 +89,8 @@
     .st-day-zoom-visual.is-detailed>svg.st-day-zoom-details{opacity:1}
     .st-day-zoom-hours text{fill:#b4b4b4;font:400 7.4px -apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif;font-variant-numeric:tabular-nums;text-anchor:middle;dominant-baseline:central}
     .st-day-zoom-hours path{stroke:#a0a0a0;stroke-width:.55;opacity:.45}
-    .st-day-play-thread{animation:st-day-thread-breathe var(--thread-period,3.8s) ease-in-out infinite;animation-delay:var(--thread-delay,0s)}
-    @keyframes st-day-thread-breathe{0%,100%{opacity:.62}50%{opacity:1}}
-    @media(prefers-reduced-motion:reduce){.st-day-play-thread{animation:none!important}.st-day-zoom-visual>svg.st-day-zoom-details{transition:none}}
+    .st-day-play-arc{pointer-events:none;stroke-linejoin:round;stroke-linecap:round}
+    @media(prefers-reduced-motion:reduce){.st-day-zoom-visual>svg.st-day-zoom-details{transition:none}}
     .st-day-zoom-visual svg .st-day-mark-lit{filter:drop-shadow(0 0 1.5px currentColor)}
     .st-day-carousel-lane .center-focus .st-day-orbit{cursor:zoom-in}
     @keyframes st-footprint-turn{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
@@ -768,15 +767,18 @@
     const flags=[mood!==null,[...activeDayStates(row).values()].some(x=>x.selected),events.length>0,Boolean(row?.notes?.length),Boolean(row?.pulse),(row?.sessions||[]).some(s=>!isFreeExploration(s))];
     const ms=Math.max(0,Number(row?.ms)||0),minutes=Math.floor(ms/60000);
     const states=dayStateObservations(row);
-    const timeline=window.SetkaObservationsV1.dayTimeline(row,visibleDayMoods(row),states);
+    const moods=visibleDayMoods(row),summary=moods.findLast(e=>scopeOf(e)==="day");
+    const uniformMood=summary&&!moods.some(e=>scopeOf(e)==="moment"&&e.projection!=="session")?summary.payload.value:null;
+    const timeline=window.SetkaObservationsV1.dayTimeline(row,moods,states);
+    if(uniformMood!==null)timeline.uniformMood=uniformMood;
     const orbitColors=[],blocks=[...(row?.ex||[]).map(x=>({at:x.startedAt,offset:x.localOffsetMinutes,ms:Number(x.durationMs)||0,sessionId:x.sessionId})),...(row?.sessions||[]).filter(s=>!(row?.ex||[]).some(e=>e.sessionId===s.id)).map(s=>({at:s.startedAt,offset:s.localOffsetMinutes,ms:recordedSessionPlayMs(s),sessionId:s.id}))].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
     let cumulative=0;for(const block of blocks){const start=cumulative;cumulative+=block.ms;const minute=window.SetkaObservationsV1.minuteOfDay(block.at,block.offset);const points=timeline.moods.filter(p=>block.sessionId&&p.sessionId===block.sessionId);
-      for(let i=Math.floor(start/60000);i<Math.min(120,Math.floor(cumulative/60000));i++){const t=minute===null?null:minute+Math.max(0,(i*60000-start)/60000);orbitColors[i]=t===null?DAY_NEUTRAL:window.SetkaObservationsV1.moodColorAt(points,t,DAY_MOOD_COLORS,DAY_NEUTRAL)}
+      for(let i=Math.floor(start/60000);i<Math.min(120,Math.floor(cumulative/60000));i++){const t=minute===null?null:minute+Math.max(0,(i*60000-start)/60000);orbitColors[i]=uniformMood!==null?rawDayMoodColor(uniformMood):t===null?DAY_NEUTRAL:window.SetkaObservationsV1.moodColorAt(points,t,DAY_MOOD_COLORS,DAY_NEUTRAL)}
     }
-    return {mood,flags,minutes,played:ms>0,active:ms>0||flags.some(Boolean),timeline,orbitColors};
+    return {mood:uniformMood??mood,flags,minutes,played:ms>0,active:ms>0||flags.some(Boolean),timeline,orbitColors};
   }
   function dayElapsed(k,now=new Date()){const today=dayKey(now);return k<today?1440:k>today?0:now.getHours()*60+now.getMinutes()+now.getSeconds()/60}
-  function dayClockArt(mark,elapsed,level=readDayColor(),fixedHours=false){
+  function dayClockArt(mark,elapsed,level=readDayColor()){
     const end=Math.max(0,Math.min(1440,Number(elapsed)||0)),r=106,xy=(radius,m)=>[(radius*Math.sin(m*Math.PI/720)).toFixed(4),(-radius*Math.cos(m*Math.PI/720)).toFixed(4)],polar=(radius,m)=>xy(radius,m).join(" ");
     let svg='<circle r="'+r+'" stroke="#444449" stroke-width="5" fill="none"/>';
     const serial=++dayFootprintSvgSerial,segments=window.SetkaObservationsV1.dayClockSegments(mark.timeline,end,mark.active,DAY_MOOD_COLORS);
@@ -789,7 +791,7 @@
       const start=i===0?seg.start:Math.max(0,seg.start-.16),stop=i===segments.length-1?seg.end:Math.min(end,seg.end+.16);
       svg+='<path d="M'+polar(r,start)+' A'+r+' '+r+' 0 '+(stop-start>720?1:0)+' 1 '+polar(r,stop)+'" stroke="'+stroke+'" stroke-width="5" fill="none"/>';
     });
-    for(const {hour,value} of mark.timeline?.hours||[])if(fixedHours||hour*60<=end)svg+='<circle class="st-day-mark-lit" cx="'+(94*Math.sin(hour*Math.PI/12)).toFixed(2)+'" cy="'+(-94*Math.cos(hour*Math.PI/12)).toFixed(2)+'" r="4.5" fill="'+displayDayColor(value===null?"#ffffff":rawDayMoodColor(value),level)+'"/>';
+    for(const {hour,value,minute} of mark.timeline?.hours||[])if(mark.active&&end>0&&(Number.isFinite(minute)?minute:hour*60)<=end)svg+='<circle class="st-day-mark-lit" cx="'+(94*Math.sin(hour*Math.PI/12)).toFixed(2)+'" cy="'+(-94*Math.cos(hour*Math.PI/12)).toFixed(2)+'" r="4.5" fill="'+displayDayColor(mark.timeline?.uniformMood!=null?rawDayMoodColor(mark.timeline.uniformMood):value===null?"#ffffff":rawDayMoodColor(value),level)+'"/>';
     return svg;
   }
   function dayFootprintSvg(mark,styleId=readDayFootprintStyle(),elapsed=1440,level=readDayColor(),fixedHours=false,bodyOnly=false){
@@ -823,8 +825,8 @@
     }
     // Independent stationary calendar frame. Older saved snapshots keep their original layout.
     if(mark.timeline){
-      if(!bodyOnly)svg+='<g class="st-day-clock-frame" data-elapsed="'+elapsed+'">'+dayClockArt(mark,elapsed,level,fixedHours)+'</g>';
-      if(filled&&!n)svg+='<circle r="3" fill="'+DAY_NEUTRAL+'"/>';
+      if(!bodyOnly)svg+='<g class="st-day-clock-frame" data-elapsed="'+elapsed+'">'+dayClockArt(mark,elapsed,level)+'</g>';
+      if(filled&&!n)svg+='<circle r="3" fill="'+(mark.timeline.uniformMood!=null?displayDayColor(rawDayMoodColor(mark.timeline.uniformMood),level):DAY_NEUTRAL)+'"/>';
     }else if(filled){
       svg+=group(58,"reverse");
       for(let i=0;i<5;i++){const lit=i<filled-1;svg+='<circle class="'+(lit?'st-day-mark-lit':'st-day-mark-idle')+'" cx="'+(86*Math.sin(i*Math.PI*2/5)).toFixed(2)+'" cy="'+(-86*Math.cos(i*Math.PI*2/5)).toFixed(2)+'" r="4.5" fill="'+(lit?'currentColor':'#353535')+'"/>'}
@@ -887,11 +889,17 @@
     return moods.some(e=>String(e.id)===selection.id)?selection.id:fallback
   }
   function periodDots(count,color){return '<svg class="st-day-mood-observation-dots" viewBox="0 0 70 70" aria-hidden="true">'+stateOrbitGeometry(count).map(p=>'<circle cx="'+(35+(p.x-12)*3.78).toFixed(3)+'" cy="'+(35+(p.y-12)*3.78).toFixed(3)+'" r="'+Math.min(1.65,p.r*1.55).toFixed(3)+'" fill="'+color+'"/>').join("")+'</svg>'}
+  function hasManualDayObservations(row){
+    // Session surveys and sensor activity are not dashboard diary entries.
+    return visibleDayMoods(row).some(e=>e.projection!=="session")||
+      dayStateObservations(row).some(x=>!["pre","post"].includes(x.phase))||
+      dayEventObservations(row).length>0||Boolean(row?.notes?.length)
+  }
   function askDayScope(row,root){
     if(daySelected<dayKey(new Date())){if(dayEditDate!==daySelected)return Promise.resolve(null);if(!selectedObservationFields()){const input=root?.querySelector(".st-day-history-time");input?.reportValidity();input?.focus();return Promise.resolve(null)}return Promise.resolve(selectedDayScope())}
     const key=scopeKey(),remembered=dayScopeModes.get(key)||rememberedEveningScope(key);
     if(remembered)return Promise.resolve(remembered);
-    if(new Date().getHours()<18)return Promise.resolve("moment");
+    if(new Date().getHours()<18||hasManualDayObservations(row))return Promise.resolve("moment");
     if(dayScopePrompt)return dayScopePrompt.promise;
     const overlay=document.createElement("div");overlay.className="st-day-scope-modal";
     const panel=document.createElement("section");panel.className="st-day-scope-dialog";panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-labelledby","stDayScopeTitle");
@@ -1024,15 +1032,23 @@
     for(const x of row?.sessions||[])if(!covered.has(x.id)&&sessionPlayMs(x)>0)add("s:"+x.id,x.startedAt,x.localOffsetMinutes);
     return [...starts.values()].sort((a,b)=>a.minute-b.minute).map(x=>x.minute);
   }
-  function dayZoomThreadPath(minute,seed,variant=0,r0=59){
-    const angle=minute*Math.PI/720,ux=Math.sin(angle),uy=-Math.cos(angle),nx=-uy,ny=ux;
-    let out="";
-    // Small, alternating lateral offsets create a hairline electrical
-    // filament. Endpoints remain absolutely fixed at their true clock time.
-    for(let i=0;i<=10;i++){
-      const t=i/10,r=r0+(106-r0)*t;
-      const offset=i===0||i===10?0:Math.sin(i*2.71+seed*.83+variant*.86)*(1.35+.8*Math.sin(i*1.89+seed))*Math.sin(Math.PI*t);
-      out+=(i?" L":"M")+(110+r*ux+offset*nx).toFixed(3)+" "+(110+r*uy+offset*ny).toFixed(3);
+  // A sustained plasma arc: replace the irregular channel discretely,
+  // never tween it into a slowly moving wave. Endpoints and luminosity
+  // remain fixed; only its very narrow interior channel changes shape.
+  function dayZoomArcPath(minute,seed,variant=0,r0=59){
+    let rng=(Math.imul(seed+1,0x9e3779b1)^Math.imul(variant+1,0x85ebca6b)^Math.floor(minute*60000))>>>0;
+    const random=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296};
+    const angle=minute*Math.PI/720,ux=Math.sin(angle),uy=-Math.cos(angle),nx=-uy,ny=ux,length=106-r0;
+    const segments=Math.max(8,Math.ceil(length/2.6)),amp=Math.min(2.75,length*.09);
+    let out="",last=0;
+    for(let k=0;k<=segments;k++){
+      const t=k/segments,fixed=k===0||k===segments;
+      const p=fixed?t:t+(random()-.5)*.62/segments;
+      // Independent sharp kinks at two spatial scales, with a taper at both electrodes.
+      const wave=(random()*2-1)*amp*.78+(random()*2-1)*amp*.36;
+      const side=fixed?0:(wave-last*.27)*Math.pow(Math.sin(Math.PI*t),.48);last=side;
+      const radius=r0+length*p;
+      out+=(k?" L":"M")+(110+radius*ux+side*nx).toFixed(3)+" "+(110+radius*uy+side*ny).toFixed(3)
     }
     return out
   }
@@ -1052,13 +1068,14 @@
     html+='</g><g fill="none" stroke-linecap="round" stroke-linejoin="round">';
     unique.forEach((minute,i)=>{
       const a=minute*Math.PI/720,x=(110+106*Math.sin(a)).toFixed(3),y=(110-106*Math.cos(a)).toFixed(3);
-      const raw=window.SetkaObservationsV1.moodColorAt(mark.timeline?.moods,minute,DAY_MOOD_COLORS,DAY_NEUTRAL),color=displayDayColor(raw);
-      const p=dayZoomThreadPath(minute,i,0,r0),p1=dayZoomThreadPath(minute,i,1,r0),p2=dayZoomThreadPath(minute,i,2,r0);
-      const period=(3.4+(i%5)*.27).toFixed(2),delay=(-(i%7)*.31).toFixed(2);
-      html+='<g class="st-day-play-thread" style="--thread-period:'+period+'s;--thread-delay:'+delay+'s">';
-      const morph=reduced?'':'<animate attributeName="d" values="'+p+';'+p1+';'+p2+';'+p+'" dur="'+period+'s" begin="'+delay+'s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1;.42 0 .58 1"/>';
-      html+='<path d="'+p+'" stroke="'+color+'" stroke-width="2.1" opacity=".12">'+morph+'</path><path d="'+p+'" stroke="'+color+'" stroke-width=".83" opacity=".65">'+morph+'</path><path d="'+p+'" stroke="#f3f3f3" stroke-width=".34" opacity=".90">'+morph+'</path>';
-      html+='<circle cx="'+x+'" cy="'+y+'" r="2.25" fill="'+color+'" opacity=".16"/><circle cx="'+x+'" cy="'+y+'" r=".85" fill="#f3f3f3" opacity=".85"/></g>';
+      const frames=Array.from({length:16},(_,v)=>dayZoomArcPath(minute,i,v,r0)),path=frames[0],id="st-day-arc-"+(++dayFootprintSvgSerial);
+      // A single animated geometry is shared by all three luminous layers,
+      // avoiding mismatched edges or a blank frame between discharges.
+      const duration=(.96+(i%5)*.04).toFixed(2),delay=(-(i%7)*.073).toFixed(3);
+      const animate=reduced?'':'<animate attributeName="d" values="'+frames.join(";")+'" dur="'+duration+'s" begin="'+delay+'s" repeatCount="indefinite" calcMode="discrete"/>';
+      html+='<defs><path id="'+id+'" d="'+path+'">'+animate+'</path></defs><g class="st-day-play-arc" fill="none">';
+      html+='<use href="#'+id+'" stroke="#184bff" stroke-width="3.3" opacity=".19"/><use href="#'+id+'" stroke="#3c8dff" stroke-width="1.65" opacity=".44"/><use href="#'+id+'" stroke="#81d9ff" stroke-width=".83" opacity=".95"/><use href="#'+id+'" stroke="#effaff" stroke-width=".35" opacity=".94"/>';
+      html+='<circle cx="'+x+'" cy="'+y+'" r="2.1" fill="#438dff" opacity=".22"/><circle cx="'+x+'" cy="'+y+'" r=".75" fill="#e0f9ff" opacity=".9"/></g>';
     });
     svg.innerHTML=html+'</g>';return {svg,count:minutes.length};
   }
@@ -1282,7 +1299,7 @@
       const key=elapsed+":"+level;if(clockKey!==key){
         // Replace an entire independent clock SVG, never mutate the ornament SVG or its color.
         const m=mark(0,5,flags);m.timeline=demoTimeline;
-        holder.innerHTML='<svg data-demo-clock-layer="1" viewBox="0 0 220 220" fill="none" aria-hidden="true"><g transform="translate(110 110)" class="st-day-clock-frame" data-elapsed="'+elapsed+'">'+dayClockArt(m,elapsed,level,true)+'</g></svg>';
+        holder.innerHTML='<svg data-demo-clock-layer="1" viewBox="0 0 220 220" fill="none" aria-hidden="true"><g transform="translate(110 110)" class="st-day-clock-frame" data-elapsed="'+elapsed+'">'+dayClockArt(m,elapsed,level)+'</g></svg>';
         clockKey=key;
       }
       demo.querySelector("[data-demo-clock]").textContent=label;
