@@ -250,9 +250,19 @@
     .st34-note-text{font-size:20px;line-height:1.28;color:#fff;margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
     .st-note-editor-inline{display:grid;gap:10px;margin:0 0 24px}
     .st-day-note-slot{display:grid;gap:7px;min-width:0}
-    .st-day-note-slot>.st-day-action{display:flex;align-items:center;gap:10px;justify-content:space-between}
-    .st-day-note-toggle-icon{display:grid!important;place-items:center;flex:none;width:22px;height:22px;margin:0!important;color:#aaa!important}
-    .st-day-note-toggle-icon svg{width:16px;height:16px}
+    body.setka-sheet-layout #st34Layer .st-day-note-slot>.st-day-note-toggle,.st-day-note-slot>.st-day-note-toggle{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:42px;padding:10px 12px;background:#080808!important;border:1px solid var(--day-accent,#555)!important;color:#fff!important;text-align:center;box-sizing:border-box}
+    .st-day-note-toggle b{color:#fff!important;font-weight:500}
+    .st-day-note-toggle-icon{display:grid!important;place-items:center;flex:none;width:21px;height:21px;margin:0!important;color:var(--day-accent,#eee)!important}
+    .st-day-note-toggle-icon svg{width:21px;height:21px}
+    .st-day-note-cards{display:grid;gap:8px;min-width:0}
+    .st-day-note-cards:empty{display:none}
+    .st-day-note-saved{background:#080808;border:1px solid var(--day-accent,#555);border-radius:19px;padding:13px;min-width:0;display:grid;gap:7px}
+    .st-day-note-saved time{font-size:11px;line-height:1.4;color:#999}
+    .st-day-note-saved p{margin:0;color:#fff;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+    .st-journal-note-text{white-space:pre-wrap;overflow-wrap:anywhere;color:#ddd!important;font-size:12px;line-height:1.45}
+    .st-journal-note-text:not(.expanded){display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .st-journal-note-expand{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:#aaa;font-size:11px;padding:5px 0;cursor:pointer}
+    .st-journal-note-expand[hidden]{display:none!important}
     .st-day-note-slot>.st-day-note-panel{background:#151517;border:1px solid #29292b;border-radius:19px;padding:13px;min-width:0}
     .st-day-note-panel[hidden]{display:none!important}
     .st-day-note-panel .st-note-editor-inline{margin:0;min-width:0}
@@ -537,7 +547,7 @@
     for(const e of selected.values())if(e.payload.selected===true)items.push({kind:"event",at:e.wallAt,title:e.payload.label,sub:"Событие дня",deleteSpec:{kind:"event",key:e.payload.key,label:e.payload.label,eventId:e.id}});
     for(const x of r.sessions)items.push({kind:"session",at:x.startedAt,title:isFreeExploration(x)?"Свободная игра со сквишами":intentLabel(x.requestKey),sub:isFreeExploration(x)?fmt(recordedSessionPlayMs(x)):fmt(sessionDuration(x))+" · "+face(x.preState)+" → "+face(x.postState),fn:()=>showSessionDetail(x.id)});
     for(const x of r.ex.filter(x=>!x.sessionId))items.push({kind:"session",at:x.startedAt,title:"Свободная игра со сквишами",sub:fmt(x.durationMs)});
-    for(const x of r.notes)items.push({kind:"note",at:x.observedAt,title:x.noteType==="voice"?"Голосовая заметка":String(x.text||"Заметка").slice(0,100),sub:"Личная заметка",fn:()=>C.showNotes(),deleteSpec:{kind:"note",id:x.id}});
+    for(const x of r.notes)items.push({kind:"note",at:x.observedAt,title:x.noteType==="voice"?"Голосовая заметка":"Заметка",sub:"Личная заметка",noteText:String(x.text||""),deleteSpec:{kind:"note",id:x.id}});
     const stateMap=activeDayStates(r),replaced=new Set(r.marks.filter(e=>e.type==="day_state_v1"&&e.payload?.replacesCheckId).map(e=>e.payload.replacesCheckId));
     for(const x of r.checks)if(!replaced.has(x.id))items.push({kind:"state",at:x.observedAt,title:((d.symptoms||[]).find(s=>s.id===x.symptomId)?.name||"Состояние")+" · "+x.intensity+"/10",sub:x.phase==="pre"?"До сессии":x.phase==="post"?"После сессии":"Твоё наблюдение",fn:()=>C.showSymptoms(),deleteSpec:x.phase==="standalone"&&stateMap.get(x.symptomId)?.legacy?.id===x.id?{kind:"state",id:x.symptomId,checkId:x.id,label:(d.symptoms||[]).find(s=>s.id===x.symptomId)?.name||"Состояние"}:null});
     for(const [id,x] of stateMap)if(x.selected&&x.event)items.push({kind:"state",at:x.at,title:((d.symptoms||[]).find(s=>s.id===id)?.name||x.label||"Состояние")+(x.intensity===null?"":" · "+x.intensity+"/10"),sub:x.intensity===null?"Отмечено без оценки":"Твоё наблюдение",fn:()=>C.showSymptoms(),deleteSpec:{kind:"state",id,eventId:x.event.id,checkId:x.event.payload?.replacesCheckId||null,label:((d.symptoms||[]).find(s=>s.id===id)?.name||x.label||"Состояние")}});
@@ -576,6 +586,12 @@
     const row=document.createElement(x.fn?"button":"div");row.className="st-day-entry st-journal-entry";
     row.innerHTML='<time>'+esc(new Date(x.at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}))+'</time><span class="st-journal-icon">'+dayIcon(journalArt[x.kind]||journalArt.note)+'</span><div><b>'+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></div>';
     if(x.fn){row.type="button";row.onclick=x.fn}
+    if(x.kind==="note"&&x.noteText){
+      const body=row.lastElementChild;body.querySelector("span")?.remove();const content=document.createElement("p");content.className="st-journal-note-text";content.style.margin="3px 0 0";content.textContent=x.noteText;body.append(content);
+      const toggle=document.createElement("button");toggle.type="button";toggle.className="st-journal-note-expand";toggle.setAttribute("aria-expanded","false");toggle.textContent="Развернуть";body.append(toggle);
+      toggle.onclick=()=>{const expanded=content.classList.toggle("expanded");toggle.textContent=expanded?"Свернуть":"Развернуть";toggle.setAttribute("aria-expanded",String(expanded))};
+      requestAnimationFrame(()=>{if(content.isConnected)toggle.hidden=content.scrollHeight<=content.clientHeight+1});
+    }
     if(x.group){const details=document.createElement("details");details.className="st-journal-legacy";const summary=document.createElement("summary");summary.textContent="Все исходные отметки";details.append(summary);for(const e of x.group.slice().reverse()){const p=document.createElement("p");p.textContent=new Date(e.wallAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+" · "+face(e.payload.value);details.append(p)}row.lastElementChild.append(details)}
     if(!x.deleteSpec||!onDelete){parent.append(row);return}
     const wrap=document.createElement("div");wrap.className="st-journal-wrap";wrap.append(row);
@@ -872,7 +888,8 @@
     for(const [key,label,path] of tags.values()){if(isToday?(hidden.has(key)||LEGACY_STATE_EVENT_KEYS.has(key)):selected.get(key)!==true)continue;const btn=document.createElement("button");btn.type="button";btn.disabled=!isToday;btn.classList.toggle("chosen",selected.get(key)===true);btn.setAttribute("aria-pressed",String(selected.get(key)===true));btn.innerHTML=dayIcon(path)+"<span>"+esc(label)+"</span>";btn.onclick=()=>{dayRecord("day_context_v1",{key,label,selected:selected.get(key)!==true});dayRefresh()};tagGrid.append(btn)}
     if(!isToday&&!tagGrid.children.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="События не отмечены.";tagBox.append(p)}
     if(isToday&&dayTagPicker){const picker=document.createElement("div");picker.className="st-day-inline";picker.innerHTML='<b>Мои события</b><span>Добавляй или скрывай кнопки. Это не отметка дня.</span><div class="st-day-quick"></div>';tagBox.append(picker);const catalogWrite=(key,label,hide)=>{C.recordEvent("day_context_catalog_v1",{key,label,hidden:hide},false);window.dispatchEvent(new Event("setka:v34-sync-request"));dayRefresh()};for(const [key,label] of tags.values())chip(picker.querySelector(".st-day-quick"),(hidden.has(key)?"+ ":"− ")+label,()=>catalogWrite(key,label,!hidden.has(key)));custom(picker,"Своё событие",name=>{if(/^стресс$/i.test(name.trim())){const p=document.createElement("p");p.className="st-day-small";p.textContent="Стресс можно добавить в «Мои состояния».";picker.append(p);return}const existing=[...tags.values()].find(x=>x[1].toLowerCase()===name.toLowerCase());catalogWrite(existing?.[0]||C.id("daytag"),name,false)})}
-    if(isToday)mountTodayNoteEditor(b,retainedNote);else dayButton(b,"Заметки этого дня","Текстовые и голосовые записи",()=>{journalFilter="note";journalLimit=30;showDayJournal(false)});
+    mountDayNoteCards(b,r.notes,retainedNote?.querySelector("form")?.dataset.pendingNoteId);
+    if(isToday)mountTodayNoteEditor(b,retainedNote);
     const timeText=r.ms===0?"0 мин":r.ms<60000?"<1 мин":Math.floor(r.ms/60000)+" мин";
     const stats=document.createElement("div");stats.className="st-day-counter";stats.setAttribute("aria-label","Счётчики выбранного дня");
     const count=journalItems(d,r).filter(x=>["state","mood","event"].includes(x.kind)).length;
@@ -946,18 +963,27 @@
     };
     return form;
   }
+  function mountDayNoteCards(parent,notes,pendingId){
+    const list=document.createElement("div");list.className="st-day-note-cards";parent.append(list);
+    for(const n of chronologicalNotes(notes).reverse()){
+      if(pendingId&&String(n.id)===pendingId)continue;
+      const card=document.createElement("article");card.className="st-day-note-saved";const time=document.createElement("time");time.dateTime=n.observedAt||"";const date=new Date(n.observedAt);time.textContent=date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+date.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});const p=document.createElement("p");p.textContent=n.text||(n.noteType==="voice"?"Голосовая запись":"");card.append(time,p);list.append(card);
+    }
+    return list;
+  }
   function mountTodayNoteEditor(parent,retained){
     const slot=document.createElement("div");slot.className="st-day-note-slot";parent.append(slot);
     const panel=retained||document.createElement("div");panel.className="st-day-note-panel";panel.id="stTodayNotePanel";
     if(!retained)panel.hidden=true;
     const toggle=dayButton(slot,"Добавить заметку","",()=>{
       if(!panel.hidden){if(panel.querySelector("form")?.dataset.pendingNoteId)return;panel.querySelector("form")?.stopDictation?.();panel.hidden=true}
-      else{panel.hidden=false;if(!panel.querySelector("form"))mountNoteEditor(panel,{id:"stTodayNoteText",allowStates:false,onSaved:()=>{if(daySelected===dayKey(new Date()))dayRefresh()}})}
+      else{panel.hidden=false;if(!panel.querySelector("form"))mountNoteEditor(panel,{id:"stTodayNoteText",allowStates:false,onSaved:()=>{panel.hidden=true;if(daySelected===dayKey(new Date()))dayRefresh()}})}
       paint();
     });
     const empty=toggle.querySelector("span");empty?.remove();
-    const arrow=document.createElement("span");arrow.className="st-day-note-toggle-icon";toggle.append(arrow);toggle.setAttribute("aria-controls",panel.id);slot.append(panel);
-    function paint(){toggle.setAttribute("aria-expanded",String(!panel.hidden));arrow.innerHTML=dayIcon(panel.hidden?"M6 9l6 6 6-6":"M6 15l6-6 6 6")}
+    toggle.classList.add("st-day-note-toggle");
+    const icon=document.createElement("span");icon.className="st-day-note-toggle-icon";icon.innerHTML=dayIcon("M12 5v14M5 12h14");icon.setAttribute("aria-hidden","true");toggle.prepend(icon);toggle.setAttribute("aria-controls",panel.id);slot.append(panel);
+    function paint(){toggle.setAttribute("aria-expanded",String(!panel.hidden))}
     paint();
   }
   function showNotes(){
