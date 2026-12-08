@@ -320,9 +320,11 @@
     .st-day-history-time{background:#151515;border:1px solid #444;color:#eee;border-radius:10px;min-height:30px;min-width:0;max-width:90px;box-sizing:border-box;padding:4px 7px;font:inherit;color-scheme:dark}.st-day-page>.st-day-history-scope{justify-content:center;gap:5px;margin:0;min-width:0;width:100%;box-sizing:border-box;padding:0 2px;align-items:center}.st-day-history-scope button{white-space:nowrap;min-height:30px;padding:5px 8px}.st-day-history-scope>span{white-space:nowrap}
     .st-day-launch-host{--day-launch-width:82%;--day-launch-gap:6px;position:relative;display:grid;gap:7px;min-width:0;width:100%;justify-items:center}
     .st-day-launch-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--day-launch-gap);width:var(--day-launch-width);box-sizing:border-box;min-width:0;margin-top:3px}
+    .st-day-launch-pair.st-day-launch-single{grid-template-columns:minmax(0,1fr);gap:0}
     .st-day-page .st-day-launch-pair button{width:100%;height:52px;box-sizing:border-box;min-width:0;display:flex;justify-content:center;align-items:center;gap:0;border:0;border-radius:999px;background:#303030;color:#e4e4e4;padding:5px 12px;font:inherit;font-size:clamp(9.5px,2.7vw,11.5px);line-height:1.2;font-weight:600;text-align:center;white-space:normal;overflow:hidden}
     .st-day-launch-pair button .st-day-launch-content{display:flex;flex:0 1 auto;min-width:0;max-width:100%;align-items:center;justify-content:center;gap:6px}.st-day-launch-pair button .st-day-launch-content svg{width:13px;height:13px;flex:none;opacity:.86}.st-day-launch-pair button .st-day-launch-label{min-width:0;display:grid;gap:0;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center}.st-day-launch-pair button .st-day-launch-label>span{display:block;white-space:nowrap;line-height:1.2}@media(max-width:340px){.st-day-page .st-day-launch-pair button{padding-inline:8px;font-size:9.5px}.st-day-launch-pair button .st-day-launch-content{gap:4px}.st-day-launch-pair button .st-day-launch-content svg{width:11px;height:11px}}
     .st-day-page .st-day-launch-pair button[aria-pressed=true]{background:#eaeaea;color:#161616}
+    .st-day-page .st-day-launch-single button{font-size:clamp(11px,3.1vw,13px)}
     .st-day-launch-morph{position:absolute;top:3px;left:50%;transform:translateX(-50%);width:var(--day-launch-width);height:52px;pointer-events:none;z-index:3;overflow:visible}
     .st-day-launch-host.is-morphing .st-day-launch-pair,.st-day-launch-host.is-morphing>.st-day-action{opacity:0;pointer-events:none}
     .st-day-launch-host.is-morphing .st-day-launch-hint{opacity:0}
@@ -1517,7 +1519,8 @@
       edit.onclick=()=>{const pending=b.querySelector(".st-day-note-panel form")?.dataset.pendingNoteId;if(pending)return;dayEditDate=editingPast?null:daySelected;if(!editingPast){dayScopeModes.set(scopeKey(),"day");dayEditTimes.delete(scopeKey())}dayPeriodView=null;dayMoodFocus=null;dayMoodDraft=null;dayStateEdit=null;dayStatePicker=false;dayTagPicker=false;dayRefresh()};
       pair.append(back,edit);
     }else{
-      const btn=dayButton(launch,"Вернуться к сегодня","",returnToday,"primary");btn.classList.add("st-day-return-primary");btn.querySelector(".st-day-play").innerHTML=dayIcon("M4 12a8 8 0 1 1 2.4 5.7 M4 5v7h7");
+      const single=document.createElement("div");single.className="st-day-launch-pair st-day-launch-single";launch.append(single);
+      const btn=document.createElement("button");btn.type="button";btn.setAttribute("aria-label","Показать за сегодня");btn.innerHTML='<span class="st-day-launch-content">'+dayIcon("M4 12a8 8 0 1 1 2.4 5.7 M4 5v7h7")+'<span class="st-day-launch-label"><span>Показать за сегодня</span></span></span>';btn.onclick=returnToday;single.append(btn);
     }
     const kind=daySelected<today?"pair":isToday?"today":"future",oldKind=dayLaunchKind;dayLaunchKind=kind;
     if((oldKind==="today"&&kind==="pair")||(oldKind==="pair"&&kind==="today"))animateDayLaunch(launch,kind==="pair");
@@ -1603,7 +1606,7 @@
     }else{
       if(firstMood)row.remove();else{const empty=document.createElement("div");empty.className="st-day-mood-empty";empty.textContent="Настроение не отмечено";row.append(empty)}dayMoodFocus={day:moodDay,id:null,lastId:null};
     }
-    if(moods.length){const bar=document.createElement("div");bar.className="st-day-period-bar";const back=document.createElement("button");back.type="button";back.className="st-day-all-periods";back.textContent="Показать весь день";back.setAttribute("aria-pressed",String(!viewId));back.onclick=()=>{clearTimeout(periodTimer);periodTimer=0;if(viewId)switchPeriod(null);else if(moods[focused])switchPeriod(String(moods[focused].id))};bar.append(back);mood.append(bar)}
+    if(moods.length){const bar=document.createElement("div");bar.className="st-day-period-bar";const back=document.createElement("button");back.type="button";back.className="st-day-all-periods";back.textContent="Показать за весь день";back.setAttribute("aria-pressed",String(!viewId));back.onclick=()=>{clearTimeout(periodTimer);periodTimer=0;if(viewId)switchPeriod(null);else if(moods[focused])switchPeriod(String(moods[focused].id))};bar.append(back);mood.append(bar)}
     if(canWrite){
       const picker=document.createElement("div");picker.className="st-day-mood-picker"+(firstMood?" first-mood":"");picker.hidden=!pickerVisible;mood.append(picker);
       const choices=document.createElement("div");choices.className="st-day-moods";picker.append(choices);
