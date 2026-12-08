@@ -41,7 +41,14 @@ try{
   await card.getByRole('button',{name:'Настройки сквиша дня'}).click();
   const daySettings=page.getByRole('dialog',{name:'Настройки сквиша дня'});await daySettings.waitFor();
   assert.equal(await daySettings.locator('.st-day-guide-colors,.st-day-guide-flags').count(),0);
+  const preview=daySettings.locator('.st-day-guide-demo');const originalOrbits=await preview.locator('.st-footprint-layer').evaluateAll(els=>els.map(e=>e.outerHTML));const originalDots=await preview.locator('.st-day-mark-lit').evaluateAll(els=>els.map(e=>e.outerHTML));
+  await daySettings.getByRole('slider',{name:'Время дня в примере'}).fill('180');
+  assert.deepEqual(await preview.locator('.st-footprint-layer').evaluateAll(els=>els.map(e=>e.outerHTML)),originalOrbits);
+  assert.deepEqual(await preview.locator('.st-day-mark-lit').evaluateAll(els=>els.map(e=>e.outerHTML)),originalDots);
+  assert.equal(await daySettings.locator('.st-day-frame-preview-cell').count(),7);
   await daySettings.getByRole('button',{name:'Ледяной голубой'}).click();
+  await daySettings.getByRole('slider',{name:'Насыщенность кольца выбранного дня'}).fill('83');
+  assert.deepEqual(await preview.locator('.st-footprint-layer').evaluateAll(els=>els.map(e=>e.outerHTML)),originalOrbits);
   await daySettings.getByRole('slider',{name:'Насыщенность цветов сквиша дня'}).fill('37');
   // Force only preference localStorage writes to fail; IndexedDB must still persist them.
   await page.evaluate(()=>{const original=Storage.prototype.setItem;window.__restoreDayStorage=()=>Storage.prototype.setItem=original;Storage.prototype.setItem=function(k,v){if(String(k).includes('setka:day-squish-settings:v2'))throw new DOMException('Quota','QuotaExceededError');return original.call(this,k,v)}});
@@ -52,6 +59,7 @@ try{
   await card.getByRole('button',{name:'Настройки сквиша дня'}).click();
   await daySettings.waitFor();assert.equal(await daySettings.getByRole('slider',{name:'Насыщенность цветов сквиша дня'}).inputValue(),'37');
   assert.equal(await daySettings.getByRole('button',{name:'Ледяной голубой'}).getAttribute('aria-pressed'),'true');
+  assert.equal(await daySettings.getByRole('slider',{name:'Насыщенность кольца выбранного дня'}).inputValue(),'83');
   await daySettings.getByRole('button',{name:'Закрыть'}).click();
   await card.locator('.st-day-toggle').click();
   const selected=card.locator('.st-day-month-panel:not([aria-hidden]) button[data-day]').first();const selectedKey=await selected.getAttribute('data-day');await selected.click();

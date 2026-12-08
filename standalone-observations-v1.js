@@ -141,5 +141,13 @@
     const dateScale=d<=1?mix(1.45,.96,d):d<=2?mix(.96,.79,d-1):mix(.79,.66,Math.min(1,d-2));
     return {diameter,dateScale,ring,slot:Math.max(88,ring+10),emphasis:ease(Math.max(0,1-d))};
   }
-  root.SetkaObservationsV1=Object.freeze({dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
+  function dayFrameDisplayColor(hex,level=50){
+    if(!/^#[0-9a-f]{6}$/i.test(hex||''))return hex;
+    const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),v=Math.max(0,Math.min(100,Number(level)||0)),hi=Math.max(...rgb),lo=Math.min(...rgb);
+    if(v===50)return hex;
+    const gray=rgb.reduce((a,b)=>a+b,0)/3;
+    const out=v<50?rgb.map(x=>gray+(x-gray)*v/50):hi===lo?rgb:rgb.map(x=>x+((x-lo)/(hi-lo)*255-x)*(v-50)/50);
+    return '#'+out.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
+  }
+  root.SetkaObservationsV1=Object.freeze({dayFrameDisplayColor,dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
 })(globalThis);
