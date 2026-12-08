@@ -300,8 +300,14 @@
     .st-day-state-undo{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;font-size:10px;color:#aaa}
     .st-day-state-undo button{flex:none}
     .st-day-mood-picker{margin-top:6px;padding-top:9px;border-top:1px solid #292929}
+    .st-day-mood-picker.first-mood{margin-top:0;padding-top:0;border-top:0}
+    .st-day-mood-choice-cell{min-width:0;display:grid;justify-items:center;align-content:start;gap:5px;transition:opacity .18s ease}
+    .st-day-mood-choice-label{font-size:10px;line-height:1.15;color:#aaa;text-align:center;min-height:23px;max-width:100%;overflow-wrap:normal;cursor:pointer}
+    .st-day-mood-picker.committing .st-day-mood-choice-cell:not(:has(button.chosen)){opacity:0;pointer-events:none}
+    .st-day-mood-picker.committing .st-day-mood-choice-label{opacity:0;transition:opacity .18s}
+    @media(prefers-reduced-motion:reduce){.st-day-mood-choice-cell,.st-day-mood-choice-label{transition:none!important}}
     .st-day-page .st-day-mood-picker .st-day-moods{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-    .st-day-page .st-day-mood-picker .st-day-moods button{width:100%;height:auto;aspect-ratio:1;min-height:0;display:grid;place-items:center;font-size:25px;padding:0;background:#080808;border:1.5px solid var(--mood-choice);filter:none;opacity:1;box-shadow:none}
+    .st-day-page .st-day-mood-picker .st-day-moods button{width:100%;height:auto;aspect-ratio:1;min-height:0;display:grid;place-items:center;font-size:25px;padding:0;background:#080808;border:1.5px solid #555;filter:grayscale(1);opacity:1;box-shadow:none;transition:filter .16s,border-color .16s}
     .st-day-page .st-day-mood-picker .st-day-moods button.chosen{filter:none;opacity:1;background:#080808;border-color:var(--mood-choice);box-shadow:none}
     .st34-user-insight{border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:17px;margin:10px 0;background:#090909}
     .st34-user-insight h3{font-size:15px;margin:0 0 8px}.st34-user-insight p{font-size:12px;line-height:1.5;color:rgba(255,255,255,.58);margin:0}
@@ -755,6 +761,7 @@
   // Mood values remain the existing research scale, 1 (low) through 5 (high).
   const DAY_MOOD_COLORS=Object.freeze({1:"#ff435f",2:"#ff9655",3:"#f4d45d",4:"#4fd39a",5:"#c45cff"});
   const DAY_NEUTRAL="#eeeeee";
+  const DAY_MOOD_NAMES=Object.freeze(["Очень плохо","Плохо","Нейтрально","Хорошо","Отлично"]);
   function lastDayMood(row){const last=visibleDayMoods(row).at(-1);return last?.payload.value??null}
   function dayEventObservations(row){return [...window.SetkaObservationsV1.legacyDayEventObservations(row?.marks),...(row?.linkedEvents||[])].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))}
   function dayStateObservations(row){return window.SetkaObservationsV1.stateObservations({checkins:row?.checks||[],events:row?.marks||[]})}
@@ -941,10 +948,10 @@
     const sliders='<svg viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5h5m4 0h9M3 12h11m4 0h3M3 19h3m4 0h11M8 2v6M14 9v6M6 16v6"/></svg>';
     agreedBlock("Сквиш дня",'<p>У каждого дня свой уникальный узор, который создаётся из твоих отметок и времени, проведённого со сквишами.</p>'+preview(labeledSquish)+legendRow(ringArt,"Кольцо времени","Один оборот — 24 часа. Кольцо постепенно заполняется в течение суток, а его цвет отражает изменения твоего настроения. Белый цвет — настроение ещё не отмечено.")+legendRow(dotsArt,"Точки отметок","Показывают, в какие часы ты делаешь отметки. Несколько отметок за один час отображаются одной точкой. Цвет точки зависит от настроения.")+legendRow(dayFootprintSvg(orbitSample,styleId,1440,level,false,true),"Узор сквиша","Каждая минута со сквишами добавляет новый виток, сохраняя цвет твоего настроения в этот момент.")+'<h4 class="st-guide-subtitle">Как растёт сквиш дня</h4><div class="st-guide-growth">'+growth+'</div><p>Через 120 минут узор становится завершённым, но время со сквишами продолжает учитываться.</p>'+legendRow(sliders,"Твой стиль","В настройках можно выбрать форму узора, насыщенность цветов и цвет кольца."));
     agreedBlock("Начать сессию",'<div class="st-guide-play-only"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg></i>Начать сессию</div><p>Запускает сессию со сквишем.</p>');
-    const moodKey='<div class="st-guide-mood-key">'+[1,2,3,4,5].map((v,k)=>'<div style="--guide-mood:'+dayMoodColor(v)+'"><span class="st-guide-mood-orb"><span data-guide-face="'+v+'">'+face(v)+'</span></span><small>'+["Очень плохо","Плохо","Нейтрально","Хорошо","Отлично"][k]+'</small></div>').join("")+'</div>';
+    const moodKey='<div class="st-guide-mood-key">'+[1,2,3,4,5].map((v,k)=>'<div style="--guide-mood:'+dayMoodColor(v)+'"><span class="st-guide-mood-orb"><span data-guide-face="'+v+'">'+face(v)+'</span></span><small>'+DAY_MOOD_NAMES[k]+'</small></div>').join("")+'</div>';
     const moodHistory='<b>Как ты себя сейчас чувствуешь?</b><div class="st-day-mood-chronology" style="justify-content:center;align-items:center;gap:8px">'+[3,4,5].map((v,k)=>'<div class="st-day-mood-cell"><span class="st-day-mood-emoji" data-guide-face="'+v+'" style="color:'+dayMoodColor(v)+(k===2?';width:54px;height:54px':'')+'">'+face(v)+'</span><time>'+["12:45","15:20","17:15"][k]+'</time></div>').join("")+'<span class="st-day-mood-plus">+</span></div>';
     const plusArt='<svg viewBox="0 0 64 64" fill="none" stroke="#bbb" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="32" cy="32" r="18"/><path d="M24 32h16 M32 24v16"/></svg>';
-    agreedBlock("Эмодзи-сквиш",'<p>Выбирай эмодзи-сквиш, который отражает твоё настроение.</p>'+moodKey+'<p>У каждого настроения свой цвет, который отражается на сквише дня.</p>'+preview(moodHistory)+instruction(plusArt,"Отмечай настроение в течение дня столько раз, сколько хочется.")+'<p>Под каждым эмодзи-сквишем отображается время отметки. Листай отметки в обе стороны: центральный эмодзи-сквиш оживает, а остальные остаются неподвижными. Коснись любого цветного эмодзи в выборе, чтобы сразу записать настроение. Последнюю ручную отметку можно отменить.</p>');
+    agreedBlock("Эмодзи-сквиш",'<p>Выбирай эмодзи-сквиш, который отражает твоё настроение.</p>'+moodKey+'<p>У каждого настроения свой цвет, который отражается на сквише дня.</p>'+preview(moodHistory)+instruction(plusArt,"Отмечай настроение в течение дня столько раз, сколько хочется.")+'<p>Под каждым эмодзи-сквишем отображается время отметки. Листай отметки в обе стороны: центральный эмодзи-сквиш оживает, а остальные остаются неподвижными. В начале дня и через «+» доступны пять неподвижных серых эмодзи с подписями. Коснись любого, чтобы сразу записать настроение: он приобретёт цвет и оживёт в хронологии. Там под эмодзи остаётся только время. Последнюю ручную отметку можно отменить.</p>');
     block("Мои состояния",'<div class="st-day-split-grid"><div class="st-day-split-row"><div class="st-day-split chosen">'+dayStateOrbit(arts[1],3)+'<span>Напряжение</span><span class="st-day-split-edit">6</span></div><div class="st-day-split">'+dayStateOrbit("M20 15a8 8 0 0 1-11-11 9 9 0 1 0 11 11",0)+'<span>Трудно заснуть</span><span class="st-day-split-edit">⊙</span></div></div></div><div>Напряжение · 6/10</div><div class="st-guide-slider"></div><div class="st-guide-scores"><span>Слабо</span><span>Очень сильно</span></div><div class="st-guide-filters"><span>Без оценки</span><span>Отметить</span><span>+ Своё состояние</span></div>','<p>Нажми на название состояния, чтобы отметить его; каждое повторное нажатие добавляет отдельное наблюдение. Каждая точка вокруг значка — одна отметка за день. После шести точки становятся плотнее. Маленькая кнопка справа открывает шкалу от 0 до 10. Можно указать силу ощущения или оставить отметку без оценки. Последнюю случайную отметку можно отменить. Через «+» добавляй свои состояния или выбирай из списка.</p>');
     const tags=DAY_TAGS.slice(0,6);
     block("Что было сегодня?",'<div class="st-day-tags">'+tags.map((t,k)=>'<span class="'+(k===0||k===2?'chosen':'')+'">'+dayStateOrbit(t[2],k===0?3:k===2?1:0)+esc(t[1])+'</span>').join("")+'</div><div class="st-guide-filters"><span>Отменить</span><span>+ Своё событие</span></div>','<p>Отмечай события дня: работу, прогулку, отдых, занятия и другие дела. Каждое касание записывает отдельное событие. Каждая точка вокруг значка — одна отметка за день; после шести точки уплотняются. Последнюю быструю отметку можно отменить. Через «+» добавляй свои события в список.</p>');
@@ -1199,7 +1206,7 @@
     mood.classList.add("st-day-mood-card");
     const row=document.createElement("div");row.className="st-day-mood-row"+(isToday?"":" readonly");mood.append(row);
     const faces=document.createElement("div");faces.className="st-day-moods st-day-mood-track";faces.setAttribute("aria-label","Отметки настроения за день");
-    const names=["Очень тяжело","Не очень","Нейтрально","Хорошо","Отлично"];
+    const names=DAY_MOOD_NAMES;
     const timeOf=e=>Number.isFinite(e.payload.localOffsetMinutes)?new Date(Date.parse(e.wallAt)+e.payload.localOffsetMinutes*60000).toISOString().slice(11,16):new Date(e.wallAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
     const cells=[],buttons=[];
     const previous=dayMoodFocus?.day===moodDay?dayMoodFocus:null;
@@ -1207,7 +1214,8 @@
     const newMark=!!previous&&previous.lastId!==latestId&&moods.some(e=>e.id===previous.lastId)&&!!latestId;
     let focused=moods.findIndex(e=>e.id===(newMark?previous.lastId:previous?.id));
     if(focused<0)focused=moods.length-1;
-    let pickerVisible=isToday&&dayMoodDraft?.day===moodDay;
+    const firstMood=isToday&&!moods.length;
+    let pickerVisible=isToday&&(firstMood||dayMoodDraft?.day===moodDay);
     // Continuous scale follows the actual scroll position, not a discrete selected class.
     function paintMoodPosition(position){
       cells.forEach((cell,i)=>{
@@ -1250,36 +1258,57 @@
       faces.addEventListener("pointerup",endDrag);faces.addEventListener("pointercancel",endDrag);faces.addEventListener("lostpointercapture",endDrag);faces.addEventListener("pointerleave",ev=>{if(drag&&!drag.moved)endDrag(ev)});
       if(newMark)requestAnimationFrame(()=>requestAnimationFrame(()=>scrollToMood(moods.length-1,true)));
     }else{
-      const empty=document.createElement("div");empty.className="st-day-mood-empty";empty.textContent="Настроение не отмечено";row.append(empty);if(add)row.append(add);dayMoodFocus={day:moodDay,id:null,lastId:null};
+      if(firstMood)row.remove();else{const empty=document.createElement("div");empty.className="st-day-mood-empty";empty.textContent="Настроение не отмечено";row.append(empty)}dayMoodFocus={day:moodDay,id:null,lastId:null};
     }
     if(isToday){
-      const picker=document.createElement("div");picker.className="st-day-mood-picker";picker.hidden=dayMoodDraft?.day!==moodDay;mood.append(picker);
+      const picker=document.createElement("div");picker.className="st-day-mood-picker"+(firstMood?" first-mood":"");picker.hidden=!pickerVisible;mood.append(picker);
       const choices=document.createElement("div");choices.className="st-day-moods";picker.append(choices);
       const actions=document.createElement("div");actions.className="st-day-mood-actions";mood.append(actions);
       const undo=document.createElement("button");undo.type="button";undo.className="st-day-chip";undo.textContent="Отменить последнюю отметку";actions.append(undo);
       const latestManual=moods.findLast(e=>!e.projection);
-      undo.disabled=!latestManual;actions.hidden=!latestManual&&!pickerVisible;
+      undo.disabled=!latestManual;actions.hidden=!latestManual;
       let saving=false;
       const paintPicker=()=>{
         pickerVisible=!picker.hidden;add.setAttribute("aria-expanded",String(pickerVisible));
-        actions.hidden=!latestManual&&!pickerVisible;
-        if(pickerVisible)for(const btn of choices.children){
+        actions.hidden=!latestManual;
+        if(pickerVisible)for(const btn of choices.querySelectorAll("button[data-value]")){
           if(btn.querySelector("canvas"))continue;
           const canvas=window.SETKA_MOOD_SQUISH?.staticFace(Number(btn.dataset.value));
           if(canvas){canvas.className="st-day-squish-face";canvas.setAttribute("aria-hidden","true");btn.append(canvas);btn.querySelector(".st-day-native-face").hidden=true}
         }
       };
-      const closePicker=()=>{dayMoodDraft=null;picker.hidden=true;paintPicker()};
-      async function saveMood(value){
+      const closePicker=()=>{dayMoodDraft=null;picker.hidden=!firstMood;paintPicker()};
+      async function saveMood(value,btn){
         if(saving||daySelected!==moodDay)return;saving=true;
-        dayMoodDraft=null;picker.hidden=true;paintPicker();
+        const sourceRect=btn.getBoundingClientRect();
         const event=dayRecord("day_mood_v1",{value,confirmed:true,selected:true});
         if(!event){saving=false;return}
-        if(daySelected===moodDay)dayRefresh();
+        dayMoodDraft=null;
+        btn.classList.add("chosen");picker.classList.add("committing");
+        for(const choice of choices.querySelectorAll("button"))choice.disabled=true;
+        if(firstMood)window.SETKA_MOOD_SQUISH?.update(choices,value,{live:true,day:moodDay,activeId:null});
+        const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        if(!reduced)await new Promise(resolve=>setTimeout(resolve,180));
+        if(daySelected===moodDay&&mood.isConnected){
+          dayRefresh();
+          if(firstMood&&!reduced){
+            const target=document.querySelector(".st-day-mood-track button.chosen");
+            if(target&&target.dataset.moodId===String(event.id)&&target.animate){
+              const dst=target.getBoundingClientRect(),cell=target.closest(".st-day-mood-cell");
+              if(dst.width>0&&sourceRect.width>0&&cell)cell.animate([{transform:"translate("+(sourceRect.left+sourceRect.width/2-dst.left-dst.width/2)+"px,"+(sourceRect.top+sourceRect.height/2-dst.top-dst.height/2)+"px) scale("+sourceRect.width/dst.width+")"},{transform:"translate(0,0) scale(1)"}],{duration:300,easing:"cubic-bezier(.2,.7,.2,1)"});
+            }
+          }
+        }
         if(C.whenSaved&&!await C.whenSaved())C.inlineStatus(document.querySelector(".st-day-mood-card")||mood,"Не удалось подтвердить сохранение.","error");
       }
-      for(const [v] of C.FACES.slice().sort((a,b)=>a[0]-b[0])){const btn=document.createElement("button");btn.type="button";btn.dataset.value=String(v);btn.style.setProperty("--mood-choice",dayMoodColor(v));btn.setAttribute("aria-label",names[v-1]);const native=document.createElement("span");native.className="st-day-native-face";native.textContent=face(v);btn.append(native);btn.onclick=()=>saveMood(v);choices.append(btn)}
-      add.onclick=()=>{if(blockClick||saving)return;if(!picker.hidden){closePicker();return}dayMoodDraft={day:moodDay};picker.hidden=false;paintPicker()};
+      for(const [v] of C.FACES.slice().sort((a,b)=>a[0]-b[0])){
+        const cell=document.createElement("div");cell.className="st-day-mood-choice-cell";
+        const btn=document.createElement("button");btn.type="button";btn.dataset.value=String(v);btn.style.setProperty("--mood-choice",dayMoodColor(v));btn.setAttribute("aria-label",names[v-1]);
+        const native=document.createElement("span");native.className="st-day-native-face";native.textContent=face(v);btn.append(native);
+        const label=document.createElement("span");label.className="st-day-mood-choice-label";label.textContent=names[v-1];label.setAttribute("aria-hidden","true");
+        btn.onclick=()=>saveMood(v,btn);label.onclick=()=>{if(!btn.disabled)btn.click()};cell.append(btn,label);choices.append(cell)
+      }
+      add.onclick=()=>{if(blockClick||saving||firstMood)return;if(!picker.hidden){closePicker();return}dayMoodDraft={day:moodDay};picker.hidden=false;paintPicker()};
       undo.onclick=async()=>{if(saving||daySelected!==moodDay)return;const target=visibleDayMoods(dayRows(C.getData()).get(moodDay)).findLast(e=>!e.projection);if(!target)return;saving=true;dayMoodFocus=null;const saved=await deleteJournalItem({kind:"mood",ids:[target.id]},mood,moodDay);if(saved&&daySelected===moodDay)dayRefresh();else saving=false};
       paintPicker();
     }
