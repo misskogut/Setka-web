@@ -81,8 +81,14 @@
       .st-day-page .st-day-carousel-lane .st-day-date.center-focus .st-day-orbit{--footprint-bg:color-mix(in srgb,#080808 calc(var(--day-emphasis,0)*100%),#1b1b1b)}
     }
     .st-footprint-layer{transform-origin:0px 0px;transform-box:view-box}
+    .st-day-zoom-overlay{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;touch-action:none;overscroll-behavior:contain;outline:none;cursor:zoom-out;-webkit-tap-highlight-color:transparent}
+    .st-day-zoom-shade{position:absolute;inset:0;background:rgba(0,0,0,.88);pointer-events:none}
+    .st-day-zoom-visual{position:fixed;left:50%;top:50%;width:min(86vw,76vh,520px);aspect-ratio:1;box-sizing:border-box;border-radius:50%;background:#080808;display:grid;place-items:center;overflow:hidden;transform-origin:center;will-change:transform;pointer-events:none;--footprint-bg:#080808}
+    .st-day-zoom-visual>svg{display:block;width:100%;height:100%;max-width:none;max-height:none}
+    .st-day-zoom-visual svg .st-day-mark-lit{filter:drop-shadow(0 0 1.5px currentColor)}
+    .st-day-carousel-lane .center-focus .st-day-orbit{cursor:zoom-in}
     @keyframes st-footprint-turn{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-    :is(.st-day-carousel-lane .center-focus .st-day-orbit,.st-day-guide-date.is-focus .st-day-guide-glyph,.st-day-guide-demo .st-day-guide-glyph) .st-footprint-layer{animation:st-footprint-turn var(--footprint-period,32s) linear infinite;animation-direction:var(--footprint-direction,normal)}
+    :is(.st-day-carousel-lane .center-focus .st-day-orbit,.st-day-guide-date.is-focus .st-day-guide-glyph,.st-day-guide-demo .st-day-guide-glyph,.st-day-zoom-visual) .st-footprint-layer{animation:st-footprint-turn var(--footprint-period,32s) linear infinite;animation-direction:var(--footprint-direction,normal)}
     #st34Layer:has(+ #st34InfoOverlay) .st-footprint-layer{animation-play-state:paused}
     @media(prefers-reduced-motion:reduce){.st-footprint-layer{animation:none!important}}
     .st-day-guide-styles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;min-width:0}
@@ -889,6 +895,57 @@
     draw()
   }
   function dayRecord(type,payload){const recorded=C.recordEvent(type,{...payload,day:daySelected,localOffsetMinutes:C.localOffset(),...(type==="day_mood_v1"?{sessionId:C.getActiveSession()?.id||null}:{})},type==="day_mood_v1");window.dispatchEvent(new Event("setka:v34-sync-request"));return recorded}
+  let dayZoom=null;
+  // The selected calendar SVG is temporarily reparented, rather than
+  // redrawn. Its gradients, paths, data and live rotation remain identical.
+  function openDayZoom(btn){
+    if(dayZoom||!btn?.isConnected)return;
+    const source=btn.querySelector(".st-day-orbit"),svg=source?.querySelector("svg");
+    if(!source||!svg)return;
+    const start=source.getBoundingClientRect();if(start.width<=0||start.height<=0)return;
+    const layer=document.getElementById("st34Layer"),oldInert=layer?.inert||false,previousFocus=document.activeElement;
+    const overlay=document.createElement("div");overlay.className="st-day-zoom-overlay";overlay.tabIndex=0;overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Сквиш дня. Коснись экрана, чтобы закрыть.");
+    const shade=document.createElement("div");shade.className="st-day-zoom-shade";
+    const visual=document.createElement("div");visual.className="st-day-zoom-visual";
+    const computed=getComputedStyle(source),brightness=getComputedStyle(svg).filter,originalFilter=svg.style.filter,sourceVisibility=source.style.visibility;
+    visual.style.background=computed.backgroundColor;visual.style.setProperty("--footprint-bg",computed.getPropertyValue("--footprint-bg").trim()||"#080808");visual.style.color=computed.color;
+    // Preserve rotation phase across a change of DOM parent on every layer.
+    const phases=()=>Array.from(svg.querySelectorAll(".st-footprint-layer"),g=>g.getAnimations?.().map(a=>a.currentTime)||[]);
+    const restorePhases=times=>{svg.getBoundingClientRect();Array.from(svg.querySelectorAll(".st-footprint-layer")).forEach((g,i)=>g.getAnimations?.().forEach((a,j)=>{if(times[i]?.[j]!=null)try{a.currentTime=times[i][j]}catch(_){}}))};
+    const phase=phases();overlay.append(shade,visual);document.body.append(overlay);visual.append(svg);svg.style.filter=brightness;restorePhases(phase);source.style.visibility="hidden";
+    if(layer)layer.inert=true;
+    const full="translate(-50%,-50%) scale(1)";
+    visual.style.transform=full;shade.style.opacity="1";
+    const originTransform=rect=>{const target=visual.offsetWidth;return "translate(calc(-50% + "+(rect.left+rect.width/2-window.innerWidth/2)+"px),calc(-50% + "+(rect.top+rect.height/2-window.innerHeight/2)+"px)) scale("+rect.width/Math.max(1,target)+")"};
+    const small=originTransform(start);
+    const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    let motion=null,dim=null,closing=false,finished=false;
+    const timing={duration:360,easing:"cubic-bezier(.22,.75,.20,1)",fill:"both"};
+    function cleanup(restoreFocus=true){
+      if(finished)return;finished=true;motion?.cancel();dim?.cancel();
+      const p=phases();svg.style.filter=originalFilter;
+      if(source.isConnected){source.append(svg);source.style.visibility=sourceVisibility;restorePhases(p)}
+      overlay.remove();document.removeEventListener("keydown",key,true);window.removeEventListener("resize",resize);if(layer)layer.inert=oldInert;
+      if(dayZoom?.overlay===overlay)dayZoom=null;
+      if(restoreFocus&&btn.isConnected){const el=previousFocus?.isConnected&&layer?.contains(previousFocus)?previousFocus:btn;el.focus?.({preventScroll:true})}
+    }
+    function close(){
+      if(closing||finished)return;closing=true;
+      if(reduced||!visual.animate||!source.isConnected){cleanup();return}
+      const from=getComputedStyle(visual).transform,opacity=getComputedStyle(shade).opacity;
+      motion?.cancel();dim?.cancel();
+      const end=originTransform(source.getBoundingClientRect());
+      motion=visual.animate([{transform:from},{transform:end}],timing);
+      dim=shade.animate([{opacity},{opacity:0}],timing);
+      motion.finished.then(()=>cleanup(),()=>{});
+    }
+    function key(e){if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close()}else if(e.key==="Tab"){e.preventDefault();overlay.focus({preventScroll:true})}}
+    function resize(){cleanup()}
+    dayZoom={overlay,svg,day:btn.dataset.day,cleanup};
+    overlay.addEventListener("click",close);document.addEventListener("keydown",key,true);window.addEventListener("resize",resize);
+    overlay.focus({preventScroll:true});
+    if(!reduced&&visual.animate){motion=visual.animate([{transform:small},{transform:full}],timing);dim=shade.animate([{opacity:0},{opacity:1}],timing)}
+  }
   function dayRefresh(){const wrap=document.querySelector("#st34Layer #stBody")?.parentElement,top=wrap?.scrollTop||0;showToday(true);if(wrap)wrap.scrollTop=top}
   function daySection(parent,title,html=""){const el=document.createElement("section");el.className="st-day-card";el.innerHTML='<h3>'+esc(title)+'</h3>'+html;parent.appendChild(el);return el}
   function dayButton(parent,title,sub,fn,cls=""){const btn=action(parent,title,sub,fn);btn.type="button";btn.classList.add("st-day-action");if(cls)btn.classList.add(cls);if(cls==="primary"){const subtitle=btn.querySelector("span");subtitle?.remove();const icon=document.createElement("span");icon.className="st-day-play";icon.innerHTML=dayIcon("M9 5l11 7-11 7z");btn.prepend(icon);if(sub){const hint=document.createElement("p");hint.className="st-day-launch-hint";hint.textContent=sub;btn.after(hint)}}return btn}
@@ -1121,6 +1178,7 @@
     header.sync();
   }
   function showToday(refresh=false){
+    dayZoom?.cleanup(false);
     clearInterval(dayClockTimer);dayClockTimer=0;
     C.setNav("today");const d=C.getData(),s=current(),now=new Date(),today=dayKey(now);
     if(!daySelected)daySelected=today;if(!dayMonth)dayMonth=new Date(now.getFullYear(),now.getMonth(),1);
@@ -1148,6 +1206,7 @@
         const frame=btn.querySelector(".st-day-clock-frame");if(!frame)continue;
         const elapsed=dayElapsed(actual,now);frame.innerHTML=dayClockArt(footprint(actual),elapsed);frame.dataset.elapsed=String(elapsed);
       }
+      if(dayZoom?.day===actual){const frame=dayZoom.svg.querySelector(".st-day-clock-frame");if(frame){const elapsed=dayElapsed(actual,now);frame.innerHTML=dayClockArt(footprint(actual),elapsed);frame.dataset.elapsed=String(elapsed)}}
       // Newly mounted carousel dates should start with the latest clock on their next paint.
       footprintCache.delete(actual);
     },15000);
@@ -1219,7 +1278,7 @@
       viewport.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.mode&&Math.max(Math.abs(dx),Math.abs(dy))>7){drag.mode=Math.abs(dx)>Math.abs(dy)*1.2?"h":"v";if(drag.mode==="h"){suppress=true;try{viewport.setPointerCapture(e.pointerId)}catch(_){}}}if(drag.mode!=="h")return;if(e.cancelable)e.preventDefault();const delta=e.clientX-drag.lastX,dt=Math.max(1,e.timeStamp-drag.lastT);position-=delta/cell();drag.v=.28*drag.v+.72*(-delta/cell()/dt);drag.lastX=e.clientX;drag.lastT=e.timeStamp;paint()});
       viewport.addEventListener("pointerup",e=>{if(!drag||drag.id!==e.pointerId)return;const g=drag;drag=null;if(g.mode==="h")settle(e.timeStamp-g.lastT<100?g.v:0);else if(g.mode==="v")settle(0)});
       viewport.addEventListener("pointercancel",()=>{drag=null;settle(0)});
-      viewport.addEventListener("click",e=>{if(suppress||mode!=="idle"){e.preventDefault();return}const btn=e.target.closest?.("button[data-day]");if(btn)animateTo(btn.dataset.day)});
+      viewport.addEventListener("click",e=>{if(suppress||mode!=="idle"){e.preventDefault();return}const btn=e.target.closest?.("button[data-day]");if(!btn)return;if(btn.dataset.day===daySelected&&btn.classList.contains("center-focus")&&Math.abs(position)<.002){openDayZoom(btn);return}animateTo(btn.dataset.day)});
       viewport.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();go(Math.round(position)+(e.key==="ArrowLeft"?-1:1))}});
       viewport.addEventListener("wheel",e=>{if(Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();go(Math.round(position)+Math.sign(e.deltaX))},{passive:false});
     }
