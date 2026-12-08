@@ -973,7 +973,7 @@
     const groups=document.createElement("div");groups.className="st-note-mark-groups";const description=document.createElement("div");description.className="st-note-mark-description";description.hidden=true;description.setAttribute("role","status");
     function group(values,event){if(!values.length)return;const g=document.createElement("div");g.className="st-note-mark-group";groups.append(g);
       for(const x of values){const name=String(event?x.label||"Событие":x.name),path=event?(DAY_TAGS.find(t=>t[0]===x.key)?.[2]||"M12 4v16 M4 12h16"):(C.personalStateArt?.(name)?.[1]||"M3 12h4l3-6 4 12 3-6h4"),rated=!event&&Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10;
-        const btn=document.createElement("button");btn.type="button";btn.className="st-note-mark"+(event?" event":"");btn.setAttribute("aria-expanded","false");const label=name+(rated?" · "+x.intensity+"/10":"");btn.setAttribute("aria-label",label);btn.innerHTML=dayIcon(path)+(rated?"<small>"+x.intensity+"</small>":"");btn.onclick=()=>{const open=btn.getAttribute("aria-expanded")!=="true";for(const b of groups.querySelectorAll("button"))b.setAttribute("aria-expanded","false");btn.setAttribute("aria-expanded",String(open));description.hidden=!open;description.textContent=open?label:""};g.append(btn)
+        const btn=document.createElement("button");btn.type="button";btn.className="st-note-mark"+(event?" event":"");btn.setAttribute("aria-expanded","false");const label=name+(rated?" · "+x.intensity+"/10":"");btn.setAttribute("aria-label",label);if(event&&x.symbol){const symbol=document.createElement("span");symbol.textContent=String(x.symbol).slice(0,4);symbol.style.fontSize="20px";btn.append(symbol)}else btn.innerHTML=dayIcon(path);if(rated){const val=document.createElement("small");val.textContent=String(x.intensity);btn.append(val)}btn.onclick=()=>{const open=btn.getAttribute("aria-expanded")!=="true";for(const b of groups.querySelectorAll("button"))b.setAttribute("aria-expanded","false");btn.setAttribute("aria-expanded",String(open));description.hidden=!open;description.textContent=open?label:""};g.append(btn)
       }
     }
     group(states,false);group(events,true);parent.append(groups,description);
@@ -1213,6 +1213,14 @@
     }
     else if(title==="Журнал дня")showDayJournal(false);
   });
+  // Cycle context is private unless the existing ALMA consent permits sharing.
+  C.saveCycleNote=async ({text,day,lotus,events,mood})=>{
+    if(!window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing)return false;
+    text=String(text||"").trim().slice(0,5000);if(!text||!/^\d{4}-\d{2}-\d{2}$/.test(day)||![1,3,5,7].includes(lotus?.petals)||!["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(lotus.color)||!Number.isInteger(lotus.day)||lotus.day<1||lotus.day>400)return false;
+    const d=C.getData(),now=new Date().toISOString(),r=dayRows(d).get(day),states=[...activeDayStates(r)].filter(([,x])=>x.selected).map(([id,x])=>({id,name:(d.symptoms||[]).find(s=>s.id===id)?.name||x.label||"Состояние",intensity:x.intensity??null}));
+    const n={id:C.id("note"),noteType:"text",text,observedAt:now,updatedAt:now,localOffsetMinutes:C.localOffset(),phase:"standalone",sessionId:null,sourceType:"personal_note",patternId:null,config:null,frame:null,state:null,noteContextV1:{version:1,kind:"cycle",day,lotus:{day:lotus.day,petals:lotus.petals,color:lotus.color},mood:[1,2,3,4,5].includes(mood)?mood:null,states,events:(Array.isArray(events)?events:[]).slice(0,100).map(x=>({key:"cycle:"+String(x.label||"").slice(0,100),label:String(x.label||"").slice(0,100),symbol:String(x.icon||"✦").slice(0,4)}))}};
+    d.notes.push(n);C.save();if(C.whenSaved&&!await C.whenSaved()){d.notes=d.notes.filter(x=>x.id!==n.id);C.save();return false}C.recordEvent("note_create",{noteId:n.id,noteType:"text"},false);window.dispatchEvent(new Event("setka:v34-sync-request"));return true
+  };
   C.showNotes=showNotes;
   C.refreshNotesFeed=refreshNotesFeed;
   C.showSessions=showSessions;

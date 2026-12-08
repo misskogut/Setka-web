@@ -51,7 +51,7 @@
     return {
       version:d.version||40,createdAt:d.createdAt||null,
       sessions:Array.isArray(d.sessions)?d.sessions:[],
-      notes:Array.isArray(d.notes)?d.notes:[],
+      notes:(Array.isArray(d.notes)?d.notes:[]).filter(n=>n.noteContextV1?.kind!=="cycle"||window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing===true),
       symptoms:Array.isArray(d.symptoms)?d.symptoms:[],
       checkins:Array.isArray(d.checkins)?d.checkins:[],
       events:(Array.isArray(d.events)?d.events:[]).filter(e=>!(["ui_snapshot"].includes(e.type)||e.payload?.replayCapture)||window.__SETKA_TESTER_CABINET_V40__?.state?.()?.consented===true),
