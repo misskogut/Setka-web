@@ -65,9 +65,9 @@
     .st-day-page .st-day-calendar:has(.st-day-carousel){overflow:visible;padding-left:0;padding-right:0;min-width:0}
     .st-day-page .st-day-calendar:has(.st-day-carousel) .st-day-month{padding:0 2px}
     .st-day-page .st-day-carousel{width:calc(100% + 20px);margin-inline:-10px;padding:0 0 9px;min-width:0;--calendar-dot:34px;--calendar-focus:64px}
-    .st-day-carousel-viewport{position:relative;padding:4px 0 5px;overflow:hidden}
-    .st-day-carousel-center{position:absolute;z-index:3;top:calc(24px + var(--calendar-half-slot,46px));left:50%;width:var(--calendar-focus);aspect-ratio:1;border:1.5px solid var(--calendar-frame,#d6e2ed);box-sizing:border-box;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
-    .st-day-carousel-lane{position:relative;width:100%;height:calc(var(--calendar-slot,92px) + 52px);transform:none!important;display:block;will-change:auto}.st-day-carousel-lane .st-day-date{position:absolute;top:0;left:50%;width:var(--day-hit-width,34px);grid-template-rows:15px var(--calendar-slot,92px) 27px;gap:5px;transform:translate3d(calc(-50% + var(--day-x,0px)),0,0);z-index:var(--day-z,0);visibility:var(--day-visible,visible)}
+    .st-day-carousel-viewport{position:relative;padding:4px 0 5px;overflow:hidden;isolation:isolate}
+    .st-day-carousel-center{position:absolute;z-index:20;top:calc(24px + var(--calendar-half-slot,46px));left:50%;width:var(--calendar-focus);aspect-ratio:1;border:1.5px solid var(--calendar-frame,#d6e2ed);box-sizing:border-box;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;background:transparent;opacity:1;filter:none;mix-blend-mode:normal;transition:none}
+    .st-day-carousel-lane{position:relative;z-index:0;isolation:isolate;width:100%;height:calc(var(--calendar-slot,92px) + 52px);transform:none!important;display:block;will-change:auto}.st-day-carousel-lane .st-day-date{position:absolute;top:0;left:50%;width:var(--day-hit-width,34px);grid-template-rows:15px var(--calendar-slot,92px) 27px;gap:5px;transform:translate3d(calc(-50% + var(--day-x,0px)),0,0);z-index:var(--day-z,0);visibility:var(--day-visible,visible)}
     .st-day-carousel-lane .st-day-orbit-slot{height:var(--calendar-slot,92px)}
     .st-day-carousel-lane .st-day-date-number{transform:scale(var(--day-number-scale,1));transform-origin:center;font-weight:500}
     .st-day-page .st-day-carousel-lane .st-day-date.has-footprint .st-day-orbit svg{filter:brightness(calc(1 + .32*var(--day-emphasis,0)))}
@@ -1102,7 +1102,7 @@
       viewport.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();moveMonth(e.key==="ArrowLeft"?-1:1)}});
     }else{
       const track=document.createElement("div");track.className="st-day-calendar-track st-day-carousel";track.innerHTML='<span class="st-day-side-hint left" aria-hidden="true">‹</span><div class="st-day-carousel-viewport" role="group" tabindex="0" aria-label="Даты. Листай влево и вправо"></div><span class="st-day-side-hint right" aria-hidden="true">›</span>';calendar.append(track);
-      const viewport=track.querySelector(".st-day-carousel-viewport"),lane=document.createElement("div"),ring=document.createElement("span");lane.className="st-day-carousel-lane";ring.className="st-day-carousel-center";ring.setAttribute("aria-hidden","true");viewport.append(lane,ring);
+      const viewport=track.querySelector(".st-day-carousel-viewport"),lane=document.createElement("div"),ring=document.createElement("span");lane.className="st-day-carousel-lane";ring.className="st-day-carousel-center";ring.setAttribute("aria-hidden","true");ring.style.setProperty("--calendar-frame",displayDayFrameColor());viewport.append(lane,ring);
       const origin=daySelected,cell=()=>Math.max(1,viewport.clientWidth/7);let position=0,velocity=0,mode="idle",frame=0,lastFrame=0,drag=null,suppress=false,windowCenter=null;
       const nodes=new Map(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
       function paint(){
@@ -1112,7 +1112,6 @@
           for(const [i,btn] of nodes)if(!wanted.has(i)){btn.remove();nodes.delete(i)}
           for(let i=center-6;i<=center+6;i++)lane.append(nodes.get(i));windowCenter=center;
           const date=dayDate(offsetDay(origin,center));calendar.querySelector(".st-day-month>span").textContent=date.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});toggle.textContent=date.toLocaleDateString("ru-RU",{month:"long"})+" ⌄";
-          ring.style.setProperty("--calendar-frame",displayDayFrameColor());
           for(const [i,btn] of nodes){btn.classList.toggle("center-focus",i===center);btn.tabIndex=i===center?0:-1}
         }
         const w=cell(),geometry=window.SetkaObservationsV1.dayCarouselGeometry,centerShape=geometry(w,0);

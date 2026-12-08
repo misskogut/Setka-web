@@ -50,6 +50,17 @@ try{
   const gripRect=await grip.boundingBox();await page.mouse.move(gripRect.x+gripRect.width/2,gripRect.y+gripRect.height/2);await page.mouse.down();await page.mouse.move(gripRect.x+gripRect.width/2,gripRect.y+gripRect.height/2+110,{steps:8});await page.mouse.up();
   assert.ok(Math.abs((await fixedHeader.boundingBox()).y-topBefore)<1);
   await grip.press('End');await card.locator('.st-wrap').evaluate(el=>el.scrollTop=0);
+  // Test the ring while dates overlap it in both directions, not just when snapped.
+  const ring=card.locator('.st-day-carousel-center'),calendarViewport=card.locator('.st-day-carousel-viewport');
+  const readRing=()=>ring.evaluate(el=>{const c=getComputedStyle(el),r=el.getBoundingClientRect(),lane=el.previousElementSibling;return {x:r.x,y:r.y,w:r.width,h:r.height,color:c.borderTopColor,opacity:c.opacity,z:Number(c.zIndex),laneZ:Number(getComputedStyle(lane).zIndex),laneIsolation:getComputedStyle(lane).isolation,filter:c.filter,pointer:c.pointerEvents}});
+  const baseline=await readRing();assert.equal(baseline.opacity,'1');assert.equal(baseline.laneIsolation,'isolate');assert.equal(baseline.filter,'none');assert.equal(baseline.pointer,'none');assert.ok(baseline.z>baseline.laneZ);
+  for(const direction of [-1,1]){
+    const v=await calendarViewport.boundingBox(),x=v.x+v.width/2,y=baseline.y+baseline.h/2;
+    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+direction*v.width/7*.40,y,{steps:6});
+    assert.deepEqual(await readRing(),baseline);
+    assert.ok(await ring.evaluate(el=>{const r=el.getBoundingClientRect();el.style.pointerEvents='auto';try{for(const sign of [-1,1]){const x=r.x+r.width/2+sign*(r.width/2-1),y=r.y+r.height/2;const stack=document.elementsFromPoint(x,y);const date=stack.find(e=>e.closest('.st-day-carousel-lane'));if(date&&stack.indexOf(el)>stack.indexOf(date))return false}return true}finally{el.style.removeProperty('pointer-events')}}));
+    await sleep(150);await page.mouse.up();await sleep(400);assert.deepEqual(await readRing(),baseline);
+  }
   await page.getByRole('button',{name:'Информация о вкладке Сегодня'}).click();
   const guide=page.getByRole('dialog',{name:'Информация о вкладке Сегодня'});await guide.waitFor();
   assert.deepEqual(await guide.locator('.st-guide-block h3').allTextContents(),['Календарь','Сквиш дня','Начать сессию','Эмодзи-сквиш','Мои состояния','Что было сегодня?','Заметки','Итоги дня','Пульс','Журнал дня','Что ты узнаёшь о себе']);
