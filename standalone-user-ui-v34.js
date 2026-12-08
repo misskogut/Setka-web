@@ -690,19 +690,31 @@
       request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();dayPrefsDb=null};resolve(db)};
     });dayPrefsDb.catch(()=>{dayPrefsDb=null});return dayPrefsDb;
   }
-  async function dayPrefsTransaction(mode,value){
-    const db=await openDayPrefs(),key=daySettingsKey();return new Promise((resolve,reject)=>{
+  async function dayPrefsTransaction(mode,value,key=daySettingsKey()){
+    const db=await openDayPrefs();return new Promise((resolve,reject)=>{
       const tx=db.transaction("settings",mode),store=tx.objectStore("settings"),r=mode==="readwrite"?store.put(value,key):store.get(key);let result;
       r.onsuccess=()=>{result=mode==="readwrite"?value:r.result};tx.oncomplete=()=>resolve(result);tx.onabort=tx.onerror=()=>reject(tx.error||Error("storage_failed"));
     });
   }
-  // Local cache and IndexedDB are alternatives, not three mandatory writes.
-  async function saveDaySettings(style,level,frame,frameLevel){
+  // Apply immediately, persist the local cache synchronously, and coalesce
+  // rapid slider changes into ordered IndexedDB transactions. No older
+  // write may overwrite a newer selection.
+  const dayPrefsPending=new Map();let dayPrefsWriting=false;
+  async function flushDayPrefs(){
+    if(dayPrefsWriting)return;dayPrefsWriting=true;
+    try{while(dayPrefsPending.size){
+      const [key,job]=dayPrefsPending.entries().next().value;dayPrefsPending.delete(key);
+      let durable=false;try{await dayPrefsTransaction("readwrite",job.p,key);durable=true}catch(_){}
+      const ok=job.local||durable;for(const done of job.waiters)done(ok);
+    }}finally{dayPrefsWriting=false;if(dayPrefsPending.size)void flushDayPrefs()}
+  }
+  function saveDaySettings(style,level,frame,frameLevel){
     const p={style,level,frame,frameLevel,updatedAt:Math.max(Date.now(),daySettings.updatedAt+1)};
-    if(!validDaySettings(p))return false;
-    let local=false;try{const key=daySettingsKey(),raw=JSON.stringify(p);localStorage.setItem(key,raw);local=localStorage.getItem(key)===raw}catch(_){}
-    let durable=false;try{await dayPrefsTransaction("readwrite",p);durable=true}catch(_){}
-    if(!local&&!durable)return false;daySettings=p;return true;
+    if(!validDaySettings(p))return Promise.resolve(false);
+    daySettings=p;const key=daySettingsKey();let local=false;
+    try{const raw=JSON.stringify(p);localStorage.setItem(key,raw);local=localStorage.getItem(key)===raw}catch(_){}
+    const promise=new Promise(resolve=>{const prior=dayPrefsPending.get(key);dayPrefsPending.set(key,{p,local,waiters:[...(prior?.waiters||[]),resolve]})});
+    void flushDayPrefs();return promise
   }
   async function restoreDaySettings(){
     try{const p=await dayPrefsTransaction("readonly");if(validDaySettings(p)&&p.updatedAt>daySettings.updatedAt){daySettings={...p,frameLevel:p.frameLevel??50};const layer=document.getElementById("st34Layer");if(layer&&!layer.classList.contains("hidden")&&layer.querySelector(".st-title")?.textContent?.trim()==="Сегодня"&&!document.getElementById("st34InfoOverlay"))dayRefresh()}}catch(_){}
@@ -1155,12 +1167,12 @@
     for(const style of DAY_FOOTPRINT_STYLES){
       const button=document.createElement("button");button.type="button";button.className="st-day-guide-style";button.dataset.style=style.id;
       button.innerHTML='<span class="st-day-guide-glyph">'+dayFootprintSvg(mark(120,5,[true,true,true,true,true,true]),style.id)+'</span><span>'+esc(style.name)+'</span>';
-      button.onclick=()=>{styleId=style.id;paint()};styles.append(button);
+      button.onclick=()=>{styleId=style.id;applySettings();paint()};styles.append(button);
     }
     const demo=document.createElement("div");demo.className="st-day-guide-demo";body.append(demo);
     const saturationLabel=document.createElement("label");saturationLabel.className="st-day-color-label";saturationLabel.textContent="Насыщенность цветов";
     const swatches=document.createElement("div");swatches.className="st-day-color-swatches";
-    const saturation=document.createElement("input");saturation.type="range";saturation.className="st-day-guide-range";saturation.min="0";saturation.max="100";saturation.step="1";saturation.value=String(level);saturation.setAttribute("aria-label","Насыщенность цветовых акцентов");saturation.oninput=()=>{level=Number(saturation.value);paint()};saturationLabel.append(swatches,saturation);
+    const saturation=document.createElement("input");saturation.type="range";saturation.className="st-day-guide-range";saturation.min="0";saturation.max="100";saturation.step="1";saturation.value=String(level);saturation.setAttribute("aria-label","Насыщенность цветовых акцентов");saturation.oninput=()=>{level=Number(saturation.value);applySettings();paint()};saturationLabel.append(swatches,saturation);
     const edges=document.createElement("div");edges.className="st-day-color-edges";edges.innerHTML="<span>Пастельные</span><span>Неоновые</span>";saturationLabel.append(edges);body.append(saturationLabel);
     const clockLabel=document.createElement("label");clockLabel.textContent="Время дня в примере";const clockRange=document.createElement("input");clockRange.type="range";clockRange.min="0";clockRange.max="1440";clockRange.step="15";clockRange.value="1080";clockRange.className="st-day-guide-range";clockRange.setAttribute("aria-label","Время дня в примере");clockRange.oninput=()=>paintClock();clockLabel.append(clockRange);body.append(clockLabel);
     const playLabel=document.createElement("label");playLabel.textContent="Время со сквишами в примере";const range=document.createElement("input");range.type="range";range.className="st-day-guide-range";range.min="0";range.max="120";range.step="1";range.value=String(minutes);range.setAttribute("aria-label","Минуты со сквишами в примере");range.oninput=()=>{minutes=Number(range.value);paint()};playLabel.append(range);body.append(playLabel);
@@ -1169,14 +1181,21 @@
     rule();
     section("Кольцо выбранного дня");
     const frameChoices=document.createElement("div");frameChoices.className="st-day-frame-choices";body.append(frameChoices);
-    for(const choice of DAY_FRAME_COLORS){const b=document.createElement("button");b.type="button";b.dataset.frameColor=choice.color;b.innerHTML='<i style="border-color:'+displayDayFrameColor(choice.color,frameLevel,level)+'"></i><span>'+esc(choice.label)+'</span>';b.setAttribute("aria-label",choice.label);b.onclick=()=>{frameColor=choice.color;paintFrame()};frameChoices.append(b)}
+    for(const choice of DAY_FRAME_COLORS){const b=document.createElement("button");b.type="button";b.dataset.frameColor=choice.color;b.innerHTML='<i style="border-color:'+displayDayFrameColor(choice.color,frameLevel,level)+'"></i><span>'+esc(choice.label)+'</span>';b.setAttribute("aria-label",choice.label);b.onclick=()=>{frameColor=choice.color;applySettings();paintFrame()};frameChoices.append(b)}
     const framePreview=document.createElement("div");framePreview.className="st-day-frame-preview";framePreview.setAttribute("aria-label","Предпросмотр семи дней календаря");body.append(framePreview);
     const frameLevelLabel=document.createElement("label");frameLevelLabel.className="st-day-color-label";frameLevelLabel.textContent="Насыщенность кольца";
-    const frameRange=document.createElement("input");frameRange.type="range";frameRange.className="st-day-guide-range";frameRange.min="0";frameRange.max="100";frameRange.step="1";frameRange.value=String(frameLevel);frameRange.setAttribute("aria-label","Насыщенность кольца выбранного дня");frameRange.oninput=()=>{frameLevel=Number(frameRange.value);paintFrame()};
+    const frameRange=document.createElement("input");frameRange.type="range";frameRange.className="st-day-guide-range";frameRange.min="0";frameRange.max="100";frameRange.step="1";frameRange.value=String(frameLevel);frameRange.setAttribute("aria-label","Насыщенность кольца выбранного дня");frameRange.oninput=()=>{frameLevel=Number(frameRange.value);applySettings();paintFrame()};
     const frameEdges=document.createElement("div");frameEdges.className="st-day-color-edges";frameEdges.innerHTML="<span>Мягкая</span><span>Насыщенная</span>";frameLevelLabel.append(frameRange,frameEdges);body.append(frameLevelLabel);
-    const saveStyle=document.createElement("button");saveStyle.type="button";saveStyle.className="st-day-guide-save";body.append(saveStyle);
-    const savedStatus=document.createElement("div");savedStatus.className="st-day-guide-save-status";savedStatus.setAttribute("role","status");body.append(savedStatus);
-    saveStyle.onclick=async()=>{if(saveStyle.disabled)return;saveStyle.disabled=true;const submitted={style:styleId,level,frame:frameColor,frameLevel};saveStyle.textContent="Сохраняем…";try{if(!await saveDaySettings(submitted.style,submitted.level,submitted.frame,submitted.frameLevel)){savedStatus.textContent="Не удалось сохранить настройки в этом браузере. Попробуй ещё раз.";saveStyle.textContent="Сохранить настройки";return}savedStyle=submitted.style;savedLevel=submitted.level;savedFrame=submitted.frame;savedFrameLevel=submitted.frameLevel;paint();dayRefresh()}finally{saveStyle.disabled=false}};
+    const savedStatus=document.createElement("div");savedStatus.className="st-day-guide-save-status";savedStatus.setAttribute("role","status");savedStatus.hidden=true;body.prepend(savedStatus);
+    let settingsChanged=false,settingsSequence=0;
+    function applySettings(){
+      settingsChanged=true;const sequence=++settingsSequence,submitted={style:styleId,level,frame:frameColor,frameLevel};
+      savedStyle=styleId;savedLevel=level;savedFrame=frameColor;savedFrameLevel=frameLevel;
+      savedStatus.hidden=true;
+      void saveDaySettings(submitted.style,submitted.level,submitted.frame,submitted.frameLevel).then(ok=>{
+        if(sequence!==settingsSequence)return;savedStatus.hidden=ok;savedStatus.textContent=ok?"":"Настройки применены, но браузер не подтвердил сохранение. Они могут сброситься после перезагрузки.";
+      });
+    }
     const demoMoods=[{minute:360,value:1},{minute:540,value:2},{minute:720,value:3},{minute:900,value:4},{minute:1020,value:5}];
     const demoHours=[{hour:6,value:1},{hour:8,value:1},{hour:9,value:2},{hour:12,value:3},{hour:14,value:3},{hour:15,value:4},{hour:17,value:5},{hour:18,value:5},{hour:21,value:5}];
     const demoTimeline={moods:demoMoods,hours:demoHours};
@@ -1193,14 +1212,9 @@
       }
       demo.querySelector("[data-demo-clock]").textContent=label;
     }
-    function paintSave(){
-      const same=styleId===savedStyle&&level===savedLevel&&frameColor===savedFrame&&frameLevel===savedFrameLevel;
-      saveStyle.textContent=same?"✓ Настройки сохранены":"Сохранить настройки";
-      savedStatus.textContent=same?"Твой вид и цвета сохранены":"Изменения пока только в предпросмотре";
-    }
     function paintFrame(){
       const color=displayDayFrameColor(frameColor,frameLevel,level);body.style.setProperty("--preview-frame",color);
-      for(const b of frameChoices.children){b.setAttribute("aria-pressed",String(b.dataset.frameColor===frameColor));b.querySelector("i").style.borderColor=displayDayFrameColor(b.dataset.frameColor,frameLevel)}
+      for(const b of frameChoices.children){b.setAttribute("aria-pressed",String(b.dataset.frameColor===frameColor));b.querySelector("i").style.borderColor=displayDayFrameColor(b.dataset.frameColor,frameLevel,level)}
       if(!framePreview.children.length||framePreview.dataset.appearance!==styleId+":"+level){
         framePreview.dataset.appearance=styleId+":"+level;
         const samples=[{m:25,v:2},{m:65,v:4},{m:90,v:1},{m:120,v:5},{m:0,v:null},{m:0,v:null},{m:0,v:null}];
@@ -1212,7 +1226,6 @@
           return '<div class="st-day-frame-preview-cell'+(i===3?' is-focus':'')+'" style="--sample-x:'+g.x+'px;--sample-hit:'+Math.max(22,g.diameter)+'px;--sample-diameter:'+g.diameter+'px;--sample-gap:'+((g.ring-g.diameter)/2)+'px;--sample-number:'+(14*g.dateScale)+'px"><small>'+esc(date.toLocaleDateString("ru-RU",{weekday:"short"}))+'</small><span class="st-day-guide-glyph">'+dayFootprintSvg(m,styleId,i===3?1080:i>3?0:1440,level)+'</span><span>'+date.getDate()+'</span></div>'
         }).join("");
       }
-      paintSave();
     }
     function paint(){
       const elapsed=Number(clockRange.value),m=mark(minutes,5,flags);
@@ -1233,7 +1246,7 @@
       paintFrame();
     }
     sheet.append(head,body);overlay.append(sheet);document.body.append(overlay);paint();
-    const key=e=>{if(e.key==="Escape")close()};function close(){overlay.remove();document.removeEventListener("keydown",key);if(trigger?.isConnected)trigger.focus({preventScroll:true})}
+    const key=e=>{if(e.key==="Escape")close()};function close(){overlay.remove();document.removeEventListener("keydown",key);if(settingsChanged)dayRefresh();if(trigger?.isConnected)trigger.focus({preventScroll:true})}
     head.querySelector("button").onclick=close;overlay.onclick=e=>{if(e.target===overlay)close()};document.addEventListener("keydown",key);head.querySelector("button").focus({preventScroll:true});
   }
   function mountTodayInfo(){
