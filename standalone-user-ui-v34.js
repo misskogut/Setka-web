@@ -32,7 +32,7 @@
     body.setka-sheet-layout #st34Layer .st-day-page .st-day-launch-host>.st-day-action.primary,.st-day-page .st-day-launch-host>.st-day-action.primary{display:flex;align-items:center;justify-content:center;gap:11px;background:#fafafa!important;color:#090909!important;border:0!important;border-radius:999px!important;min-height:52px;height:auto;width:fit-content;max-width:100%;min-width:68%;justify-self:center;padding:12px 24px;box-shadow:0 4px 12px #0005;text-align:center;margin:3px 0 0!important}.st-day-page .st-day-launch-host>.st-day-action.primary b{font-size:15px;color:#111;line-height:1.25;white-space:normal}.st-day-page .st-day-launch-host>.st-day-action.primary .st-day-play{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;background:#141414;color:#fff;margin:0}.st-day-play svg{width:12px;height:12px;fill:currentColor;stroke:none}.st-day-page .st-day-launch-host>.st-day-action.primary:active{background:#dedede!important;transform:scale(.98)}.st-day-launch-hint{text-align:center;font-size:11px;color:#999;margin:-7px 0 2px;line-height:1.4}
     .st-day-counter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:9px 0 8px;border-top:1px solid #2b2b2b;border-bottom:1px solid #2b2b2b;gap:0}.st-day-counter-cell{text-align:center;min-width:0;padding:4px 3px}.st-day-counter-cell+.st-day-counter-cell{border-left:1px solid #303030}.st-day-counter-cell>div{display:flex;align-items:center;justify-content:center;gap:5px}.st-day-counter-cell svg{width:14px;height:14px;color:#929292;flex:none}.st-day-counter-cell b{font-size:16px;font-weight:600;color:#ededed;white-space:nowrap;font-variant-numeric:tabular-nums}.st-day-counter-cell>span{display:block;font-size:10px;color:#999;margin-top:4px}.st-journal-icon{background:#222;color:#b7b7b7}
     .st-day-page{overflow-anchor:none}.st-day-calendar{overflow:hidden}.st-day-carousel{padding:0 7px;box-sizing:border-box}.st-day-carousel-viewport{width:100%;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline-offset:-2px;padding:3px 0 4px;box-sizing:border-box}.st-day-carousel-lane{width:185.714285714%;display:flex;align-items:center;transform:translate3d(-23.076923%,0,0);will-change:transform}.st-day-carousel-lane .st-day-date{flex:0 0 7.692307692%;width:7.692307692%;box-sizing:border-box;display:grid;grid-template-rows:15px 48px 20px;justify-items:center;align-items:center;gap:3px;padding:0;min-width:0;touch-action:pan-y}.st-day-weekday{font-size:10px;color:#999;white-space:nowrap}.st-day-orbit-slot{display:grid;place-items:center;width:100%;height:48px}.st-day-carousel-lane .st-day-orbit{width:min(75%,35px);transform:scale(var(--day-scale,1));transition:outline-color .15s,background .15s;outline:none!important}.st-day-carousel-lane .st-day-date.center-focus .st-day-orbit{outline:1px solid #ddd!important;outline-offset:1px}.st-day-carousel-lane .st-day-date.center-focus.played .st-day-orbit{outline-color:#d2bbed!important}.st-day-date-number{font-size:10px;font-variant-numeric:tabular-nums}.st-day-carousel-lane .st-day-date-number{font-size:14px;transform:scale(calc(.78 + var(--day-emphasis,0)*.22));font-weight:500;color:#aaa}.st-day-carousel-lane .st-day-date.center-focus .st-day-date-number{color:#fff;font-weight:700}.st-day-carousel-lane .st-day-date.center-focus .st-day-weekday{color:#eee}.st-day-carousel-lane .st-day-date.future:not(.center-focus){opacity:.5}.st-day-side-hint{position:absolute;top:50%;transform:translateY(-50%);font-size:9px;line-height:8px;color:#777;text-align:center;pointer-events:none;z-index:1}.st-day-side-hint.left{left:0}.st-day-side-hint.right{right:0}.st-day-month-grid .st-day-orbit-slot{height:35px}.st-day-month-grid .st-day-orbit{width:min(100%,32px)}.st-day-month-grid .st-day-date.selected .st-day-date-number{font-weight:700;font-size:12px}.st-day-page .st-day-month>span{min-height:34px;display:flex;align-items:center;white-space:nowrap;font-size:12px}
-    body.setka-sheet-layout #st34Layer .st-day-page .st-day-launch-host>.st-day-action.primary,.st-day-page .st-day-launch-host>.st-day-action.primary{width:82%;min-width:0;min-height:52px;height:52px;padding:8px 12px}.st-day-page .st-day-launch-host>.st-day-action.primary b{font-size:14px}.st-day-page .st-day-launch-host>.st-day-action.primary.st-day-return-primary{background:#303030!important;color:#e4e4e4!important;box-shadow:none}.st-day-page .st-day-launch-host>.st-day-action.primary.st-day-return-primary b{color:#e4e4e4}.st-day-page .st-day-launch-host>.st-day-action.primary.st-day-return-primary .st-day-play{background:#454545;color:#e4e4e4}.st-day-return-primary .st-day-play svg{fill:none;stroke:currentColor;stroke-width:2}.st-day-launch-hint{min-height:16px;line-height:16px;white-space:nowrap;font-size:10px}.st-day-mood-actions{min-height:36px}.st-day-state-chip{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.st-day-state-score{display:inline-block;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}.st-day-state-chip .st-day-state-icon{margin-right:0}.st-day-state-chip:disabled,.st-day-tags button:disabled{opacity:1}.st-day-page .st-day-card h3{min-height:32px}
+    body.setka-sheet-layout #st34Layer .st-day-page .st-day-launch-host>.st-day-action.primary,.st-day-page .st-day-launch-host>.st-day-action.primary{width:var(--day-launch-width,82%);box-sizing:border-box;min-width:0;min-height:52px;height:52px;padding:8px 12px}.st-day-page .st-day-launch-host>.st-day-action.primary b{font-size:14px}.st-day-page .st-day-launch-host>.st-day-action.primary.st-day-return-primary{background:#303030!important;color:#e4e4e4!important;box-shadow:none}.st-day-page .st-day-launch-host>.st-day-action.primary.st-day-return-primary b{color:#e4e4e4}.st-day-page .st-day-launch-host>.st-day-action.primary.st-day-return-primary .st-day-play{background:#454545;color:#e4e4e4}.st-day-return-primary .st-day-play svg{fill:none;stroke:currentColor;stroke-width:2}.st-day-launch-hint{min-height:16px;line-height:16px;white-space:nowrap;font-size:10px}.st-day-mood-actions{min-height:36px}.st-day-state-chip{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.st-day-state-score{display:inline-block;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}.st-day-state-chip .st-day-state-icon{margin-right:0}.st-day-state-chip:disabled,.st-day-tags button:disabled{opacity:1}.st-day-page .st-day-card h3{min-height:32px}
     @media(prefers-reduced-motion:reduce){.st-day-carousel-lane,.st-day-carousel-lane .st-day-orbit{transition:none!important}}
     /* Day palette follows the selected mood, with the same restrained luminous
        borders used by the ALMA cycle card, without colored button fills. */
@@ -317,13 +317,13 @@
     .st-day-period-bar{justify-content:center;gap:6px;margin-top:5px}
     .st-day-period-bar button.st-day-all-periods{border:1px solid #414141;background:transparent;color:#aaa;font-size:11px;padding:6px 11px;border-radius:999px}
     .st-day-period-bar button.st-day-all-periods[aria-pressed=true]{border-color:#777;background:#242424;color:#eee}
-    .st-day-history-time{background:#151515;border:1px solid #444;color:#eee;border-radius:10px;min-height:30px;padding:4px 7px;font:inherit;color-scheme:dark}
-    .st-day-launch-host{position:relative;display:grid;gap:7px;min-width:0;width:100%;justify-items:center}
-    .st-day-launch-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;min-width:0;margin-top:3px}
-    .st-day-page .st-day-launch-pair button{height:52px;min-width:0;display:flex;justify-content:center;align-items:center;gap:6px;border:0;border-radius:999px;background:#303030;color:#e4e4e4;padding:6px 8px;font:inherit;font-size:12px;line-height:1.2;font-weight:600;text-align:center}
-    .st-day-launch-pair button svg{width:17px;height:17px;flex:none}
+    .st-day-history-time{background:#151515;border:1px solid #444;color:#eee;border-radius:10px;min-height:30px;min-width:0;max-width:90px;box-sizing:border-box;padding:4px 7px;font:inherit;color-scheme:dark}.st-day-page>.st-day-history-scope{justify-content:center;gap:5px;margin:0;min-width:0;width:100%;box-sizing:border-box;padding:0 2px;align-items:center}.st-day-history-scope button{white-space:nowrap;min-height:30px;padding:5px 8px}.st-day-history-scope>span{white-space:nowrap}
+    .st-day-launch-host{--day-launch-width:82%;--day-launch-gap:6px;position:relative;display:grid;gap:7px;min-width:0;width:100%;justify-items:center}
+    .st-day-launch-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--day-launch-gap);width:var(--day-launch-width);box-sizing:border-box;min-width:0;margin-top:3px}
+    .st-day-page .st-day-launch-pair button{width:100%;height:52px;box-sizing:border-box;min-width:0;display:flex;justify-content:center;align-items:center;gap:4px;border:0;border-radius:999px;background:#303030;color:#e4e4e4;padding:5px 7px;font:inherit;font-size:clamp(10px,2.65vw,12px);line-height:1.16;font-weight:600;text-align:center;white-space:normal;overflow:hidden}
+    .st-day-launch-pair button svg{width:14px;height:14px;flex:none}.st-day-launch-pair button span{min-width:0;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center}
     .st-day-page .st-day-launch-pair button[aria-pressed=true]{background:#eaeaea;color:#161616}
-    .st-day-launch-morph{position:absolute;inset:3px 0 auto;width:100%;height:52px;pointer-events:none;z-index:3;overflow:visible}
+    .st-day-launch-morph{position:absolute;top:3px;left:50%;transform:translateX(-50%);width:var(--day-launch-width);height:52px;pointer-events:none;z-index:3;overflow:visible}
     .st-day-launch-host.is-morphing .st-day-launch-pair,.st-day-launch-host.is-morphing>.st-day-action{opacity:0;pointer-events:none}
     .st-day-launch-host.is-morphing .st-day-launch-hint{opacity:0}
     .st-day-note-saved .st-day-past-note-edit{justify-self:end;background:none;border:0;color:#aaa;padding:3px 6px;font:inherit;font-size:11px}
@@ -1130,21 +1130,28 @@
   }
   function dayRefresh(){const wrap=document.querySelector("#st34Layer #stBody")?.parentElement,top=wrap?.scrollTop||0;showToday(true);if(wrap)wrap.scrollTop=top}
   function daySection(parent,title,html=""){const el=document.createElement("section");el.className="st-day-card";el.innerHTML='<h3>'+esc(title)+'</h3>'+html;parent.appendChild(el);return el}
+  // Both the single capsule and its two daughters occupy the same
+  // outer rectangle; only the internal corners and central gap change.
+  function dayLaunchOutline(width,gap,u){
+    const ease=t=>t*t*(3-2*t),w=Math.max(1,width),h=52,mid=w/2,
+      r=Math.min(h/2,(w-gap)/4),g=gap/2*ease(Math.max(0,(u-.76)/.24)),
+      bend=r*ease(Math.min(1,u/.76)),x=mid-g,y=mid+g;
+    return "M"+r+" 0 H"+(x-bend)+" Q"+x+" 0 "+x+" "+bend+" V"+(h-bend)+" Q"+x+" "+h+" "+(x-bend)+" "+h+" H"+r+" Q0 "+h+" 0 "+(h-r)+" V"+r+" Q0 0 "+r+" 0 Z M"+(y+bend)+" 0 H"+(w-r)+" Q"+w+" 0 "+w+" "+r+" V"+(h-r)+" Q"+w+" "+h+" "+(w-r)+" "+h+" H"+(y+bend)+" Q"+y+" "+h+" "+y+" "+(h-bend)+" V"+bend+" Q"+y+" 0 "+(y+bend)+" 0 Z";
+  }
   function animateDayLaunch(host,toPair){
     if(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)return;
-    const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("class","st-day-launch-morph");svg.setAttribute("viewBox","0 0 320 52");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("aria-hidden","true");
+    const target=host.querySelector(".st-day-launch-pair")||host.querySelector(".st-day-action.primary");
+    const width=target?.getBoundingClientRect().width||host.clientWidth*.82;if(width<60)return;
+    const gap=parseFloat(getComputedStyle(host).getPropertyValue("--day-launch-gap"))||6;
+    const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("class","st-day-launch-morph");svg.setAttribute("viewBox","0 0 "+width+" 52");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("aria-hidden","true");
     const outline=document.createElementNS(ns,"path");svg.append(outline);host.append(svg);host.classList.add("is-morphing");
     const t0=performance.now(),ease=t=>t*t*(3-2*t);
     function draw(t){
-      const u=toPair?t:1-t,k=ease(u),left=28.8*(1-k),right=320-left;
-      const g=4*ease(Math.max(0,(u-.76)/.24)),bend=26*ease(Math.min(1,u/.76)),x=160-g,y=160+g;
-      // At u=0 the two halves meet along a straight edge: one capsule.
-      // The inner corners bend continuously until the halves touch only
-      // at the midline, then the gap opens.
-      outline.setAttribute("d","M"+(left+26)+" 0 H"+(x-bend)+" Q"+x+" 0 "+x+" "+bend+" V"+(52-bend)+" Q"+x+" 52 "+(x-bend)+" 52 H"+(left+26)+" Q"+left+" 52 "+left+" 26 Q"+left+" 0 "+(left+26)+" 0 Z M"+(y+bend)+" 0 H"+(right-26)+" Q"+right+" 0 "+right+" 26 Q"+right+" 52 "+(right-26)+" 52 H"+(y+bend)+" Q"+y+" 52 "+y+" "+(52-bend)+" V"+bend+" Q"+y+" 0 "+(y+bend)+" 0 Z");
+      const u=toPair?t:1-t,k=ease(u);
+      outline.setAttribute("d",dayLaunchOutline(width,gap,u));
       const v=Math.round(250+(48-250)*k);outline.setAttribute("fill","rgb("+v+","+v+","+v+")");
     }
-    function frame(now){if(!host.isConnected)return;const t=Math.min(1,(now-t0)/340);draw(t);if(t<1)requestAnimationFrame(frame);else{host.classList.remove("is-morphing");svg.remove();const content=host.querySelector(".st-day-launch-pair")||host.querySelector(".st-day-action");content?.animate?.([{opacity:.65},{opacity:1}],{duration:100,easing:"ease-out"})}}
+    function frame(now){if(!host.isConnected)return;const t=Math.min(1,(now-t0)/340);draw(t);if(t<1)requestAnimationFrame(frame);else{host.classList.remove("is-morphing");svg.remove();target?.animate?.([{opacity:.65},{opacity:1}],{duration:100,easing:"ease-out"})}}
     draw(0);requestAnimationFrame(frame)
   }
   function dayButton(parent,title,sub,fn,cls=""){const btn=action(parent,title,sub,fn);btn.type="button";btn.classList.add("st-day-action");if(cls)btn.classList.add(cls);if(cls==="primary"){const subtitle=btn.querySelector("span");subtitle?.remove();const icon=document.createElement("span");icon.className="st-day-play";icon.innerHTML=dayIcon("M9 5l11 7-11 7z");btn.prepend(icon);if(sub){const hint=document.createElement("p");hint.className="st-day-launch-hint";hint.textContent=sub;btn.after(hint)}}return btn}
@@ -1508,6 +1515,21 @@
     const canWrite=editingPast?!viewId:isToday&&(!viewId||viewId===String(latestId)||viewId===currentId);
     function alignWriteView(scope){if(!viewId||!isToday)return;const target=moods.findLast(e=>scopeOf(e)===scope);if(!target||String(target.id)!==viewId)dayPeriodView={day:moodDay,id:null}}
     const periodStates=dayStateObservations(r).filter(x=>periodMatches(r,x,"state",viewId)),periodEvents=dayEventObservations(r).filter(x=>periodMatches(r,x,"event",viewId)),periodNotes=r.notes.filter(x=>periodMatches(r,x,"note",viewId));
+    // This selector controls the date and time of all subsequent marks,
+    // not just mood. Its position never depends on whether a face exists.
+    if(editingPast){
+      const scopeBar=document.createElement("div");scopeBar.className="st-day-scope-bar st-day-history-scope";scopeBar.setAttribute("role","group");scopeBar.setAttribute("aria-label","Временной охват отметок выбранного дня");
+      const label=document.createElement("span");label.textContent="Отметки:";scopeBar.append(label);
+      const clock=document.createElement("input");clock.type="time";clock.className="st-day-history-time";clock.required=true;clock.value=dayEditTimes.get(scopeKey())||"";clock.hidden=selectedDayScope()!=="moment";clock.setAttribute("aria-label","Время наблюдения выбранного дня");clock.oninput=()=>dayEditTimes.set(scopeKey(),clock.value);
+      for(const [value,text] of [["day","За весь день"],["moment","Указать время"]]){
+        const control=document.createElement("button");control.type="button";control.textContent=text;control.dataset.scope=value;control.setAttribute("aria-pressed",String(selectedDayScope()===value));
+        control.onclick=()=>{dayScopeModes.set(scopeKey(),value);
+          if(viewId){dayPeriodView={day:moodDay,id:null};dayRefresh();if(value==="moment")document.querySelector(".st-day-history-time")?.focus({preventScroll:true});return}
+          for(const el of scopeBar.querySelectorAll("button"))el.setAttribute("aria-pressed",String(el.dataset.scope===value));clock.hidden=value!=="moment";if(!clock.hidden)clock.focus({preventScroll:true});
+        };scopeBar.append(control)
+      }
+      scopeBar.append(clock);b.append(scopeBar);
+    }
     const mood=daySection(b,isToday?"Как ты себя сейчас чувствуешь?":daySelected>today?"Настроение":"Как ты себя чувствовал?");
     mood.classList.add("st-day-mood-card");
     const row=document.createElement("div");row.className="st-day-mood-row"+(canWrite?"":" readonly");mood.append(row);
@@ -1570,7 +1592,6 @@
     }
     if(moods.length){const bar=document.createElement("div");bar.className="st-day-period-bar";const back=document.createElement("button");back.type="button";back.className="st-day-all-periods";back.textContent="Показать весь день";back.setAttribute("aria-pressed",String(!viewId));back.onclick=()=>{clearTimeout(periodTimer);periodTimer=0;if(viewId)switchPeriod(null);else if(moods[focused])switchPeriod(String(moods[focused].id))};bar.append(back);mood.append(bar)}
     if(canWrite){
-      if(editingPast){const scopeBar=document.createElement("div");scopeBar.className="st-day-scope-bar";const scopeLabel=document.createElement("span");scopeLabel.textContent="Отметки:";scopeBar.append(scopeLabel);for(const [value,label] of (editingPast?[["day","За весь день"],["moment","Указать время"]]:[["moment","Сейчас"],["day","За весь день"]])){const control=document.createElement("button");control.type="button";control.textContent=label;control.dataset.scope=value;control.setAttribute("aria-pressed",String(selectedDayScope()===value));control.onclick=()=>{dayScopeModes.set(scopeKey(),value);for(const el of scopeBar.querySelectorAll("button"))el.setAttribute("aria-pressed",String(el.dataset.scope===value));dayScopePrompt?.resolve(value);const clock=scopeBar.querySelector(".st-day-history-time");if(clock){clock.hidden=value!=="moment";if(!clock.hidden)clock.focus()}};scopeBar.append(control)}if(editingPast){const clock=document.createElement("input");clock.type="time";clock.className="st-day-history-time";clock.required=true;clock.value=dayEditTimes.get(scopeKey())||"";clock.hidden=selectedDayScope()!=="moment";clock.setAttribute("aria-label","Время наблюдения выбранного дня");clock.oninput=()=>dayEditTimes.set(scopeKey(),clock.value);scopeBar.append(clock)}mood.append(scopeBar)}
       const picker=document.createElement("div");picker.className="st-day-mood-picker"+(firstMood?" first-mood":"");picker.hidden=!pickerVisible;mood.append(picker);
       const choices=document.createElement("div");choices.className="st-day-moods";picker.append(choices);
       const actions=document.createElement("div");actions.className="st-day-mood-actions";picker.append(actions);
