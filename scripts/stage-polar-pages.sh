@@ -1,9 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
+pool="$PWD/_setka-assets"
+cache="${SETKA_PREVIEW_CACHE_DIR:-}"
+mkdir -p "$pool"
+if [[ -n "$cache" ]]; then
+  mkdir -p "$cache/releases" "$cache/assets"
+  cp -a "$cache/assets/." "$pool/"
+fi
+node scripts/compact-polar-release.mjs --self-test
 stage_release() {
   local target="$1" revision="$2"
   [[ "$target" =~ ^polar(-[0-9]{4}-[0-9]{2}-[0-9]{2}(-[a-z0-9-]+)?)?$ ]]
   [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+# Restore only a verified snapshot of the exact immutable revision.
+  test ! -e "$target"
+  if [[ -n "$cache" && -d "$cache/releases/$target" ]] && node scripts/compact-polar-release.mjs --verify "$cache/releases/$target" "$revision" "$pool"; then
+    cp -a "$cache/releases/$target" "$target"
+    printf 'Reused verified Polar release %s under /%s\n' "$revision" "$target"
+    return
+  fi
 # Pin the experiment: a future unreviewed polar push cannot affect the normal site.
 git fetch --no-tags --depth=1 origin "$revision"
 [[ "$(git rev-parse FETCH_HEAD)" = "$revision" ]]
@@ -30,6 +45,12 @@ test -s "$target/standalone-v34.html"
 test -s "$target/standalone-v34-cycle-logo3d.html"
 test -s "$target/standalone-research-admin-v1.html"
 test -s "$target/research-v1/polar-experiment-v1.mjs"
+  node scripts/compact-polar-release.mjs "$target" "$revision" "$pool"
+  if [[ -n "$cache" ]]; then
+    rm -rf "$cache/releases/$target"
+    cp -a "$target" "$cache/releases/$target"
+    cp -a "$pool/." "$cache/assets/"
+  fi
   printf 'Polar release %s staged under /%s\n' "$revision" "$target"
 }
 stage_release polar "$(tr -d '\r\n' < scripts/polar-pages-revision.txt)"

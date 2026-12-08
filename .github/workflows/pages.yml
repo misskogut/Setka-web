@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -57,7 +57,189 @@ jobs:
           if-no-files-found: ignore
       - name: Stamp one stable SETKA URL with deployment revision
         run: node scripts/build-standalone-release.mjs
+      - name: Fingerprint unchanged stable-root test inputs
+        id: stable-gate
+        shell: bash
+        run: |
+          key=$(git ls-tree -r HEAD | grep -vE 
+          node --check experiments/standalone-vertical-logo-v1.js
+          node --check experiments/setka-metaball-mesh-v1.js
+          node --check experiments/standalone-vertical-logo-globe-v3.js
+          node --check experiments/standalone-cycle-lotus-axis-v1.js
+          node --test tests/setka-cycle-lotus-axis.test.mjs tests/setka-golden-honey-logo.test.mjs tests/setka-honey08-tap-excitation.test.mjs tests/setka-vertical-logo-dock.test.mjs
+          node --check experiments/standalone-cycle-dock-rotation-v1.js
+          node --test tests/setka-cycle-dock-rotation.test.mjs
+          printf '%s\n' '${{ steps.stable-gate.outputs.key }}' > "$RUNNER_TEMP/setka-stable-logo-gate"
+      - name: Save successful stable-root logo gate
+        if: steps.stable-logo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/setka-stable-logo-gate
+          key: ${{ steps.stable-gate.outputs.key && format('setka-stable-logo-v1-{0}', steps.stable-gate.outputs.key) }}
+      - name: Verify anonymous device presence and private unpublished note backups
+        run: |
+          mkdir -p artifacts
+          set -o pipefail
+          node --test tests/setka-anonymous-presence-private-notes.test.mjs tests/setka-guest-archive-functional.test.mjs tests/setka-guest-telemetry-v2.test.mjs tests/setka-guest-journey-v3.test.mjs tests/setka-account-journey-v1.test.mjs tests/setka-guest-account-switch.test.mjs tests/setka-guest-archive-retry.test.mjs tests/setka-guest-archive-timeout.test.mjs 2>&1 | tee artifacts/guest-archive-tests.log
+      - name: Preserve guest archive test failure diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: setka-guest-archive-test-log
+          path: artifacts/guest-archive-tests.log
+          if-no-files-found: ignore
+      - name: Verify stamped frontend and admin release assets
+        run: |
+          node --check standalone-catalog-fallback-v1.js
+          node --test tests/standalone-catalog-fallback.test.mjs
+          node --check research-v1/copy-app-v6.mjs
+          node --check research-v1/copy-analytics-v6.mjs
+          node --test tests/setka-release-assets.test.mjs tests/setka-v6-copy-integration.test.mjs tests/setka-v6-lab-summary.test.mjs tests/setka-v6-journey-summary.test.mjs tests/setka-research-outcomes-v1.test.mjs tests/setka-exploration-vs-measured.test.mjs tests/setka-personal-recommendations-v1.test.mjs tests/setka-identity-link-v1.test.mjs
+      - name: Reject manual SETKA App pattern wiring before publishing
+        run: node --test tests/setka-app-platform-guard.test.mjs tests/account-cohorts.test.mjs tests/setka-tester-account-ownership.test.mjs
+      - name: Verify automatic SETKA pattern registration before publishing
+        run: node --test tests/pattern-autodiscovery.test.mjs tests/pattern-platform-v2.test.mjs tests/standalone-gravity-atom.test.mjs tests/pattern-settings-compact.test.mjs tests/pattern-publication.test.mjs tests/pattern-medusa.test.mjs tests/standalone-star-flight.test.mjs tests/standalone-radial-wave.test.mjs tests/standalone-hemispheric-spirals.test.mjs tests/standalone-interlaced-spirals.test.mjs tests/pattern-camera-proximity.test.mjs tests/standalone-matrix-trampoline.test.mjs tests/standalone-branching-impulse.test.mjs tests/standalone-genuary-16x16.test.mjs tests/standalone-hexwave.test.mjs
+      - name: Verify all pattern sliders, start-view patches and pointer lifecycle
+        run: node --test tests/pattern-integration-gate.test.mjs
+      - name: Verify account-bound ALMA cycle integration
+        run: node --test tests/setka-cycle-account-link.test.mjs tests/setka-cycle-theme.test.mjs tests/setka-notes-feed.test.mjs tests/setka-note-dictation.test.mjs tests/setka-note-lifecycle.test.mjs
+      - name: Verify frontend, admin and server catalog parity
+        run: node --test tests/setka-front-admin-parity.test.mjs
+      - name: Verify warm-start caching and per-renderer asset invalidation
+        run: node --test tests/setka-startup-cache-v1.test.mjs tests/setka-first-paint.test.mjs
+      - name: Reject Safari gesture crashes and synchronous archive rewrite storms
+        run: node --test tests/setka-gameplay-touch-write-gate.test.mjs
+      - name: Verify 3D/8D orbit acoustics and reflection geometry before publishing
+        run: node --test tests/setka-orbit-acoustics-gate.test.mjs
+      - name: Verify music icon vector geometry before publishing
+        run: node --test tests/setka-music-icons-v2.test.mjs tests/setka-music-trace-smoothing-v1.test.mjs
+      - name: Restore compact immutable preview snapshots
+        id: preview-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/setka-preview-cache
+          key: setka-preview-v1-${{ hashFiles('scripts/stage-polar-pages.sh', 'scripts/compact-polar-release.mjs') }}-${{ hashFiles('scripts/polar-pages-revision.txt', 'scripts/polar-pages-releases.txt') }}
+          restore-keys: |
+            setka-preview-v1-${{ hashFiles('scripts/stage-polar-pages.sh', 'scripts/compact-polar-release.mjs') }}-
+      - name: Assemble isolated Polar branch under /polar
+        env:
+          SETKA_PREVIEW_CACHE_DIR: ${{ runner.temp }}/setka-preview-cache
+        run: bash scripts/stage-polar-pages.sh
+      - name: Save verified compact preview snapshots
+        if: steps.preview-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/setka-preview-cache
+          key: ${{ steps.preview-cache.outputs.cache-primary-key }}
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: "."
+      # The Pages deployment API can lag behind a successful artifact upload:
+      # the new artifact exists but deploy-pages sees only earlier reports.
+      # Allow a short one-time indexing window in this release job.
+      - name: Allow GitHub Pages artifact indexing
+        run: sleep 20
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          timeout: 1200000
+      - name: Confirm deployed frontend, admin and pattern manifest
+        run: node scripts/verify-live-release.mjs
+      - name: Verify published Polar assets
+        run: node scripts/verify-polar-pages.mjs
+      - name: Upload live-release verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: setka-live-release-report
+          path: artifacts/setka-live-smoke.*
+          if-no-files-found: ignore
+\t(scripts/polar-pages-releases.txt|scripts/polar-pages-revision.txt)
+          node --check experiments/standalone-vertical-logo-v1.js
+          node --check experiments/setka-metaball-mesh-v1.js
+          node --check experiments/standalone-vertical-logo-globe-v3.js
+          node --check experiments/standalone-cycle-lotus-axis-v1.js
+          node --test tests/setka-cycle-lotus-axis.test.mjs tests/setka-golden-honey-logo.test.mjs tests/setka-honey08-tap-excitation.test.mjs tests/setka-vertical-logo-dock.test.mjs
+          node --check experiments/standalone-cycle-dock-rotation-v1.js
+          node --test tests/setka-cycle-dock-rotation.test.mjs
+      - name: Verify anonymous device presence and private unpublished note backups
+        run: |
+          mkdir -p artifacts
+          set -o pipefail
+          node --test tests/setka-anonymous-presence-private-notes.test.mjs tests/setka-guest-archive-functional.test.mjs tests/setka-guest-telemetry-v2.test.mjs tests/setka-guest-journey-v3.test.mjs tests/setka-account-journey-v1.test.mjs tests/setka-guest-account-switch.test.mjs tests/setka-guest-archive-retry.test.mjs tests/setka-guest-archive-timeout.test.mjs 2>&1 | tee artifacts/guest-archive-tests.log
+      - name: Preserve guest archive test failure diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: setka-guest-archive-test-log
+          path: artifacts/guest-archive-tests.log
+          if-no-files-found: ignore
+      - name: Verify stamped frontend and admin release assets
+        run: |
+          node --check standalone-catalog-fallback-v1.js
+          node --test tests/standalone-catalog-fallback.test.mjs
+          node --check research-v1/copy-app-v6.mjs
+          node --check research-v1/copy-analytics-v6.mjs
+          node --test tests/setka-release-assets.test.mjs tests/setka-v6-copy-integration.test.mjs tests/setka-v6-lab-summary.test.mjs tests/setka-v6-journey-summary.test.mjs tests/setka-research-outcomes-v1.test.mjs tests/setka-exploration-vs-measured.test.mjs tests/setka-personal-recommendations-v1.test.mjs tests/setka-identity-link-v1.test.mjs
+      - name: Reject manual SETKA App pattern wiring before publishing
+        run: node --test tests/setka-app-platform-guard.test.mjs tests/account-cohorts.test.mjs tests/setka-tester-account-ownership.test.mjs
+      - name: Verify automatic SETKA pattern registration before publishing
+        run: node --test tests/pattern-autodiscovery.test.mjs tests/pattern-platform-v2.test.mjs tests/standalone-gravity-atom.test.mjs tests/pattern-settings-compact.test.mjs tests/pattern-publication.test.mjs tests/pattern-medusa.test.mjs tests/standalone-star-flight.test.mjs tests/standalone-radial-wave.test.mjs tests/standalone-hemispheric-spirals.test.mjs tests/standalone-interlaced-spirals.test.mjs tests/pattern-camera-proximity.test.mjs tests/standalone-matrix-trampoline.test.mjs tests/standalone-branching-impulse.test.mjs tests/standalone-genuary-16x16.test.mjs tests/standalone-hexwave.test.mjs
+      - name: Verify all pattern sliders, start-view patches and pointer lifecycle
+        run: node --test tests/pattern-integration-gate.test.mjs
+      - name: Verify account-bound ALMA cycle integration
+        run: node --test tests/setka-cycle-account-link.test.mjs tests/setka-cycle-theme.test.mjs tests/setka-notes-feed.test.mjs tests/setka-note-dictation.test.mjs tests/setka-note-lifecycle.test.mjs
+      - name: Verify frontend, admin and server catalog parity
+        run: node --test tests/setka-front-admin-parity.test.mjs
+      - name: Verify warm-start caching and per-renderer asset invalidation
+        run: node --test tests/setka-startup-cache-v1.test.mjs tests/setka-first-paint.test.mjs
+      - name: Reject Safari gesture crashes and synchronous archive rewrite storms
+        run: node --test tests/setka-gameplay-touch-write-gate.test.mjs
+      - name: Verify 3D/8D orbit acoustics and reflection geometry before publishing
+        run: node --test tests/setka-orbit-acoustics-gate.test.mjs
+      - name: Verify music icon vector geometry before publishing
+        run: node --test tests/setka-music-icons-v2.test.mjs tests/setka-music-trace-smoothing-v1.test.mjs
+      - name: Assemble isolated Polar branch under /polar
+        run: bash scripts/stage-polar-pages.sh
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: "."
+      # The Pages deployment API can lag behind a successful artifact upload:
+      # the new artifact exists but deploy-pages sees only earlier reports.
+      # Allow a short one-time indexing window in this release job.
+      - name: Allow GitHub Pages artifact indexing
+        run: sleep 20
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Confirm deployed frontend, admin and pattern manifest
+        run: node scripts/verify-live-release.mjs
+      - name: Verify published Polar assets
+        run: node scripts/verify-polar-pages.mjs
+      - name: Upload live-release verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: setka-live-release-report
+          path: artifacts/setka-live-smoke.*
+          if-no-files-found: ignore
+ | sha256sum | cut -d' ' -f1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Restore exact stable-root logo gate
+        id: stable-logo-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/setka-stable-logo-gate
+          key: setka-stable-logo-v1-${{ steps.stable-gate.outputs.key }}
       - name: Verify combined SETKA dock and 3D logo card rotation
+        if: steps.stable-logo-cache.outputs.cache-hit != 'true'
         run: |
           node --check experiments/standalone-vertical-logo-v1.js
           node --check experiments/setka-metaball-mesh-v1.js
