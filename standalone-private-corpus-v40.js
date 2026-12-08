@@ -51,7 +51,7 @@
     return {
       version:d.version||40,createdAt:d.createdAt||null,
       sessions:Array.isArray(d.sessions)?d.sessions:[],
-      notes:(Array.isArray(d.notes)?d.notes:[]).filter(n=>n.noteContextV1?.kind!=="cycle"||window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing===true),
+      notes:(Array.isArray(d.notes)?d.notes:[]).filter(n=>n.noteContextV1?.kind!=="cycle"||window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing===true).map(n=>{if(window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing!==true)delete n.cycleContextV1;return n}),
       symptoms:Array.isArray(d.symptoms)?d.symptoms:[],
       checkins:Array.isArray(d.checkins)?d.checkins:[],
       events:(Array.isArray(d.events)?d.events:[]).filter(e=>!(["ui_snapshot"].includes(e.type)||e.payload?.replayCapture)||window.__SETKA_TESTER_CABINET_V40__?.state?.()?.consented===true),
@@ -120,7 +120,7 @@
   function signature(){
     const d=C.getData?.()||{},s=d.sessions||[],n=d.notes||[],e=d.events||[],x=d.patternExposures||[],p=d.physio?.samples||[],f=Setka.getFavorites?.()||[];
     const last=a=>a.at?.(-1)||{};
-    const notesDigest=digest(n.map(v=>[v.id,v.text,v.patternId,v.configHash,v.config,v.frame,v.replaySnapshot,v.visualSnapshot,v.contextRef,v.publicationStatus,v.noteOriginV1,v.noteContextV1,v.noteMoodV1,v.noteMoodAtV1,v.noteMoodOffsetV1,v.stateCheckinIds,v.noteUnratedStatesV1,v.linkedEventsV1,v.bioPreviewV1,v.updatedAt]));
+    const notesDigest=digest(n.map(v=>[v.id,v.text,v.patternId,v.configHash,v.config,v.frame,v.replaySnapshot,v.visualSnapshot,v.contextRef,v.publicationStatus,v.noteOriginV1,v.noteContextV1,v.cycleContextV1,v.noteMoodV1,v.noteMoodAtV1,v.noteMoodOffsetV1,v.stateCheckinIds,v.noteUnratedStatesV1,v.linkedEventsV1,v.bioPreviewV1,v.updatedAt]));
     const sessionsDigest=digest(s.map(v=>[v.id,v.phase,v.completed,v.endedAt,v.postState,v.helped,v.measuredActiveMs,v.afterFeedbackActiveMs]));
     // State selection, activation and intensity history are durable personal data.
     // Event-count heuristics alone cannot detect these changes reliably (not all

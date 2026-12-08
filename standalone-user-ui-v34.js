@@ -275,6 +275,7 @@
     .st-note-context .st34-note-preview-label,.st-note-context .st34-note-open-mark{display:none}
     .st-note-context .st34-note-state-picker{margin:0}
     .st-note-context-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+    .st-note-lotus-mini{width:34px;height:30px;background:transparent;border:0;color:#fff;padding:0;flex:none}.st-note-lotus-mini svg{width:100%;height:100%}
     .st-day-mood-chronology{display:flex;align-items:center;gap:9px;overflow-x:auto;padding:3px 1px 8px;scrollbar-width:thin}
     .st-day-mood-cell{flex:0 0 42px;display:grid;justify-items:center;gap:3px;font-size:10px;color:#aaa}
     .st-day-mood-emoji,.st-day-mood-plus{display:grid;place-items:center;width:39px;height:39px;border:1px solid currentColor;border-radius:50%;font-size:23px;background:transparent}
@@ -440,6 +441,7 @@
       C.recordEvent("note_edit",{noteId:x.id,noteMood:value},false);window.dispatchEvent(new Event("setka:v34-sync-request"));refreshMood();return true
     });
     moodSlot.onclick=()=>{if(!locked(row()))picker.toggle()};
+    const lotus=n.cycleContextV1?.lotus;if(lotus&&n.noteContextV1?.kind!=="cycle"&&window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing===true){const badge=document.createElement("button");badge.type="button";badge.className="st-note-lotus-mini";badge.setAttribute("aria-label","Контекст цикла: "+lotus.day+" день");badge.innerHTML=lotusSvg(lotus);badge.onclick=()=>{badge.title="День цикла "+lotus.day+" · "+n.cycleContextV1.day;C.inlineStatus(card,badge.title)};header.append(badge)}
     const ctxVisual=renderStoredNoteContext(card,n);
     if(!ctxVisual&&replay?.config&&!replay.unavailable){
       const open=document.createElement("button");open.type="button";open.className="st34-note-preview-button";open.setAttribute("aria-label","Открыть паттерн в момент заметки");
@@ -1054,10 +1056,11 @@
     }
     group(states,false);group(events,true);parent.append(groups,description);
   }
+  function lotusSvg(lotus){const count=[1,3,5,7].includes(lotus.petals)?lotus.petals:1,color=["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(lotus.color)?lotus.color:"#eee",angles=count===1?[0]:count===3?[-27,27,0]:count===5?[-52,52,-27,27,0]:[-76,76,-52,52,-27,27,0];const petal="M190 27 C159 64 141 103 142 138 C143 172 166 200 190 200 C214 200 237 172 238 138 C239 103 221 64 190 27Z";return '<svg viewBox="0 0 380 230">'+angles.map(angle=>'<path d="'+petal+'" transform="rotate('+angle+' 190 200)" fill="#030107" stroke="'+color+'" stroke-width="1.65"/>').join("")+'<text x="190" y="130" text-anchor="middle" fill="#fff" font-size="37">'+esc(String(lotus.day||""))+'</text></svg>';}
   function renderStoredNoteContext(card,n){
     const ctx=n.noteContextV1||{};
     if(ctx.kind==="day"&&ctx.footprint&&Array.isArray(ctx.footprint.flags)){const v=document.createElement("div");v.className="st-note-visual footprint";v.style.color=dayMoodColor(ctx.footprint.mood);v.innerHTML=dayFootprintSvg(ctx.footprint,ctx.footprint.styleId);card.append(v);return true}
-    if(ctx.kind==="cycle"&&ctx.lotus){const v=document.createElement("div");v.className="st-note-visual lotus";const count=[1,3,5,7].includes(ctx.lotus.petals)?ctx.lotus.petals:1,color=["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(ctx.lotus.color)?ctx.lotus.color:"#eee",angles=count===1?[0]:count===3?[-27,27,0]:count===5?[-52,52,-27,27,0]:[-76,76,-52,52,-27,27,0];const petal="M190 27 C159 64 141 103 142 138 C143 172 166 200 190 200 C214 200 237 172 238 138 C239 103 221 64 190 27Z";v.innerHTML='<svg viewBox="0 0 380 230">'+angles.map(angle=>'<path d="'+petal+'" transform="rotate('+angle+' 190 200)" fill="#030107" stroke="'+color+'" stroke-width="1.65"/>').join("")+'<text x="190" y="130" text-anchor="middle" fill="#fff" font-size="37">'+esc(String(ctx.lotus.day||""))+'</text></svg>';card.append(v);return true}
+    if(ctx.kind==="cycle"&&ctx.lotus){const v=document.createElement("div");v.className="st-note-visual lotus";v.innerHTML=lotusSvg(ctx.lotus);card.append(v);return true}
     if(["physio_connection","bio_demo"].includes(n.contextRef?.type)){const v=document.createElement("button");v.type="button";v.className="st-note-visual st34-note-preview-button";v.setAttribute("aria-label",n.contextRef.type==="bio_demo"?"Открыть демо биосквиш":"Открыть момент биосквиша");if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(n.bioPreviewV1||"")&&n.bioPreviewV1.length<100000){const image=document.createElement("img");image.src=n.bioPreviewV1;image.alt=n.contextRef.type==="bio_demo"?"Демо":"Биосквиш";v.append(image)}else v.innerHTML=dayIcon("M3 12h4l3-6 4 12 3-6h4");if(n.contextRef.type==="bio_demo"){const demo=document.createElement("small");demo.textContent="Демо";v.append(demo)}v.onclick=()=>{showPulse();if(!C.pulse?.openMoment?.(n.contextRef)){const root=document.getElementById("stPulseReal");if(root)C.inlineStatus(root,"Связанная запись пока недоступна.","error")}};card.append(v);return true}
     return false
   }

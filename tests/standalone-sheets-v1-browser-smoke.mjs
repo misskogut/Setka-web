@@ -22,7 +22,7 @@ try{
   await page.locator('body.setka-sheet-layout').waitFor();
   const dock=page.locator('#st34Nav'),card=page.locator('#st34Layer');
   const tab=key=>dock.locator(`[data-p="${key}"]`);
-  assert.deepEqual(await dock.locator('.st-dock-label').allTextContents(),['Сегодня','Заметки','Пульс','Состояния','Я']);
+  assert.deepEqual(await dock.locator('.st-dock-label').allTextContents(),['Сегодня','Заметки','Пульс','Состояния','События','Я']);
   assert.equal(await dock.locator('[data-p="patterns"]').count(),0);
   assert.equal(await dock.locator('button[data-p]').count(),6);
   assert.equal(await dock.locator('[data-p="events"]').count(),1);
@@ -41,6 +41,7 @@ try{
   await tab('notes').click();assert.match(await card.innerText(),/Заметки/);
   const plain=card.locator('#stPlainNoteText');await plain.waitFor();assert.equal(await plain.evaluate(el=>document.activeElement===el),false);
   assert.equal(await card.getByRole('button',{name:'Написать заметку',exact:true}).count(),0);
+  await plain.fill('Черновик оборота');await card.getByRole('button',{name:'Перевернуть карточку: аналитика'}).click();await card.locator('.st-section-reverse').waitFor();await card.getByRole('button',{name:'Вернуть лицевую сторону'}).click();await plain.waitFor();assert.equal(await plain.inputValue(),'Черновик оборота');await plain.fill('');
   await plain.focus();
   await page.evaluate(()=>{
     Object.defineProperties(visualViewport,{height:{configurable:true,value:340},offsetTop:{configurable:true,value:64}});
@@ -113,15 +114,18 @@ try{
   await card.locator('.st34-mark-editor.open input[type=range]').fill('6');
   await card.locator('.st34-mark-save').first().click();
   assert.ok((await page.evaluate(()=>window.SetkaStandaloneV34.getData().checkins.length))>0);
+  await tab('events').click();assert.match(await card.innerText(),/История событий/);await card.getByRole('button',{name:'Перевернуть карточку: аналитика'}).click();await card.locator('.st-section-reverse').waitFor();await card.getByRole('button',{name:'Вернуть лицевую сторону'}).click();
   await tab('me').click();await page.getByRole('button',{name:/Аккаунт SETKA/}).waitFor();assert.equal(await page.locator('#st40DataSettingsButton').count(),0);
   assert.equal(await card.locator('#stReplaySettings').count(),0);
   mkdirSync('tests/visual-smoke',{recursive:true});
   await page.screenshot({path:'tests/visual-smoke/bottom-card-me.png'});
   await page.getByRole('button',{name:'Свернуть карточку',exact:true}).click();await card.waitFor({state:'hidden'});
-  console.log('FIVE WORKING DOCK SECTIONS AND COLLAPSIBLE CARD PASS');
+  console.log('SIX WORKING DOCK SECTIONS AND COLLAPSIBLE CARD PASS');
 
   // Real UI start, pattern, draft note, final feedback. Every record stays local.
   await tab('today').click();
+  const moodCard=card.locator('.st-day-card').filter({has:card.locator('.st-day-mood-chronology')});
+  await moodCard.getByRole('button',{name:'Хорошо',exact:true}).click();await moodCard.locator('.st-day-mood-cell').first().waitFor();await moodCard.getByRole('button',{name:'Добавить настроение'}).click();await moodCard.getByRole('button',{name:'Хорошо',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('.st-day-mood-cell').length>=2);
   await page.getByRole('button',{name:/^Начать сессию/}).click();
   await page.getByRole('button',{name:'Расслабиться',exact:true}).click();
   await card.locator('.st-face').nth(2).click();
@@ -130,6 +134,7 @@ try{
   await page.getByRole('button',{name:'Открыть паттерн RGB Glitch Rings. Удерживай, чтобы сохранить',exact:true}).click();
   await page.locator('#gameScreen.active').waitFor();
   assert.equal(await dock.isVisible(),false,'immersive pattern viewing must hide the bottom navigation');
+  await page.getByRole('button',{name:'Отметить настроение во время игры'}).click();await page.locator('#st34QuickMarks .st-game-mood-choices button').first().click();assert.ok(await page.evaluate(()=>{const C=window.SetkaStandaloneV34,id=C.getActiveSession()?.id;return C.getData().events.some(e=>e.type==='day_mood_v1'&&e.sessionId===id)}));
   const controls=await page.locator('#gameScreen .bottom-controls').boundingBox();
   assert.ok(controls.y+controls.height<844,'game controls must fit at the bottom of the screen');
   // Saving a favorite must remain functional but be SILENT in immersive mode.
