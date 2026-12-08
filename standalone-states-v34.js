@@ -132,7 +132,7 @@
   C.attachStateToNote=(n,choice)=>attachStateToNote(data(),n,choice,new Date(Math.max(Date.now(),(Date.parse(n.updatedAt)||0)+1)).toISOString(),C.id,C.localOffset());
   C.noteStatePicker=(parent,onChoose,excluded=()=>[],{allowUnrated=false}={})=>{
     const root=document.createElement("div");root.className="st34-note-state-picker";
-    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add";toggle.textContent="+ Добавить состояние";toggle.setAttribute("aria-expanded","false");
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add";toggle.textContent="◇";toggle.setAttribute("aria-label","Добавить состояние");toggle.setAttribute("aria-expanded","false");
     const panel=document.createElement("div");panel.className="st34-note-state-panel";panel.hidden=true;
     const caption=document.createElement("div");caption.className="st34-linked-notes-title";caption.textContent="На момент заметки";
     const choices=document.createElement("div");choices.className="st34-state-preset-row";
@@ -220,12 +220,16 @@
     const ta=document.createElement("textarea");ta.className="st-textarea";ta.placeholder="Что ты замечаешь?";ta.setAttribute("aria-label","Заметка к состоянию");ta.maxLength=5000;noteField.appendChild(ta);
     toggle.onclick=()=>{noteField.hidden=!noteField.hidden;toggle.setAttribute("aria-expanded",String(!noteField.hidden));if(!noteField.hidden)ta.focus({preventScroll:true})};
     const save=document.createElement("button");save.type="button";save.className="st34-mark-save";save.textContent="Сохранить отметку";
-    let check=null,note=null;
+    let check=null,note=null,draftEvents=[],draftMood=null;
+    const context=document.createElement("div");context.className="st-note-context-tools";
+    C.mountLinkedEventPicker?.(context,()=>draftEvents,items=>{draftEvents=items;return true});
+    C.mountLinkedMoodPicker?.(context,()=>draftMood,m=>{draftMood=m;return true});
     save.onclick=async()=>{
       if(save.disabled)return;save.disabled=true;
       const d=data(),v=Number(slider.value),now=new Date().toISOString(),text=ta.value.trim();
       if(!check){check={id:C.id("check"),symptomId:s.id,sessionId:null,phase:"standalone",intensity:v,observedAt:now,localOffsetMinutes:C.localOffset()};d.checkins.push(check)}
       else{check.intensity=v;check.updatedAt=now;const old=d.checkins.find(x=>x.id===check.id);if(old)Object.assign(old,check);else d.checkins.push(check)}
+      C.applyLinkedEvents?.(check,draftEvents);check.linkedMoodV1=draftMood;
       const state=d.symptoms.find(x=>x.id===s.id);if(state){state.lastIntensity=v;state.updatedAt=now}
       if(text||note){
         if(!note)note=C.createNoteRecord({text,observedAt:check.observedAt,updatedAt:now,noteOriginV1:"state",stateCheckinIds:[check.id]});
@@ -236,7 +240,7 @@
       C.recordEvent?.("symptom_checkin",{symptomId:s.id,intensity:v},false);if(note)C.recordEvent?.("note_create",{noteId:note.id,noteType:"text",patternId:null,state:null},false);
       requestStateSync();if(editor.isConnected)showStates(range);
     };
-    editor.append(toggle,noteField,save);card.appendChild(editor);return editor;
+    editor.append(context,toggle,noteField,save);card.appendChild(editor);return editor;
   }
 
 

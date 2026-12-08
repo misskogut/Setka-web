@@ -20,7 +20,7 @@
   function scopeMatches(s){const owner=window.SetkaDataScopeV1?.id;return !owner||!!s?.testerId&&owner==="tester:"+String(s.testerId)}
   function sameSession(token){return !pageClosing&&session()?.token===token}
   function did(){return C.sandbox?.deviceId||null}
-  function stateFingerprint(d={}){return digest([(d.symptoms||[]).map(x=>[x.id,x.name,x.active,x.lastIntensity,x.updatedAt,x.createdAt]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),(d.checkins||[]).map(x=>[x.id,x.symptomId,x.intensity,x.phase,x.observedAt,x.sessionId,x.contextRef,x.updatedAt]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);}
+  function stateFingerprint(d={}){return digest([(d.symptoms||[]).map(x=>[x.id,x.name,x.active,x.lastIntensity,x.updatedAt,x.createdAt]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),(d.checkins||[]).map(x=>[x.id,x.symptomId,x.intensity,x.phase,x.observedAt,x.sessionId,x.contextRef,x.linkedEventsV1,x.linkedMoodV1,x.updatedAt]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);}
   function status(){
     let value=lastStatus;try{value=value||JSON.parse(localStorage.getItem(STATUS_KEY)||"null")}catch(_){}
     const token=session()?.token||null;
@@ -120,13 +120,13 @@
   function signature(){
     const d=C.getData?.()||{},s=d.sessions||[],n=d.notes||[],e=d.events||[],x=d.patternExposures||[],p=d.physio?.samples||[],f=Setka.getFavorites?.()||[];
     const last=a=>a.at?.(-1)||{};
-    const notesDigest=digest(n.map(v=>[v.id,v.text,v.patternId,v.configHash,v.config,v.frame,v.replaySnapshot,v.visualSnapshot,v.contextRef,v.publicationStatus,v.noteOriginV1,v.noteContextV1,v.noteMoodV1,v.noteMoodAtV1,v.noteMoodOffsetV1,v.stateCheckinIds,v.noteUnratedStatesV1,v.bioPreviewV1,v.updatedAt]));
+    const notesDigest=digest(n.map(v=>[v.id,v.text,v.patternId,v.configHash,v.config,v.frame,v.replaySnapshot,v.visualSnapshot,v.contextRef,v.publicationStatus,v.noteOriginV1,v.noteContextV1,v.noteMoodV1,v.noteMoodAtV1,v.noteMoodOffsetV1,v.stateCheckinIds,v.noteUnratedStatesV1,v.linkedEventsV1,v.bioPreviewV1,v.updatedAt]));
     const sessionsDigest=digest(s.map(v=>[v.id,v.phase,v.completed,v.endedAt,v.postState,v.helped,v.measuredActiveMs,v.afterFeedbackActiveMs]));
     // State selection, activation and intensity history are durable personal data.
     // Event-count heuristics alone cannot detect these changes reliably (not all
     // in-place mutations append events or survive capped event history).
     const symptomsDigest=digest((d.symptoms||[]).map(v=>[v.id,v.name,v.active,v.lastIntensity,v.updatedAt,v.createdAt]));
-    const checkinsDigest=digest((d.checkins||[]).map(v=>[v.id,v.symptomId,v.intensity,v.phase,v.observedAt,v.sessionId,v.contextRef,v.updatedAt]));
+    const checkinsDigest=digest((d.checkins||[]).map(v=>[v.id,v.symptomId,v.intensity,v.phase,v.observedAt,v.sessionId,v.contextRef,v.linkedEventsV1,v.linkedMoodV1,v.updatedAt]));
     return [d.version||34,s.length,sessionsDigest,n.length,notesDigest,
       (d.symptoms||[]).length,symptomsDigest,(d.checkins||[]).length,checkinsDigest,
       e.length,last(e).id||"",x.length,last(x).exposureId||"",last(x).durationMs||0,

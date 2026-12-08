@@ -40,7 +40,25 @@
     }
     for(const n of d.notes||[])if(Object.prototype.hasOwnProperty.call(n,"noteMoodV1"))
       put("note-mood:"+n.id,n.noteMoodV1,n.noteMoodAtV1||n.observedAt,n.noteMoodOffsetV1??n.localOffsetMinutes,"note",n.id);
+    for(const c of stateObservations(d,{includeDayEvents:false}))
+      if(Object.prototype.hasOwnProperty.call(c,"linkedMoodV1"))put("state-mood:"+c.id,c.linkedMoodV1,c.observedAt,c.localOffsetMinutes,"state",c.id);
     return [...new Map(out.map(x=>[x.id,x])).values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))
   }
-  root.SetkaObservationsV1=Object.freeze({noteUnratedCheckins,stateObservations,moodObservations});
+  // Explicit links only. A snapshot of the day's context is not a new occurrence.
+  function linkedEventObservations(d){
+    const out=new Map();
+    function collect(row,source){
+      for(const x of Array.isArray(row.linkedEventsV1)?row.linkedEventsV1:[]){
+        const key=String(x?.key||"").trim(),label=String(x?.label||"").trim();
+        const observedAt=x?.observedAt||row.observedAt;
+        if(!key||!label||!row.id||!Number.isFinite(Date.parse(observedAt)))continue;
+        const id=source+"-event:"+row.id+":"+key;
+        out.set(id,{id,key,label,source,sourceId:row.id,observedAt,localOffsetMinutes:x.localOffsetMinutes??row.localOffsetMinutes});
+      }
+    }
+    for(const n of d.notes||[])collect(n,"note");
+    for(const c of stateObservations(d,{includeDayEvents:false}))collect(c,"state");
+    return [...out.values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
+  }
+  root.SetkaObservationsV1=Object.freeze({noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations});
 })(globalThis);

@@ -434,9 +434,10 @@
     const markArea=document.createElement("div");card.append(markArea);
     const redrawMarks=()=>{markArea.replaceChildren();renderNoteMarks(markArea,row())};
     redrawMarks();
-    const tools=document.createElement("div");tools.className="st-note-context-tools";tools.hidden=true;card.append(tools);
+    const tools=document.createElement("div");tools.className="st-note-context-tools";tools.hidden=locked(row());card.append(tools);
     if(n.id&&!locked(row())){
-      const moodAdd=document.createElement("button");moodAdd.type="button";moodAdd.className="st34-note-state-add";moodAdd.textContent="+ Настроение";moodAdd.onclick=()=>picker.toggle();tools.append(moodAdd);
+      const moodAdd=document.createElement("button");moodAdd.type="button";moodAdd.className="st34-note-state-add";moodAdd.textContent="☺";moodAdd.setAttribute("aria-label","Настроение");moodAdd.onclick=()=>picker.toggle();tools.append(moodAdd);
+      mountLinkedEventPicker(tools,()=>row().linkedEventsV1||[],async items=>{const x=row();if(locked(x))return false;const previous=x.linkedEventsV1,updated=x.updatedAt;applyLinkedEvents(x,items);C.save();if(C.whenSaved&&!await C.whenSaved()){x.linkedEventsV1=previous;x.updatedAt=updated;C.save();return false}redrawMarks();window.dispatchEvent(new Event("setka:v34-sync-request"));return true});
       if(C.noteStatePicker)C.noteStatePicker(tools,async choice=>{const x=row();if(locked(x)||!attachNoteMark(x,choice))return false;C.save();if(C.whenSaved&&!await C.whenSaved())return false;redrawMarks();window.dispatchEvent(new Event("setka:v34-sync-request"));return true},()=>noteMarks(row()).states.map(x=>x.name),{allowUnrated:true});
     }
     parent.appendChild(card);return card;
@@ -454,6 +455,37 @@
     ["trip","Поездка","M3 16V9l2-5h14l2 5v7 M3 16h18 M3 10h18 M5 16v3 M19 16v3 M7 13h.1 M17 13h.1"],
     ["sleep","Сон","M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"]
   ];
+  // One shared catalog for note and state attachment pickers. Catalog edits
+  // remain the existing day_context_catalog_v1 events, never a second store.
+  function linkedEventCatalog(d){
+    const tags=new Map(DAY_TAGS.map(x=>[x[0],x])),hidden=new Set();
+    for(const e of (d.events||[]).filter(e=>e.type==="day_context_catalog_v1"&&e.payload?.key).sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){
+      const p=e.payload;if(LEGACY_STATE_EVENT_KEYS.has(p.key))continue;
+      if(p.hidden===true)hidden.add(p.key);else{hidden.delete(p.key);if(!tags.has(p.key))tags.set(p.key,[p.key,p.label,"M12 4v16 M4 12h16"])}
+    }
+    return [...tags.values()].filter(x=>!hidden.has(x[0])&&!LEGACY_STATE_EVENT_KEYS.has(x[0]));
+  }
+  function mountLinkedEventPicker(parent,get,onChoose){
+    const root=document.createElement("div");root.className="st34-note-state-picker st-linked-event-picker";
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add";
+    const panel=document.createElement("div");panel.className="st34-note-state-panel st-day-quick";panel.hidden=true;
+    const update=()=>{const n=get().length;toggle.innerHTML=dayIcon("M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14")+(n?" <small>"+n+"</small>":"");toggle.setAttribute("aria-label","События"+(n?": "+n:""));toggle.setAttribute("aria-expanded",String(!panel.hidden))};
+    function draw(){panel.replaceChildren();const choices=new Map(linkedEventCatalog(C.getData()).map(x=>[x[0],{key:x[0],label:x[1],path:x[2]}]));for(const x of get())if(!choices.has(x.key))choices.set(x.key,{...x,path:"M12 4v16 M4 12h16"});
+      for(const x of choices.values()){const b=document.createElement("button");b.type="button";b.className="st34-state-preset";b.textContent=x.label;b.setAttribute("aria-pressed",String(get().some(y=>y.key===x.key)));b.onclick=async()=>{if(b.disabled)return;for(const c of panel.children)c.disabled=true;try{const old=get(),next=old.some(y=>y.key===x.key)?old.filter(y=>y.key!==x.key):[...old,{key:x.key,label:x.label}];if(await onChoose(next)!==false){panel.hidden=true;root.classList.remove("open");update()}}finally{for(const c of panel.children)c.disabled=false;draw()}};panel.append(b)}
+    }
+    toggle.onclick=()=>{panel.hidden=!panel.hidden;root.classList.toggle("open",!panel.hidden);if(!panel.hidden)draw();update()};root.append(toggle,panel);parent.append(root);update();return {root,update};
+  }
+  function applyLinkedEvents(row,items){
+    const previous=new Map((row.linkedEventsV1||[]).map(x=>[x.key,x]));
+    row.linkedEventsV1=items.map(x=>previous.get(x.key)||{key:x.key,label:x.label,observedAt:row.observedAt,localOffsetMinutes:row.localOffsetMinutes});
+    row.updatedAt=new Date(Math.max(Date.now(),(Date.parse(row.updatedAt)||0)+1)).toISOString();
+  }
+  C.mountLinkedEventPicker=mountLinkedEventPicker;C.applyLinkedEvents=applyLinkedEvents;
+  C.mountLinkedMoodPicker=(parent,get,onChoose)=>{
+    const button=document.createElement("button");button.type="button";button.className="st34-note-state-add";
+    const update=()=>{const m=get();button.textContent=m==null?"☺":face(m);button.setAttribute("aria-label","Настроение"+(m==null?"":": "+face(m)))};
+    parent.append(button);const picker=noteMoodPicker(parent,get,async v=>{const ok=await onChoose(v);update();return ok});button.onclick=()=>picker.toggle();update();return {button,root:picker.root,update};
+  };
   // Preserve historic raw tags; never fabricate a state measurement from them.
   const LEGACY_STATE_EVENT_KEYS=new Set(["stress"]);
   function historicalDayStates(definitions,stateMap){
@@ -486,7 +518,7 @@
   function dayFootprint(row){
     const mood=lastDayMood(row),events=new Map();
     for(const e of row?.marks||[])if(e.type==="day_context_v1"&&e.payload?.key)events.set(e.payload.key,e.payload.selected===true);
-    const flags=[mood!==null,[...activeDayStates(row).values()].some(x=>x.selected),[...events.values()].some(Boolean),Boolean(row?.notes?.length),Boolean(row?.pulse),(row?.sessions||[]).some(s=>!isFreeExploration(s))];
+    const flags=[mood!==null,[...activeDayStates(row).values()].some(x=>x.selected),[...events.values()].some(Boolean)||Boolean(row?.linkedEvents?.length),Boolean(row?.notes?.length),Boolean(row?.pulse),(row?.sessions||[]).some(s=>!isFreeExploration(s))];
     const ms=Math.max(0,Number(row?.ms)||0),minutes=Math.floor(ms/60000);
     return {mood,flags,minutes,played:ms>0,active:ms>0||flags.some(Boolean)};
   }
@@ -547,6 +579,7 @@
       if(e.type==="sensor_connected"&&e.payload?.sourceType==="ble_heart_rate"){const k=localDay(e.wallAt,e.payload?.localOffsetMinutes);if(k)at(k).pulse=true}
       if(!["day_mood_v1","day_context_v1","day_state_v1"].includes(e.type)||!/^\d{4}-\d{2}-\d{2}$/.test(e.payload?.day||""))continue;at(e.payload.day).marks.push(e)
     }
+    for(const e of window.SetkaObservationsV1.linkedEventObservations(d)){const k=localDay(e.observedAt,e.localOffsetMinutes);if(k)(at(k).linkedEvents??=[]).push(e)}
     const sessionOffsets=new Map((d.sessions||[]).map(s=>[s.id,s.localOffsetMinutes]));
     for(const sample of C.pulse?.realHeartRates?.(d.physio?.samples)||[]){
       const k=localDay(sample.observedAt,sample.localOffsetMinutes??sample.payload?.localOffsetMinutes??sessionOffsets.get(sample.sessionId));
@@ -579,10 +612,11 @@
     const items=[],selected=new Map();
     const moods=visibleDayMoods(r);
     for(const group of moodJournalGroups(moods)){
-      const last=group.at(-1);items.push({kind:"mood",at:last.wallAt,title:"Настроение "+face(last.payload.value),sub:last.projection==="session"?(last.payload.phase==="pre"?"До сессии":"После сессии"):last.projection==="note"?"К заметке":group.length>1?group.length+" прежних отметок за минуту":"Твоя отметка",group:group.length>1?group:null,deleteSpec:last.projection==="session"?null:{kind:"mood",ids:group.map(e=>e.id)}})
+      const last=group.at(-1);items.push({kind:"mood",at:last.wallAt,title:"Настроение "+face(last.payload.value),sub:last.projection==="session"?(last.payload.phase==="pre"?"До сессии":"После сессии"):last.projection==="note"?"К заметке":last.projection==="state"?"К состоянию":group.length>1?group.length+" прежних отметок за минуту":"Твоя отметка",group:group.length>1?group:null,deleteSpec:["session","state"].includes(last.projection)?null:{kind:"mood",ids:group.filter(e=>e.projection!=="state"&&e.projection!=="session").map(e=>e.id)}})
     }
     for(const e of r.marks)if(e.type==="day_context_v1")selected.set(e.payload.key,e);
     for(const e of selected.values())if(e.payload.selected===true)items.push({kind:"event",at:e.wallAt,title:e.payload.label,sub:"Событие дня",deleteSpec:{kind:"event",key:e.payload.key,label:e.payload.label,eventId:e.id}});
+    for(const e of r.linkedEvents||[])items.push({kind:"event",at:e.observedAt,title:e.label,sub:e.source==="note"?"К заметке":"К состоянию",fn:e.source==="note"?()=>showNotes():()=>C.showSymptoms()});
     for(const x of r.sessions)items.push({kind:"session",at:x.startedAt,title:isFreeExploration(x)?"Свободная игра со сквишами":intentLabel(x.requestKey),sub:isFreeExploration(x)?fmt(recordedSessionPlayMs(x)):fmt(sessionDuration(x))+" · "+face(x.preState)+" → "+face(x.postState),fn:()=>showSessionDetail(x.id)});
     for(const x of r.ex.filter(x=>!x.sessionId))items.push({kind:"session",at:x.startedAt,title:"Свободная игра со сквишами",sub:fmt(x.durationMs)});
     for(const g of r.pulseGroups?.values()||[]){const ss=g.samples.slice().sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)),first=ss[0],last=ss.at(-1);if(!first||!last)continue;items.push({kind:"pulse",at:last.observedAt,title:"Биосквиш · "+Math.round(first.value)+(ss.length>1?" → "+Math.round(last.value):"")+" BPM",sub:fmt(Math.max(0,Date.parse(last.observedAt)-Date.parse(first.observedAt))),fn:()=>{showPulse();if(first.payload?.connectionId||first.sessionId)C.pulse?.openMoment?.({type:"physio_connection",id:first.payload?.connectionId||first.sessionId,observedAt:last.observedAt})}})}
@@ -925,6 +959,7 @@
     for(const e of r.marks)if(e.type==="day_context_v1"){selected.set(e.payload.key,e.payload.selected===true);if(!tags.has(e.payload.key)&&(!isToday||!LEGACY_STATE_EVENT_KEYS.has(e.payload.key)))tags.set(e.payload.key,[e.payload.key,e.payload.label,"M12 4v16 M4 12h16"])}
     if(isToday)plus(tagBox,dayTagPicker,()=>{dayTagPicker=!dayTagPicker;dayRefresh()},"Настроить события");
     for(const [key,label,path] of tags.values()){if(isToday?(hidden.has(key)||LEGACY_STATE_EVENT_KEYS.has(key)):selected.get(key)!==true)continue;const btn=document.createElement("button");btn.type="button";btn.disabled=!isToday;btn.classList.toggle("chosen",selected.get(key)===true);btn.setAttribute("aria-pressed",String(selected.get(key)===true));btn.innerHTML=dayIcon(path)+"<span>"+esc(label)+"</span>";btn.onclick=()=>{dayRecord("day_context_v1",{key,label,selected:selected.get(key)!==true});dayRefresh()};tagGrid.append(btn)}
+    if(r.linkedEvents?.length){const linked=document.createElement("p");linked.className="st-day-small";linked.textContent="Связанные события: "+[...new Set(r.linkedEvents.map(x=>x.label))].join(", ");tagBox.append(linked)}
     if(!isToday&&!tagGrid.children.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="События не отмечены.";tagBox.append(p)}
     if(isToday&&dayTagPicker){const picker=document.createElement("div");picker.className="st-day-inline";picker.innerHTML='<b>Мои события</b><span>Добавляй или скрывай кнопки. Это не отметка дня.</span><div class="st-day-quick"></div>';tagBox.append(picker);const catalogWrite=(key,label,hide)=>{C.recordEvent("day_context_catalog_v1",{key,label,hidden:hide},false);window.dispatchEvent(new Event("setka:v34-sync-request"));dayRefresh()};for(const [key,label] of tags.values())chip(picker.querySelector(".st-day-quick"),(hidden.has(key)?"+ ":"− ")+label,()=>catalogWrite(key,label,!hidden.has(key)));custom(picker,"Своё событие",name=>{if(/^стресс$/i.test(name.trim())){const p=document.createElement("p");p.className="st-day-small";p.textContent="Стресс можно добавить в «Мои состояния».";picker.append(p);return}const existing=[...tags.values()].find(x=>x[1].toLowerCase()===name.toLowerCase());catalogWrite(existing?.[0]||C.id("daytag"),name,false)})}
     mountDayNoteCards(b,r.notes,retainedNote?.querySelector("form")?.dataset.pendingNoteId);
@@ -970,7 +1005,8 @@
     const liveUnrated=C.noteUnratedCheckins({notes:[n],symptoms:d.symptoms}).filter(x=>!replaced.has(String(x.id))).map(x=>({id:x.symptomId,name:x.label,intensity:null}));
     for(const x of [...(Array.isArray(context.states)?context.states:[]),...liveUnrated])if(x?.name)states.set(x.name.toLowerCase(),x);
     for(const {state,check} of C.linkedNoteStates?.(n)||[])if(!replaced.has(String(check.id))||["pre","post"].includes(check.phase))states.set(state.name.toLowerCase(),{id:state.id,name:state.name,intensity:check.intensity});
-    return {states:[...states.values()],events:Array.isArray(context.events)?context.events:[]}
+    const linked=new Map();for(const x of [...(Array.isArray(context.events)?context.events:[]),...(n.linkedEventsV1||[]),...(C.linkedNoteStates?.(n)||[]).flatMap(({check})=>check.linkedEventsV1||[])])if(x?.key)linked.set(x.key,x);
+    return {states:[...states.values()],events:[...linked.values()]}
   }
   function renderNoteMarks(parent,n){
     const {states,events}=noteMarks(n);if(!states.length&&!events.length)return;
@@ -1022,10 +1058,11 @@
     form.stopDictation=()=>dictation?.stop(true);
     const draftStates=new Map(),draftChips=document.createElement("div");draftChips.className="st34-note-state-chips";
     const drawDraft=()=>{draftChips.replaceChildren();for(const [key,choice] of draftStates){const chip=C.noteStateChip(choice.name,choice.intensity),remove=document.createElement("button");remove.type="button";remove.setAttribute("aria-label","Убрать "+choice.name);remove.textContent="×";remove.onclick=()=>{if(note)return;draftStates.delete(key);drawDraft()};chip.appendChild(remove);draftChips.appendChild(chip)}};
-    const actions=form.querySelector(".st-row");let draftMood=null;const moodButton=document.createElement("button");moodButton.type="button";moodButton.className="st34-note-state-add";moodButton.textContent="+ Настроение";if(allowStates){form.insertBefore(moodButton,actions);const moodPicker=noteMoodPicker(form,()=>draftMood,value=>{if(note)return false;draftMood=value;moodButton.textContent=value===null?"+ Настроение":face(value)+" Настроение";return true});form.insertBefore(moodPicker.root,actions);moodButton.onclick=()=>moodPicker.toggle()}
+    const actions=form.querySelector(".st-row");let draftMood=null;const moodButton=document.createElement("button");moodButton.type="button";moodButton.className="st34-note-state-add";moodButton.textContent="☺";moodButton.setAttribute("aria-label","Настроение");let draftEvents=[];let eventPicker=null;if(allowStates){form.insertBefore(moodButton,actions);const moodPicker=noteMoodPicker(form,()=>draftMood,value=>{if(note)return false;draftMood=value;moodButton.textContent=value===null?"☺":face(value);return true});form.insertBefore(moodPicker.root,actions);moodButton.onclick=()=>moodPicker.toggle()}
     if(allowStates){form.insertBefore(draftChips,actions);
       if(C.noteStatePicker){const picker=C.noteStatePicker(form,choice=>{draftStates.set(choice.name.toLowerCase(),choice);drawDraft();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true});form.insertBefore(picker,actions)}
     }
+    if(allowStates){eventPicker=mountLinkedEventPicker(form,()=>draftEvents,items=>{if(note)return false;draftEvents=items;return true});form.insertBefore(eventPicker.root,actions)}
     // No autofocus on opening: the full feed remains visible, keyboard only on tap.
     form.onsubmit=async e=>{
       e.preventDefault();const text=field.value.trim();if(!text){C.inlineStatus(form,"Напиши текст заметки.");return}
@@ -1034,12 +1071,12 @@
       if(!note){const now=new Date().toISOString();note=C.createNoteRecord({text,observedAt:now,updatedAt:now,noteOriginV1:origin});if(origin==="day")note.noteContextV1=captureDayNoteContext(d,note);else if(getContext)note.noteContextV1=getContext();if(allowStates&&draftMood!==null){note.noteMoodV1=draftMood;note.noteMoodAtV1=now;note.noteMoodOffsetV1=note.localOffsetMinutes;}}
       else{note.text=text;note.updatedAt=new Date().toISOString()}
       if(!C.storeNoteRecord(note)){C.inlineStatus(form,"Заметка была изменена или удалена в другом окне.","error");submit.disabled=false;return}
-      if(allowStates)for(const choice of draftStates.values())attachNoteMark(note,choice);
+      if(allowStates){for(const choice of draftStates.values())attachNoteMark(note,choice);if(draftEvents.length||note.linkedEventsV1)applyLinkedEvents(note,draftEvents)}
       form.dataset.pendingNoteId=String(note.id);
       C.save();C.inlineStatus(form,"Сохраняем заметку…");
       const saved=C.whenSaved?await C.whenSaved():true;window.dispatchEvent(new CustomEvent("setka:v34-sync-request"));
       if(saved){
-        const id=note.id;note=null;delete form.dataset.pendingNoteId;draftStates.clear();drawDraft();draftMood=null;moodButton.textContent="+ Настроение";field.value="";field.blur();
+        const id=note.id;note=null;delete form.dataset.pendingNoteId;draftStates.clear();drawDraft();draftMood=null;draftEvents=[];eventPicker?.update();moodButton.textContent="☺";field.value="";field.blur();
         C.recordEvent("note_create",{noteId:id,noteType:"text",patternId:null,state:null},false);
         C.inlineStatus(form,"Заметка сохранена.");
         if(form.isConnected)onSaved(id);
