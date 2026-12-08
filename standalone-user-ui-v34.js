@@ -911,7 +911,7 @@
   }
 
   // Both Notes and Today mount this exact editor and use the same note record/save path.
-  function mountNoteEditor(parent,{onSaved=()=>{},id="stPlainNoteText"}={}){
+  function mountNoteEditor(parent,{onSaved=()=>{},id="stPlainNoteText",allowStates=true}={}){
     const form=document.createElement("form");form.className="st-note-editor st-note-editor-inline";
     form.innerHTML='<label for="stPlainNoteText">Новая заметка</label><textarea id="stPlainNoteText" class="st-textarea" placeholder="Что хочется записать?" required maxlength="5000"></textarea><div class="st-row"><button type="submit" class="st-primary">Сохранить заметку</button></div>';
     form.querySelector("label").htmlFor=id;form.querySelector("textarea").id=id;
@@ -921,8 +921,10 @@
     form.stopDictation=()=>dictation?.stop(true);
     const draftStates=new Map(),draftChips=document.createElement("div");draftChips.className="st34-note-state-chips";
     const drawDraft=()=>{draftChips.replaceChildren();for(const [key,choice] of draftStates){const chip=C.noteStateChip(choice.name,choice.intensity),remove=document.createElement("button");remove.type="button";remove.setAttribute("aria-label","Убрать "+choice.name);remove.textContent="×";remove.onclick=()=>{if(note)return;draftStates.delete(key);drawDraft()};chip.appendChild(remove);draftChips.appendChild(chip)}};
-    const actions=form.querySelector(".st-row");form.insertBefore(draftChips,actions);
-    if(C.noteStatePicker){const picker=C.noteStatePicker(form,choice=>{draftStates.set(choice.name.toLowerCase(),choice);drawDraft();return true},()=>[...draftStates.values()].map(x=>x.name));form.insertBefore(picker,actions)}
+    const actions=form.querySelector(".st-row");
+    if(allowStates){form.insertBefore(draftChips,actions);
+      if(C.noteStatePicker){const picker=C.noteStatePicker(form,choice=>{draftStates.set(choice.name.toLowerCase(),choice);drawDraft();return true},()=>[...draftStates.values()].map(x=>x.name));form.insertBefore(picker,actions)}
+    }
     // No autofocus on opening: the full feed remains visible, keyboard only on tap.
     form.onsubmit=async e=>{
       e.preventDefault();const text=field.value.trim();if(!text){C.inlineStatus(form,"Напиши текст заметки.");return}
@@ -930,7 +932,7 @@
       const d=C.getData();
       if(!note){const now=new Date().toISOString();note={id:C.id("note"),noteType:"text",text,observedAt:now,updatedAt:now,localOffsetMinutes:C.localOffset(),phase:"standalone",sessionId:null,sessionElapsedMs:null,requestKey:null,patternId:null,patternVersion:null,sourceType:"personal_note",sourceId:null,communityId:null,configHash:null,config:null,frame:null,state:null};d.notes.push(note)}
       else{note.text=text;note.updatedAt=new Date().toISOString();const row=d.notes.find(n=>n.id===note.id);if(row)Object.assign(row,note);else d.notes.push(note)}
-      for(const choice of draftStates.values())C.attachStateToNote?.(note,choice);
+      if(allowStates)for(const choice of draftStates.values())C.attachStateToNote?.(note,choice);
       form.dataset.pendingNoteId=String(note.id);
       C.save();C.inlineStatus(form,"Сохраняем заметку…");
       const saved=C.whenSaved?await C.whenSaved():true;window.dispatchEvent(new CustomEvent("setka:v34-sync-request"));
@@ -950,7 +952,7 @@
     if(!retained)panel.hidden=true;
     const toggle=dayButton(slot,"Добавить заметку","",()=>{
       if(!panel.hidden){if(panel.querySelector("form")?.dataset.pendingNoteId)return;panel.querySelector("form")?.stopDictation?.();panel.hidden=true}
-      else{panel.hidden=false;if(!panel.querySelector("form"))mountNoteEditor(panel,{id:"stTodayNoteText",onSaved:()=>{if(daySelected===dayKey(new Date()))dayRefresh()}})}
+      else{panel.hidden=false;if(!panel.querySelector("form"))mountNoteEditor(panel,{id:"stTodayNoteText",allowStates:false,onSaved:()=>{if(daySelected===dayKey(new Date()))dayRefresh()}})}
       paint();
     });
     const empty=toggle.querySelector("span");empty?.remove();
