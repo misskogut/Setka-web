@@ -396,7 +396,13 @@
     .st-journal-note-expand[hidden]{display:none!important}
     .st-day-note-slot>.st-day-note-panel{background:transparent;border:0;padding:0 13px 13px;min-width:0;overflow:hidden}
     .st-day-note-slot .st-day-note-panel .st-note-editor-inline>label{display:none}
-    .st-day-note-slot .st-day-note-panel textarea.st-textarea{background:transparent;border:0!important;box-shadow:none!important;padding:8px 0;outline-offset:-2px}
+    /* Restore the shared textarea surface, border and padding unchanged. */
+    .st-day-note-slot>.st-day-note-panel{box-sizing:border-box}
+    .st-day-note-motion{position:relative}
+    .st-day-note-reveal{min-width:0;overflow:hidden}
+    .st-day-note-flight{position:absolute!important;box-sizing:border-box;z-index:12;pointer-events:none;overflow:hidden;margin:0!important}
+    .st-day-note-flight p{min-width:0}
+    .st-day-note-slot[data-saving-note] .st-day-note-toggle{pointer-events:none}
     .st-day-note-slot .st-day-note-panel .st-note-editor-inline{border:0!important;background:transparent;padding:0;box-shadow:none}
     .st-day-note-slot[data-open="true"] .st-day-note-toggle-icon{transform:rotate(45deg)}
     .st-day-note-toggle-icon{transition:transform .22s}
@@ -1429,7 +1435,6 @@
     b.refreshAfterDayNote=(id)=>{
       const fresh=dayRows(C.getData()).get(previewDay);if(!fresh||daySelected!==previewDay)return;
       const note=fresh.notes.find(n=>String(n.id)===String(id));if(!note)return;
-      const before=new Map([...b.children].map(el=>[el,el.getBoundingClientRect().top]));
       if(![...noteList.children].some(el=>el.dataset.noteId===String(id)))noteList.prepend(dayNoteCard(note));
       all.set(previewDay,fresh);footprintCache.delete(previewDay);
       const mark=footprint(previewDay);
@@ -1447,7 +1452,7 @@
       // after the editor transition without losing the scroll anchor.
       const linked=note.noteMoodV1!=null||(note.stateCheckinIds||[]).length||(note.noteUnratedStatesV1||[]).length||(note.linkedEventsV1||[]).length;
       if(linked){b.dataset.noteLinkedRefresh="true"}
-      if(!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)for(const [el,y] of before){if(el===noteList||el.classList.contains("st-day-note-slot")||!el.animate)continue;const delta=y-el.getBoundingClientRect().top;if(Math.abs(delta)>1)el.animate([{transform:"translateY("+delta+"px)"},{transform:"translateY(0)"}],{duration:260,easing:"cubic-bezier(.22,.8,.25,1)"})}
+
     };
   }
 
@@ -1550,7 +1555,7 @@
       C.save();C.inlineStatus(form,"Сохраняем заметку…");
       const saved=C.whenSaved?await C.whenSaved():true;window.dispatchEvent(new CustomEvent("setka:v34-sync-request"));
       if(saved){
-        const id=note.id;note=null;delete form.dataset.pendingNoteId;draftStates.clear();drawDraft();draftMood=null;draftEvents=[];eventPicker?.update();moodButton.textContent="☺";if(origin!=="day")field.value="";field.blur();
+        const id=note.id;note=null;delete form.dataset.pendingNoteId;draftStates.clear();drawDraft();draftMood=null;draftEvents=[];eventPicker?.update();moodButton.textContent="☺";if(origin!=="day"){field.value="";field.blur()}
         C.recordEvent("note_create",{noteId:id,noteType:"text",patternId:null,state:null},false);
         C.inlineStatus(form,"Заметка сохранена.");
         if(form.isConnected)onSaved(id);
@@ -1591,23 +1596,47 @@
     }
     function saved(id){
       if(!slot.isConnected)return;
+      const list=parent.querySelector(".st-day-note-cards"),field=panel.querySelector("textarea"),note=C.getData().notes.find(n=>String(n.id)===String(id));
+      if(!list||!note)return;
       const wrap=parent.parentElement,top=wrap?.scrollTop||0;
-      slot.dataset.savingNote="true";
-      // Keep the old form visible until the save has been confirmed; then
-      // replace it with the new card and animate the combined region height.
-      const before=slot.getBoundingClientRect().height;
-      const list=parent.querySelector(".st-day-note-cards"),beforeList=list?.getBoundingClientRect().height||0;
-      panel.hidden=true;paint(false);panel.replaceChildren();
-      parent.refreshAfterDayNote?.(id);
-      const card=list?.firstElementChild;
-      if(card&&card.dataset.noteId===String(id)&&!reduced()&&card.animate){
-        const after=slot.getBoundingClientRect().height+(list?.getBoundingClientRect().height||0)-beforeList;
-        const delta=before-after;
-        card.animate([{opacity:.25,transform:"translateY(-8px)"},{opacity:1,transform:"translateY(0)"}],{duration:260,easing:"ease-out"});
-        if(Math.abs(delta)>1&&list?.animate)list.animate([{marginBottom:delta+"px"},{marginBottom:"0px"}],{duration:260,easing:"cubic-bezier(.22,.8,.25,1)"})
-      }
-      if(wrap)wrap.scrollTop=top;
-      setTimeout(()=>{delete slot.dataset.savingNote;if(parent.dataset.noteLinkedRefresh==="true"&&slot.isConnected){delete parent.dataset.noteLinkedRefresh;dayRefresh()}},280)
+      slot.dataset.savingNote="true";transitioning=true;paint(false);
+      // Capture the written field before keyboard dismissal. All coordinates
+      // are relative to the scrolling dashboard, not the mobile viewport.
+      parent.classList.add("st-day-note-motion");
+      const relative=el=>{const p=parent.getBoundingClientRect(),r=el.getBoundingClientRect();return {left:r.left-p.left,top:r.top-p.top,width:r.width,height:r.height}};
+      const start=relative(field||panel),panelHeight=panel.getBoundingClientRect().height,wasEmpty=!list.children.length;
+      const card=dayNoteCard(note);list.prepend(card);
+      panel.hidden=true;
+      const finishRect=relative(card),height=card.getBoundingClientRect().height;
+      const finalize=()=>{
+        panel.hidden=true;panel.replaceChildren();paint(false);
+        card.style.visibility="";if(card.parentElement?.classList.contains("st-day-note-reveal"))card.parentElement.replaceWith(card);
+        parent.classList.remove("st-day-note-motion");transitioning=false;
+        if(slot.isConnected){parent.refreshAfterDayNote?.(id);delete slot.dataset.savingNote;
+          if(parent.dataset.noteLinkedRefresh==="true"){delete parent.dataset.noteLinkedRefresh;dayRefresh()}}
+      };
+      if(reduced()||!card.animate||!panel.animate||start.width<=0||height<=0){field?.blur();finalize();return}
+      panel.hidden=false;card.style.visibility="hidden";
+      const reveal=document.createElement("div");reveal.className="st-day-note-reveal";card.before(reveal);reveal.append(card);
+      const ghost=card.cloneNode(true);ghost.removeAttribute("data-note-id");ghost.setAttribute("aria-hidden","true");ghost.classList.add("st-day-note-flight");ghost.style.visibility="visible";
+      const place=r=>({left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
+      Object.assign(ghost.style,place(start));parent.append(ghost);
+      const time=ghost.querySelector("time");
+      const timing={duration:380,easing:"cubic-bezier(.22,.8,.25,1)",fill:"both"};
+      // The editor contracts in normal document flow. The empty new card
+      // expands in that same flow, moving existing notes continuously.
+      const gap=parseFloat(getComputedStyle(list).rowGap)||0,parentGap=parseFloat(getComputedStyle(parent).rowGap)||0;
+      const collapse=panel.animate([{height:panelHeight+"px",paddingBottom:"13px",opacity:1},{height:"0px",paddingBottom:"0px",opacity:0}],timing);
+      const grow=reveal.animate([{height:"0px",marginBottom:wasEmpty?"0px":-gap+"px"},{height:height+"px",marginBottom:"0px"}],timing);
+      const enter=wasEmpty?list.animate([{marginTop:-parentGap+"px"},{marginTop:"0px"}],timing):null;
+      const flight=ghost.animate([place(start),place(finishRect)],timing);
+      const fade=time?.animate([{opacity:0},{opacity:1}],timing);
+      // The flying card is the only visible copy of the written text.
+      if(field)field.style.visibility="hidden";
+      field?.blur();if(wrap)wrap.scrollTop=top;
+      Promise.allSettled([collapse.finished,grow.finished,flight.finished,enter?.finished,fade?.finished].filter(Boolean)).then(()=>{
+        ghost.remove();panel.hidden=true;collapse.cancel();grow.cancel();enter?.cancel();flight.cancel();fade?.cancel();finalize()
+      });
     }
     // Retained drafts carry their original save callback. Route it to the
     // current mounted slot rather than a detached wrapper after other edits.
