@@ -1,5 +1,5 @@
 import './setka-cycle-contract-v1.js';
-import '../standalone-observations-v1.js?v=20261209-mood-periods-54';
+import '../standalone-observations-v1.js?v=20261209-past-edit-56';
 const cycleContract=globalThis.SETKA_ALMA_CYCLE_CONTRACT_V1;
 import {isRealPhysio,physioKind} from './physiology.mjs';
 // Shared, pure data contract. The server supplies rows; this module never makes up rows.
