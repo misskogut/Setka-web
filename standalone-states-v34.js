@@ -228,8 +228,9 @@
       else{check.intensity=v;check.updatedAt=now;const old=d.checkins.find(x=>x.id===check.id);if(old)Object.assign(old,check);else d.checkins.push(check)}
       const state=d.symptoms.find(x=>x.id===s.id);if(state){state.lastIntensity=v;state.updatedAt=now}
       if(text||note){
-        if(!note){note={id:C.id("note"),noteType:"text",text,observedAt:check.observedAt,updatedAt:now,localOffsetMinutes:C.localOffset(),phase:"standalone",sessionId:null,sessionElapsedMs:null,requestKey:null,patternId:null,patternVersion:null,sourceType:"personal_note",sourceId:null,communityId:null,configHash:null,config:null,frame:null,state:null,stateCheckinIds:[check.id]};d.notes.push(note)}
-        else{note.text=text||note.text;note.updatedAt=now;const old=d.notes.find(x=>x.id===note.id);if(old)Object.assign(old,note);else d.notes.push(note)}
+        if(!note)note=C.createNoteRecord({text,observedAt:check.observedAt,updatedAt:now,noteOriginV1:"state",stateCheckinIds:[check.id]});
+        else{note.text=text||note.text;note.updatedAt=now}
+        C.storeNoteRecord(note)
       }
       const immediate=C.save();if(!immediate&&C.whenSaved&&!await C.whenSaved()){C.inlineStatus(editor,"Не удалось сохранить отметку. Попробуй ещё раз.","error");save.disabled=false;return}
       C.recordEvent?.("symptom_checkin",{symptomId:s.id,intensity:v},false);if(note)C.recordEvent?.("note_create",{noteId:note.id,noteType:"text",patternId:null,state:null},false);

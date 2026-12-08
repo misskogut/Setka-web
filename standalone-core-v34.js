@@ -87,11 +87,13 @@ function filterDeletedNotes(notes,deleted){
   }
   function mergeStoredStates(stored){
     if(!stored||stored.createdAt!==data.createdAt)return;
-    const before=JSON.stringify([data.symptoms,data.checkins,data.notes,data.settings?.noteDeletionsV1]);data.symptoms=mergeStateRecords(data.symptoms,stored.symptoms);data.checkins=mergeStateRecords(data.checkins,stored.checkins);
+    const before=JSON.stringify([data.symptoms,data.checkins,data.notes,data.settings?.noteDeletionsV1,(data.events||[]).filter(e=>/^day_(mood|state|context)_/.test(e.type))]);data.symptoms=mergeStateRecords(data.symptoms,stored.symptoms);data.checkins=mergeStateRecords(data.checkins,stored.checkins);
     const deleted=mergeNoteDeletions(data.settings,stored.settings);
     data.settings={...(data.settings||{}),noteDeletionsV1:deleted};
     data.notes=filterDeletedNotes(mergeStateRecords(data.notes,stored.notes),deleted);
-    return before!==JSON.stringify([data.symptoms,data.checkins,data.notes,data.settings?.noteDeletionsV1]);
+    const daily=e=>/^day_(mood|state|context)_/.test(e?.type||"");
+    data.events=mergeStateRecords(data.events||[],(stored.events||[]).filter(daily));
+    return before!==JSON.stringify([data.symptoms,data.checkins,data.notes,data.settings?.noteDeletionsV1,data.events.filter(daily)]);
   }
   function save(){
     if(typeof gestureSaveTimer!=="undefined"&&gestureSaveTimer){clearTimeout(gestureSaveTimer);gestureSaveTimer=0}
@@ -212,22 +214,32 @@ function filterDeletedNotes(notes,deleted){
   }
   function finishSession(){if(!activeSession){(window.SetkaStandaloneV34?.showToday||showToday)();return}const now=new Date().toISOString();if(activeSession.phase==="after_feedback")activeSession.continuationEndedAt=now;activeSession.endedAt=now;recordEvent("session_end",{completed:activeSession.completed,measuredActiveMs:Math.round(activeSession.measuredActiveMs||0),afterFeedbackActiveMs:Math.round(activeSession.afterFeedbackActiveMs||0),state:stateSnapshot()});updateSession();activeSession=null;saveActive();clearInterval(ticker);ticker=0;updateGameControls();(window.SetkaStandaloneV34?.showToday||showToday)()}
 
+  // Every entry point uses the same note record, ID and tombstone-aware store.
+  function createNoteRecord(fields={}){
+    const now=new Date().toISOString(),observedAt=fields.observedAt||now;
+    return {id:id("note"),noteType:"text",text:"",observedAt,updatedAt:now,localOffsetMinutes:localOffset(),phase:"standalone",sessionId:null,sessionElapsedMs:null,requestKey:null,patternId:null,patternVersion:null,sourceType:"personal_note",sourceId:null,communityId:null,configHash:null,config:null,frame:null,state:null,...fields,observedAt}
+  }
+  function storeNoteRecord(n){
+    if(!n?.id||Object.prototype.hasOwnProperty.call(data.settings?.noteDeletionsV1||{},String(n.id)))return false;
+    const i=data.notes.findIndex(x=>String(x.id)===String(n.id));
+    if(i<0)data.notes.push(n);else if(data.notes[i]!==n){if((Date.parse(data.notes[i].updatedAt)||0)>(Date.parse(n.updatedAt)||0))return false;Object.assign(data.notes[i],n)}
+    return true
+  }
   function noteComposer(){
     const st=stateSnapshot(),replaySnapshot=st?.view==="game"?window.SetkaPatternRegistryV1?.snapshot?.(st):null,
-      phase=currentPhase(),req=activeSession?.requestKey||null,elapsedMs=elapsed();
+      phase=currentPhase(),req=activeSession?.requestKey||null,elapsedMs=elapsed(),session=activeSession?{id:activeSession.id,type:activeSession.isExploration||activeSession.sessionType==="exploration"?"exploration":"outcome"}:null,visitId=!activeSession&&st?.view==="game"?(window.SetkaStandaloneV34?.patternExposure?.visitId||null):null;
     const b=screen("Записать мысль","Снимок текущей конфигурации уже зафиксирован.","ЗАМЕТКА",()=>{hideLayer();updateGameControls()});
     const ta=document.createElement("textarea");ta.className="st-textarea";ta.placeholder="Что пришло сейчас?";b.appendChild(ta);
     const sb=document.createElement("button");sb.className="st-primary";sb.textContent="Сохранить";
     const status=document.createElement("p");status.className="st-muted";status.setAttribute("role","status");let note=null;
     sb.onclick=async()=>{
       const text=ta.value.trim();if(!text)return;sb.disabled=true;
-      if(!note){note={id:id("note"),text,observedAt:new Date().toISOString(),localOffsetMinutes:localOffset(),phase,
-        sessionId:activeSession?.id||null,sessionType:activeSession?(activeSession.isExploration||activeSession.sessionType==="exploration"?"exploration":"outcome"):null,
-        visitId:!activeSession&&st?.view==="game"?(window.SetkaStandaloneV34?.patternExposure?.visitId||null):null,
+      if(!note){note=createNoteRecord({text,phase,sessionId:session?.id||null,sessionType:session?.type||null,visitId,noteOriginV1:"squish",
         sessionElapsedMs:elapsedMs,requestKey:req,patternId:st?.patternId||null,patternVersion:st?.patternVersion||1,
         sourceType:st?.sourceType||null,sourceId:st?.sourceId||null,communityId:st?.communityId||null,configHash:st?.configKey||null,
-        config:st?.config?clone(st.config):null,frame:st?.frame??null,state:st,replaySnapshot};data.notes.push(note)}
+        config:st?.config?clone(st.config):null,frame:st?.frame??null,state:st,replaySnapshot})}
       else{note.text=text;note.updatedAt=new Date().toISOString()}
+      if(!storeNoteRecord(note)){status.textContent="Эта запись была изменена или удалена в другом окне.";sb.disabled=false;return}
       const immediate=save(),durable=immediate||await persisting;
       if(!durable){status.textContent="Не удалось сохранить на устройстве. Текст остаётся здесь — попробуй ещё раз.";sb.disabled=false;return}
       recordEvent("note_create",{noteId:note.id,state:st});hideLayer();updateGameControls();
@@ -280,7 +292,7 @@ function filterDeletedNotes(notes,deleted){
   function restore(){if(!activeSession)return;const r=data.sessions.find(x=>x.id===activeSession.id);if(!r){activeSession=null;saveActive();return}Object.assign(r,activeSession);if(activeSession.phase==="measured"&&activeSession.deadlineAt&&Date.now()>=Date.parse(activeSession.deadlineAt)){postSurvey("timer");return}if(activeSession.phase==="feedback"){postSurvey(activeSession.completionReason||"timer");return}if(activeSession.phase==="done_feedback"){showFeedbackResult();return}if(["measured","after_feedback"].includes(activeSession.phase)){lastTick=Date.now();lastInteraction=Date.now();startTicker();updateGameControls()}}
 
   window.SetkaStandaloneV34={
-    getData:()=>data,stateObservations,noteUnratedCheckins,moodObservations,mergeStateRecords,mergeNoteDeletions,filterDeletedNotes,getActiveSession:()=>activeSession,persistActiveSession:saveActive,save,clearLocalHistory,ready:localReady,whenSaved:()=>persisting,storageStatus:()=>({...storageState}),recordEvent,stateSnapshot,showToday,showPatterns,showSymptoms,showMe,showNotes,showSessions,screen,hideLayer,setNav,preSurvey,startSession,sessionStateMarkCard,finishSession,showFeedbackResult,updateGameControls,INTENTS,FACES,DURATIONS,fmt,dt,esc,id,localOffset,
+    getData:()=>data,createNoteRecord,storeNoteRecord,stateObservations,noteUnratedCheckins,moodObservations,mergeStateRecords,mergeNoteDeletions,filterDeletedNotes,getActiveSession:()=>activeSession,persistActiveSession:saveActive,save,clearLocalHistory,ready:localReady,whenSaved:()=>persisting,storageStatus:()=>({...storageState}),recordEvent,stateSnapshot,showToday,showPatterns,showSymptoms,showMe,showNotes,showSessions,screen,hideLayer,setNav,preSurvey,startSession,sessionStateMarkCard,finishSession,showFeedbackResult,updateGameControls,INTENTS,FACES,DURATIONS,fmt,dt,esc,id,localOffset,
     addPhysioSample(sample){data.physio=data.physio||{samples:[],sources:[]};data.physio.samples.push(sample);if(data.physio.samples.length>10000)data.physio.samples.splice(0,data.physio.samples.length-10000);save()},
     setPublicCommunity(items){window.SetkaStandaloneV34.publicCommunity=Array.isArray(items)?items:[]},publicCommunity:[]
   };

@@ -1031,8 +1031,9 @@
       e.preventDefault();const text=field.value.trim();if(!text){C.inlineStatus(form,"Напиши текст заметки.");return}
       submit.disabled=true;
       const d=C.getData();
-      if(!note){const now=new Date().toISOString();note={id:C.id("note"),noteType:"text",text,observedAt:now,updatedAt:now,localOffsetMinutes:C.localOffset(),phase:"standalone",sessionId:null,sessionElapsedMs:null,requestKey:null,patternId:null,patternVersion:null,sourceType:"personal_note",sourceId:null,communityId:null,configHash:null,config:null,frame:null,state:null};if(origin==="day")note.noteContextV1=captureDayNoteContext(d,note);else if(getContext)note.noteContextV1=getContext();if(allowStates&&draftMood!==null){note.noteMoodV1=draftMood;note.noteMoodAtV1=now;note.noteMoodOffsetV1=note.localOffsetMinutes;}d.notes.push(note)}
-      else{note.text=text;note.updatedAt=new Date().toISOString();const row=d.notes.find(n=>n.id===note.id);if(row)Object.assign(row,note);else d.notes.push(note)}
+      if(!note){const now=new Date().toISOString();note=C.createNoteRecord({text,observedAt:now,updatedAt:now,noteOriginV1:origin});if(origin==="day")note.noteContextV1=captureDayNoteContext(d,note);else if(getContext)note.noteContextV1=getContext();if(allowStates&&draftMood!==null){note.noteMoodV1=draftMood;note.noteMoodAtV1=now;note.noteMoodOffsetV1=note.localOffsetMinutes;}}
+      else{note.text=text;note.updatedAt=new Date().toISOString()}
+      if(!C.storeNoteRecord(note)){C.inlineStatus(form,"Заметка была изменена или удалена в другом окне.","error");submit.disabled=false;return}
       if(allowStates)for(const choice of draftStates.values())attachNoteMark(note,choice);
       form.dataset.pendingNoteId=String(note.id);
       C.save();C.inlineStatus(form,"Сохраняем заметку…");
@@ -1222,8 +1223,8 @@
     if(!window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing)return false;
     text=String(text||"").trim().slice(0,5000);if(!text||!/^\d{4}-\d{2}-\d{2}$/.test(day)||![1,3,5,7].includes(lotus?.petals)||!["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(lotus.color)||!Number.isInteger(lotus.day)||lotus.day<1||lotus.day>400)return false;
     const d=C.getData(),now=new Date().toISOString(),r=dayRows(d).get(day),states=[...activeDayStates(r)].filter(([,x])=>x.selected).map(([id,x])=>({id,name:(d.symptoms||[]).find(s=>s.id===id)?.name||x.label||"Состояние",intensity:x.intensity??null}));
-    const n={id:C.id("note"),noteType:"text",text,observedAt:now,updatedAt:now,localOffsetMinutes:C.localOffset(),phase:"standalone",sessionId:null,sourceType:"personal_note",patternId:null,config:null,frame:null,state:null,noteContextV1:{version:1,kind:"cycle",day,lotus:{day:lotus.day,petals:lotus.petals,color:lotus.color},mood:[1,2,3,4,5].includes(mood)?mood:null,states,events:(Array.isArray(events)?events:[]).slice(0,100).map(x=>({key:"cycle:"+String(x.label||"").slice(0,100),label:String(x.label||"").slice(0,100),symbol:String(x.icon||"✦").slice(0,4)}))}};
-    if([1,2,3,4,5].includes(mood)){n.noteMoodV1=mood;n.noteMoodAtV1=now;n.noteMoodOffsetV1=n.localOffsetMinutes}d.notes.push(n);C.save();if(C.whenSaved&&!await C.whenSaved()){d.notes=d.notes.filter(x=>x.id!==n.id);C.save();return false}C.recordEvent("note_create",{noteId:n.id,noteType:"text"},false);window.dispatchEvent(new Event("setka:v34-sync-request"));return true
+    const n=C.createNoteRecord({text,observedAt:now,updatedAt:now,noteOriginV1:"cycle",noteContextV1:{version:1,kind:"cycle",day,lotus:{day:lotus.day,petals:lotus.petals,color:lotus.color},mood:[1,2,3,4,5].includes(mood)?mood:null,states,events:(Array.isArray(events)?events:[]).slice(0,100).map(x=>({key:"cycle:"+String(x.label||"").slice(0,100),label:String(x.label||"").slice(0,100),symbol:String(x.icon||"✦").slice(0,4)}))}});
+    if([1,2,3,4,5].includes(mood)){n.noteMoodV1=mood;n.noteMoodAtV1=now;n.noteMoodOffsetV1=n.localOffsetMinutes}if(!C.storeNoteRecord(n))return false;C.save();if(C.whenSaved&&!await C.whenSaved()){d.notes=d.notes.filter(x=>x.id!==n.id);C.save();return false}C.recordEvent("note_create",{noteId:n.id,noteType:"text"},false);window.dispatchEvent(new Event("setka:v34-sync-request"));return true
   };
   C.showNotes=showNotes;
   C.refreshNotesFeed=refreshNotesFeed;
