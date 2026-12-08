@@ -250,7 +250,7 @@
     .st-day-mood-track::-webkit-scrollbar{display:none}
     .st-day-mood-track.dragging{scroll-snap-type:none;cursor:grabbing;user-select:none}
     .st-day-mood-track:before,.st-day-mood-track:after{content:"";flex:0 0 max(0px,calc((100% - var(--mood-cell))/2))}
-    .st-day-mood-cell{flex:0 0 var(--mood-cell);min-width:0;display:grid;justify-items:center;grid-template-rows:var(--mood-large) 17px;align-items:center;scroll-snap-align:center;gap:5px;position:relative}
+    .st-day-mood-cell{flex:0 0 var(--mood-cell);min-width:0;display:grid;justify-items:center;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--mood-large) 17px;align-items:center;scroll-snap-align:center;gap:5px;position:relative}
     .st-day-page .st-day-mood-track .st-day-mood-cell button{width:var(--mood-large);height:var(--mood-large);min-height:0;aspect-ratio:1;box-sizing:border-box;filter:none;opacity:1;background:#080808;border:1.5px solid var(--mood-choice);border-radius:50%;box-shadow:none;font-size:37px;transform:translateX(var(--mood-shift,0px)) scale(var(--mood-scale,.6285714));transform-origin:center;transition:none;touch-action:pan-x pan-y}
     .st-day-page .st-day-mood-track .st-day-mood-cell button.chosen{background:#080808;border-color:var(--mood-choice);box-shadow:none}
     .st-day-page .st-day-mood-track .st-day-mood-cell canvas.st-day-squish-face{width:88%;height:88%}
