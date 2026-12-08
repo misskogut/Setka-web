@@ -38,6 +38,27 @@ try{
   await tab('today').click();await card.waitFor({state:'hidden'});
   assert.equal(await tab('today').getAttribute('aria-expanded'),'false');
   await tab('today').click();await card.waitFor({state:'visible'});
+  await card.getByRole('button',{name:'Настройки сквиша дня'}).click();
+  const daySettings=page.getByRole('dialog',{name:'Настройки сквиша дня'});await daySettings.waitFor();
+  assert.equal(await daySettings.locator('.st-day-guide-colors,.st-day-guide-flags').count(),0);
+  await daySettings.getByRole('button',{name:'Ледяной голубой'}).click();
+  await daySettings.getByRole('slider',{name:'Насыщенность цветов сквиша дня'}).fill('37');
+  // Force only preference localStorage writes to fail; IndexedDB must still persist them.
+  await page.evaluate(()=>{const original=Storage.prototype.setItem;window.__restoreDayStorage=()=>Storage.prototype.setItem=original;Storage.prototype.setItem=function(k,v){if(String(k).includes('setka:day-squish-settings:v2'))throw new DOMException('Quota','QuotaExceededError');return original.call(this,k,v)}});
+  await daySettings.getByRole('button',{name:'Сохранить настройки',exact:true}).click();
+  await daySettings.getByRole('button',{name:'✓ Настройки сохранены'}).waitFor();
+  await page.evaluate(()=>window.__restoreDayStorage());
+  await daySettings.getByRole('button',{name:'Закрыть'}).click();
+  await card.getByRole('button',{name:'Настройки сквиша дня'}).click();
+  await daySettings.waitFor();assert.equal(await daySettings.getByRole('slider',{name:'Насыщенность цветов сквиша дня'}).inputValue(),'37');
+  assert.equal(await daySettings.getByRole('button',{name:'Ледяной голубой'}).getAttribute('aria-pressed'),'true');
+  await daySettings.getByRole('button',{name:'Закрыть'}).click();
+  await card.locator('.st-day-toggle').click();
+  const selected=card.locator('.st-day-month-panel:not([aria-hidden]) button[data-day]').first();const selectedKey=await selected.getAttribute('data-day');await selected.click();
+  assert.equal(await card.locator('.st-day-toggle').getAttribute('aria-expanded'),'true');
+  assert.equal(await card.locator('.st-day-month-panel:not([aria-hidden]) button[data-day="'+selectedKey+'"]').getAttribute('aria-pressed'),'true');
+  await card.locator('.st-day-toggle').click();
+  await card.getByRole('button',{name:'Вернуться к сегодня'}).click().catch(()=>{});
   await tab('notes').click();assert.match(await card.innerText(),/Заметки/);
   const plain=card.locator('#stPlainNoteText');await plain.waitFor();assert.equal(await plain.evaluate(el=>document.activeElement===el),false);
   assert.equal(await card.getByRole('button',{name:'Написать заметку',exact:true}).count(),0);
