@@ -13,15 +13,18 @@
     return out
   }
   function stateObservations(d,{includeUnrated=true,includeDayEvents=true}={}){
-    const replaced=new Set(),latest=new Map();
+    const replaced=new Set(),latest=new Map(),observations=new Map(),removed=new Set();
     for(const e of (d.events||[]).filter(e=>e.type==="day_state_v1").sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){
       const p=e.payload;if(!p?.symptomId||!p.day)continue;
       if(p.replacesCheckId)replaced.add(String(p.replacesCheckId));
-      latest.set(p.day+"|"+p.symptomId,e)
+      if(p.observation===true){
+        if(p.selected===true)observations.set(String(e.id),e);
+        else if(p.replacesEventId)removed.add(String(p.replacesEventId));
+      }else latest.set(p.day+"|"+p.symptomId,e);
     }
     const rows=[...(d.checkins||[]),...noteUnratedCheckins(d)].filter(x=>!replaced.has(String(x.id))||["pre","post"].includes(x.phase));
-    if(includeDayEvents)for(const e of latest.values()){
-      const p=e.payload;if(p.selected!==true)continue;
+    if(includeDayEvents)for(const e of [...latest.values(),...observations.values()]){
+      const p=e.payload;if(p.selected!==true||removed.has(String(e.id)))continue;
       rows.push({id:e.id,symptomId:p.symptomId,label:p.label,sessionId:null,phase:"standalone",intensity:Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,observedAt:e.wallAt,localOffsetMinutes:p.localOffsetMinutes,day:p.day,source:"day",event:e})
     }
     const valid=rows.filter(x=>Number.isFinite(Date.parse(x.observedAt))&&(includeUnrated||Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10));
