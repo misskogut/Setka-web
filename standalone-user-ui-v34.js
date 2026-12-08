@@ -104,8 +104,12 @@
     .st-day-carousel-lane .st-day-weekday{transform:scale(calc(1 + var(--day-emphasis,0)*.12))}
     .st-day-carousel-lane .st-day-date.center-focus .st-day-date-number{font-weight:700}
     .st-day-carousel .st-day-side-hint{top:57px;transform:translateY(-50%);z-index:4;font-size:22px;line-height:24px;font-weight:400;color:#aaa;display:grid;place-items:center;width:14px;height:34px;background:transparent;border:none;opacity:.82;pointer-events:none}
-    .st-day-carousel .st-day-side-hint.left{left:1px}.st-day-carousel .st-day-side-hint.right{right:1px}
-    @media(max-width:360px){.st-day-page .st-day-carousel{width:calc(100% + 12px);margin-inline:-6px}.st-day-carousel .st-day-side-hint{display:none}}
+    /* Dedicated side gutters: arrows never sit on a date or its orbit. */
+    .st-day-page .st-day-carousel{--calendar-arrow-gutter:17px}
+    .st-day-carousel .st-day-carousel-viewport{width:calc(100% - 2 * var(--calendar-arrow-gutter));margin-inline:auto}
+    .st-day-carousel .st-day-side-hint{width:12px}
+    .st-day-carousel .st-day-side-hint.left{left:0}.st-day-carousel .st-day-side-hint.right{right:0}
+    @media(max-width:360px){.st-day-page .st-day-carousel{width:calc(100% + 12px);margin-inline:-6px;--calendar-arrow-gutter:14px}.st-day-carousel .st-day-side-hint{width:10px;font-size:18px}}
     .st-day-page .st-day-month-grid .st-day-date.selected .st-day-orbit{outline:1.5px solid var(--date-accent)!important;outline-offset:2px}
     .st-day-month-viewport{overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;min-width:0;position:relative}
     .st-day-month-lane{display:flex;width:100%;will-change:transform;transform:translate3d(-100%,0,0)}
