@@ -103,6 +103,13 @@ function digestFile(file){return hash(fs.readFileSync(file))}
 function pack(root,rev,pool){
   const before=filesIn(root),keep=runtimeClosure(root,before);
   let bytesBefore=0;for(const p of before)bytesBefore+=fs.statSync(path.join(root,p)).size;
+  function cleanDirectories(dir){
+    for(const item of fs.readdirSync(dir,{withFileTypes:true})){
+      const f=path.join(dir,item.name);
+      if(item.name.startsWith('.'))fs.rmSync(f,{recursive:true,force:true});
+      else if(item.isDirectory()){cleanDirectories(f);if(!fs.readdirSync(f).length)fs.rmdirSync(f)}
+    }
+  }
   // The workspace is disposable. All historical source stays in Git.
   for(const p of before)if(!keep.has(p))fs.unlinkSync(path.join(root,p));
   const htmls=[...keep].filter(p=>/\.html?$/i.test(p));
@@ -129,6 +136,7 @@ function pack(root,rev,pool){
     for(const [h,next] of rewritten){fs.writeFileSync(path.join(root,h),next);text.set(h,next)}
     fs.unlinkSync(path.join(root,p));keep.delete(p);text.delete(p);shared.push({path:target,sha256:digest});
   }
+  cleanDirectories(root);
   const entries=[...keep].sort().map(p=>({path:p,sha256:digestFile(path.join(root,p)),bytes:fs.statSync(path.join(root,p)).size}));
   const meta={schema:1,revision:rev,entries,shared:shared.sort((a,b)=>a.path.localeCompare(b.path))};
   fs.writeFileSync(path.join(root,manifest),JSON.stringify(meta)+'\n');
