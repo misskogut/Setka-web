@@ -294,7 +294,7 @@
     .st-day-mood-row>.st-day-mood-add{position:absolute;left:calc(50% + var(--mood-large)/2 + 8px);top:calc((var(--mood-large) - var(--mood-small))/2)}
     .st-day-mood-empty{min-height:96px;display:grid;place-items:center;text-align:center;color:#aaa;font-size:11px;margin:0 auto;max-width:calc(var(--mood-large) + 20px)}
     .st-day-mood-picker[hidden],.st-day-mood-actions[hidden],.st-day-state-undo[hidden]{display:none!important}
-    .st-day-split-main .st-day-state-count{flex:none;font-size:9px;color:var(--day-accent);font-variant-numeric:tabular-nums;padding:0 1px}
+    .st-day-page .st-day-split-main svg.st-day-state-orbit,.st-guide-preview .st-day-split svg.st-day-state-orbit{width:24px;height:24px;flex:0 0 24px;overflow:visible}
     .st-day-state-undo{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;font-size:10px;color:#aaa}
     .st-day-state-undo button{flex:none}
     .st-day-mood-picker{margin-top:6px;padding-top:9px;border-top:1px solid #292929}
@@ -580,6 +580,18 @@
   function dayDistance(from,to){const a=dayDate(from),b=dayDate(to);return Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000)}
   function shiftDay(k,amount,monthly=false){const date=dayDate(k);if(monthly){const n=date.getDate();date.setDate(1);date.setMonth(date.getMonth()+amount);date.setDate(Math.min(n,new Date(date.getFullYear(),date.getMonth()+1,0).getDate()))}else date.setDate(date.getDate()+amount*7);return dayKey(date)}
   const dayIcon=(path,cls="")=>'<svg class="'+cls+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+  // A dot is one observation. No circle outline; after six, distribute
+  // the actual number evenly and reduce dot size to keep separation.
+  function stateOrbitGeometry(count){
+    const n=Math.max(0,Math.floor(Number(count)||0)),radius=10.3;
+    const spacing=n<=6?Math.PI/3:2*Math.PI/n;
+    const dotRadius=Math.min(1.05,2*radius*Math.sin(spacing/2)*.33);
+    return Array.from({length:n},(_,i)=>({x:12+radius*Math.sin(i*spacing),y:12-radius*Math.cos(i*spacing),r:dotRadius}));
+  }
+  function dayStateOrbit(path,count=0){
+    const dots=stateOrbitGeometry(count).map(p=>'<circle cx="'+p.x.toFixed(3)+'" cy="'+p.y.toFixed(3)+'" r="'+p.r.toFixed(3)+'" fill="currentColor" stroke="none"/>').join("");
+    return '<svg class="st-day-state-orbit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(5.4 5.4) scale(.55)"><path d="'+path+'"/></g>'+dots+'</svg>';
+  }
   // A purely visual preference, scoped to the active user on this browser.
   const DAY_FOOTPRINT_STYLES=Object.freeze([
     {id:"sun",name:"Солнечный диск",paths:["M70 0 H79","M38 -3 Q46 0 38 3","M11 -1 H22 V1 H11Z"]},
@@ -933,7 +945,7 @@
     const moodHistory='<b>Как ты себя сейчас чувствуешь?</b><div class="st-day-mood-chronology" style="justify-content:center;align-items:center;gap:8px">'+[3,4,5].map((v,k)=>'<div class="st-day-mood-cell"><span class="st-day-mood-emoji" data-guide-face="'+v+'" style="color:'+dayMoodColor(v)+(k===2?';width:54px;height:54px':'')+'">'+face(v)+'</span><time>'+["12:45","15:20","17:15"][k]+'</time></div>').join("")+'<span class="st-day-mood-plus">+</span></div>';
     const plusArt='<svg viewBox="0 0 64 64" fill="none" stroke="#bbb" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="32" cy="32" r="18"/><path d="M24 32h16 M32 24v16"/></svg>';
     agreedBlock("Эмодзи-сквиш",'<p>Выбирай эмодзи-сквиш, который отражает твоё настроение.</p>'+moodKey+'<p>У каждого настроения свой цвет, который отражается на сквише дня.</p>'+preview(moodHistory)+instruction(plusArt,"Отмечай настроение в течение дня столько раз, сколько хочется.")+'<p>Под каждым эмодзи-сквишем отображается время отметки. Листай отметки в обе стороны: центральный эмодзи-сквиш оживает, а остальные остаются неподвижными. Коснись любого цветного эмодзи в выборе, чтобы сразу записать настроение. Последнюю ручную отметку можно отменить.</p>');
-    block("Мои состояния",'<div class="st-day-split-grid"><div class="st-day-split-row"><div class="st-day-split chosen">'+dayIcon(arts[1])+'<span>Напряжение</span><span class="st-day-split-edit">6</span></div><div class="st-day-split">'+dayIcon("M20 15a8 8 0 0 1-11-11 9 9 0 1 0 11 11")+'<span>Трудно заснуть</span><span class="st-day-split-edit">⊙</span></div></div></div><div>Напряжение · 6/10</div><div class="st-guide-slider"></div><div class="st-guide-scores"><span>Слабо</span><span>Очень сильно</span></div><div class="st-guide-filters"><span>Без оценки</span><span>Отметить</span><span>+ Своё состояние</span></div>','<p>Нажми на название состояния, чтобы отметить его; каждое повторное нажатие добавляет отдельное наблюдение. Маленькая кнопка справа открывает шкалу от 0 до 10. Можно указать силу ощущения или оставить отметку без оценки. Последнюю случайную отметку можно отменить. Через «+» добавляй свои состояния или выбирай из списка.</p>');
+    block("Мои состояния",'<div class="st-day-split-grid"><div class="st-day-split-row"><div class="st-day-split chosen">'+dayStateOrbit(arts[1],3)+'<span>Напряжение</span><span class="st-day-split-edit">6</span></div><div class="st-day-split">'+dayStateOrbit("M20 15a8 8 0 0 1-11-11 9 9 0 1 0 11 11",0)+'<span>Трудно заснуть</span><span class="st-day-split-edit">⊙</span></div></div></div><div>Напряжение · 6/10</div><div class="st-guide-slider"></div><div class="st-guide-scores"><span>Слабо</span><span>Очень сильно</span></div><div class="st-guide-filters"><span>Без оценки</span><span>Отметить</span><span>+ Своё состояние</span></div>','<p>Нажми на название состояния, чтобы отметить его; каждое повторное нажатие добавляет отдельное наблюдение. Каждая точка вокруг значка — одна отметка за день. После шести точки становятся плотнее. Маленькая кнопка справа открывает шкалу от 0 до 10. Можно указать силу ощущения или оставить отметку без оценки. Последнюю случайную отметку можно отменить. Через «+» добавляй свои состояния или выбирай из списка.</p>');
     const tags=DAY_TAGS.slice(0,6);
     block("Что было сегодня?",'<div class="st-day-tags">'+tags.map((t,k)=>'<span class="'+(k===0||k===2?'chosen':'')+'">'+dayIcon(t[2])+esc(t[1])+'</span>').join("")+'</div><div class="st-guide-filters"><span>Мои события</span><span>+ Своё событие</span></div>','<p>Отмечай события дня: работу, прогулку, отдых, занятия и другие дела. Выбранные кнопки подсвечиваются, повторное нажатие снимает отметку. Через «+» можно настроить список и добавить своё событие. «Мои события» открывает отдельную вкладку с историей.</p>');
     block("Заметки",'<div class="st-guide-pill muted">+ Добавить заметку</div><div class="st-guide-input">Что хочется записать?</div><div class="st-guide-filters"><span>☺</span><span>◇</span><span>▣</span><span>♩</span></div><div class="st-guide-pill">Сохранить заметку</div>','<p>Открой поле заметки, запиши мысль или воспользуйся голосовым вводом, если он доступен. По желанию добавь настроение, состояние или событие. Сохранённые заметки появляются в этом дне и в общей истории заметок; повторно вводить их не нужно.</p>');
@@ -1286,7 +1298,7 @@
         const split=document.createElement("div");split.className="st-day-split"+(active?" chosen":"")+(open?" open":"");row.append(split);
         const main=document.createElement("button");main.type="button";main.className="st-day-split-main";main.disabled=!isToday;main.setAttribute("aria-label",st.name);
         const art=C.personalStateArt?.(st.name),icon=art?.[1]||"M3 12h4l3-6 4 12 3-6h4";
-        main.innerHTML=dayIcon(icon)+'<span>'+esc(st.name)+'</span>'+(active?'<small class="st-day-state-count" aria-hidden="true">'+prior.count+'</small>':"");main.title=st.name;main.setAttribute("aria-label",st.name+(active?", отметок: "+prior.count:""));main.onclick=()=>writeState(st,true,null);split.append(main);
+        main.innerHTML=dayStateOrbit(icon,prior?.count||0)+'<span>'+esc(st.name)+'</span>';main.title=st.name+(active?" · отметок: "+prior.count:"");main.setAttribute("aria-label",st.name+(active?", отметок: "+prior.count:""));main.onclick=()=>writeState(st,true,null);split.append(main);
         const edit=document.createElement("button");edit.type="button";edit.className="st-day-split-edit";edit.disabled=!isToday;edit.setAttribute("aria-label","Интенсивность: "+st.name);edit.setAttribute("aria-expanded",String(open));edit.innerHTML=active&&prior.intensity!==null?esc(String(prior.intensity)):dayIcon("M3 12h8 M17 12h4 M14 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z");
         if(!isToday&&prior?.intensity==null){edit.classList.add("history-empty");edit.textContent="";edit.setAttribute("aria-label","Отмечено без оценки")}else{edit.onclick=()=>{dayStateEdit=open?null:st.id;dayRefresh()};split.append(edit)}
       }
