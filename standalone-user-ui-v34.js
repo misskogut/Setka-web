@@ -275,20 +275,23 @@
     .st-day-moods button .st-day-native-face[hidden]{display:none}
     .st-day-moods button canvas.st-day-squish-face{display:block;width:88%;height:88%;object-fit:contain;pointer-events:none}
     .st-day-moods button:not(.chosen){transition:filter .2s,opacity .2s,border-color .2s}
-    /* Mood history runs to the card edge, with a fixed center and adjacent add control. */
-    .st-day-page .st-day-card.st-day-mood-card{overflow:visible}
-    .st-day-mood-row{--mood-small:44px;--mood-large:70px;--mood-cell:64px;position:relative;min-width:0;margin-inline:-17px}
+    /* Mood history is clipped inside the card; add is the final scrolling item. */
+    .st-day-page .st-day-card.st-day-mood-card{overflow:hidden}
+    .st-day-mood-row{--mood-small:44px;--mood-large:70px;--mood-cell:64px;position:relative;min-width:0;margin-inline:-13px;overflow:hidden}
     .st-day-page .st-day-moods.st-day-mood-track{display:flex;gap:0;align-items:start;min-width:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;cursor:grab;min-height:96px}
     .st-day-mood-track::-webkit-scrollbar{display:none}
     .st-day-mood-track.dragging{scroll-snap-type:none;cursor:grabbing;user-select:none}
     .st-day-mood-track:before,.st-day-mood-track:after{content:"";flex:0 0 max(0px,calc((100% - var(--mood-cell))/2))}
+    .st-day-mood-track.has-add:after{flex-basis:max(0px,calc((100% - var(--mood-cell))/2 - var(--mood-cell)))}
+    .st-day-mood-track .st-day-mood-add-cell{flex:0 0 var(--mood-cell);height:var(--mood-large);display:grid;place-items:center;min-width:0;scroll-snap-align:none}
     .st-day-mood-track .st-day-mood-cell{flex:0 0 var(--mood-cell);min-width:0;display:grid;justify-items:center;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--mood-large) 17px;align-items:center;scroll-snap-align:center;gap:5px;position:relative}
-    .st-day-page .st-day-mood-track .st-day-mood-cell button{width:var(--mood-large);height:var(--mood-large);min-height:0;aspect-ratio:1;box-sizing:border-box;filter:none;opacity:1;background:#080808;border:1.5px solid var(--mood-choice);border-radius:50%;box-shadow:none;font-size:37px;transform:translateX(var(--mood-shift,0px)) scale(var(--mood-scale,.6285714));transform-origin:center;transition:none;touch-action:pan-x pan-y}
+    .st-day-page .st-day-mood-track .st-day-mood-cell button{width:var(--mood-large);height:var(--mood-large);min-height:0;aspect-ratio:1;box-sizing:border-box;filter:none;opacity:1;background:#080808;border:1.5px solid var(--mood-choice);border-radius:50%;box-shadow:none;font-size:37px;transform:scale(var(--mood-scale,.6285714));transform-origin:center;transition:none;touch-action:pan-x pan-y}
     .st-day-page .st-day-mood-track .st-day-mood-cell button.chosen{background:#080808;border-color:var(--mood-choice);box-shadow:none}
     .st-day-page .st-day-mood-track .st-day-mood-cell canvas.st-day-squish-face{width:88%;height:88%}
-    .st-day-mood-track .st-day-mood-cell time{font-size:10px;line-height:1;color:#aaa;white-space:nowrap;font-variant-numeric:tabular-nums;transform:translateX(var(--mood-shift,0px))}
+    .st-day-mood-track .st-day-mood-cell time{font-size:10px;line-height:1;color:#aaa;white-space:nowrap;font-variant-numeric:tabular-nums}
     .st-day-mood-track .st-day-mood-cell:has(button.chosen) time{color:#eee}
-    .st-day-mood-row .st-day-mood-add{position:absolute;z-index:2;left:calc(50% + var(--mood-large)/2 + 8px);top:calc((var(--mood-large) - var(--mood-small))/2);width:var(--mood-small);height:var(--mood-small);font-size:24px;display:grid;place-items:center;padding:0}
+    .st-day-page .st-day-mood-row .st-day-mood-add{width:var(--mood-small);height:var(--mood-small);min-height:0;box-sizing:border-box;flex:none;font-size:24px;display:grid;place-items:center;padding:0;background:#191919;border:1px solid #424242;color:#ddd;filter:none;opacity:1;touch-action:pan-x pan-y}
+    .st-day-mood-row>.st-day-mood-add{position:absolute;left:calc(50% + var(--mood-large)/2 + 8px);top:calc((var(--mood-large) - var(--mood-small))/2)}
     .st-day-mood-empty{min-height:96px;display:grid;place-items:center;text-align:center;color:#aaa;font-size:11px;margin:0 auto;max-width:calc(var(--mood-large) + 20px)}
     .st-day-mood-picker[hidden]{display:none!important}
     .st-day-mood-picker{margin-top:6px;padding-top:9px;border-top:1px solid #292929}
@@ -1196,8 +1199,6 @@
         const delta=i-position,weight=Math.max(0,1-Math.abs(delta));
         const eased=weight*weight*(3-2*weight);
         cell.style.setProperty("--mood-scale",String((44+26*eased)/70));
-        const rightShift=isToday?Math.max(0,Math.min(1,delta))*50:0;
-        cell.style.setProperty("--mood-shift",rightShift+"px");
       });
     }
     function activate(index){
@@ -1214,6 +1215,8 @@
       if(!smooth||Math.abs(faces.scrollLeft-x)<1){paintMoodPosition(index);activate(index)}
     };
     let drag=null,blockClick=false;
+    const add=isToday?document.createElement("button"):null;
+    if(add){add.type="button";add.className="st-day-plus st-day-mood-add";add.textContent="+";add.setAttribute("aria-label","Добавить настроение")}
     for(const [i,e] of moods.entries()){
       const v=e.payload.value,cell=document.createElement("div");cell.className="st-day-mood-cell";
       const btn=document.createElement("button");btn.type="button";btn.dataset.value=String(v);btn.dataset.moodId=String(e.id);btn.style.setProperty("--mood-choice",dayMoodColor(v));btn.setAttribute("aria-label",names[v-1]+", "+timeOf(e));
@@ -1223,6 +1226,7 @@
       btn.onkeydown=ev=>{if(!["ArrowLeft","ArrowRight"].includes(ev.key))return;ev.preventDefault();const n=Math.max(0,Math.min(cells.length-1,i+(ev.key==="ArrowRight"?1:-1)));buttons[n].focus({preventScroll:true});scrollToMood(n,true)};
     }
     if(moods.length){
+      if(add){const addCell=document.createElement("div");addCell.className="st-day-mood-add-cell";addCell.append(add);faces.append(addCell);faces.classList.add("has-add")}
       row.append(faces);scrollToMood(focused);
       faces.addEventListener("scroll",()=>{if(!faces.isConnected||!cells[0].offsetWidth)return;const position=Math.max(0,Math.min(moods.length-1,faces.scrollLeft/cells[0].offsetWidth));paintMoodPosition(position);const i=Math.round(position);if(i!==focused)activate(i)},{passive:true});
       faces.addEventListener("pointerdown",ev=>{if(ev.pointerType!=="mouse"||ev.button!==0)return;blockClick=false;drag={x:ev.clientX,left:faces.scrollLeft,id:ev.pointerId,moved:false}});
@@ -1231,10 +1235,9 @@
       faces.addEventListener("pointerup",endDrag);faces.addEventListener("pointercancel",endDrag);faces.addEventListener("lostpointercapture",endDrag);faces.addEventListener("pointerleave",ev=>{if(drag&&!drag.moved)endDrag(ev)});
       if(newMark)requestAnimationFrame(()=>requestAnimationFrame(()=>scrollToMood(moods.length-1,true)));
     }else{
-      const empty=document.createElement("div");empty.className="st-day-mood-empty";empty.textContent="Настроение не отмечено";row.append(empty);dayMoodFocus={day:moodDay,id:null,lastId:null};
+      const empty=document.createElement("div");empty.className="st-day-mood-empty";empty.textContent="Настроение не отмечено";row.append(empty);if(add)row.append(add);dayMoodFocus={day:moodDay,id:null,lastId:null};
     }
     if(isToday){
-      const add=document.createElement("button");add.type="button";add.className="st-day-plus st-day-mood-add";add.textContent="+";add.setAttribute("aria-label","Добавить настроение");row.append(add);
       const picker=document.createElement("div");picker.className="st-day-mood-picker";picker.hidden=dayMoodDraft?.day!==moodDay;mood.append(picker);
       const choices=document.createElement("div");choices.className="st-day-moods";picker.append(choices);
       const actions=document.createElement("div");actions.className="st-day-mood-actions";picker.append(actions);
@@ -1251,7 +1254,7 @@
       };
       const closePicker=()=>{dayMoodDraft=null;picker.hidden=true;paintPicker()};
       for(const [v] of C.FACES.slice().sort((a,b)=>a[0]-b[0])){const btn=document.createElement("button");btn.type="button";btn.dataset.value=String(v);btn.style.setProperty("--mood-choice",dayMoodColor(v));btn.setAttribute("aria-label",names[v-1]);const native=document.createElement("span");native.className="st-day-native-face";native.textContent=face(v);btn.append(native);btn.onclick=()=>{dayMoodDraft={day:moodDay,value:v};paintPicker()};choices.append(btn)}
-      add.onclick=()=>{if(!picker.hidden){closePicker();return}dayMoodDraft={day:moodDay,value:null};picker.hidden=false;paintPicker()};
+      add.onclick=()=>{if(blockClick)return;if(!picker.hidden){closePicker();return}dayMoodDraft={day:moodDay,value:null};picker.hidden=false;paintPicker()};
       cancel.onclick=closePicker;
       confirm.onclick=async()=>{if(confirm.disabled||dayMoodDraft?.day!==moodDay||daySelected!==moodDay)return;const value=dayMoodDraft.value;dayMoodDraft=null;confirm.disabled=true;for(const btn of choices.children)btn.disabled=true;dayRecord("day_mood_v1",{value,confirmed:true,selected:true});if(C.whenSaved&&!await C.whenSaved()){C.inlineStatus(mood,"Не удалось подтвердить сохранение.","error");return}if(daySelected===moodDay)dayRefresh()};
       paintPicker();
