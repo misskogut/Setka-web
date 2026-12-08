@@ -250,11 +250,11 @@
     .st-day-mood-track::-webkit-scrollbar{display:none}
     .st-day-mood-track.dragging{scroll-snap-type:none;cursor:grabbing;user-select:none}
     .st-day-mood-track:before,.st-day-mood-track:after{content:"";flex:0 0 max(0px,calc((100% - var(--mood-cell))/2))}
-    .st-day-mood-cell{flex:0 0 var(--mood-cell);min-width:0;display:grid;justify-items:center;grid-template-rows:var(--mood-large) 17px;align-items:center;scroll-snap-align:center;gap:5px;transform:translateX(var(--mood-shift,0px));position:relative}
-    .st-day-page .st-day-mood-track .st-day-mood-cell button{width:var(--mood-large);height:var(--mood-large);min-height:0;aspect-ratio:1;box-sizing:border-box;filter:none;opacity:1;background:#080808;border:1.5px solid var(--mood-choice);border-radius:50%;box-shadow:none;font-size:37px;transform:scale(var(--mood-scale,.6285714));transform-origin:center;transition:none;touch-action:pan-x pan-y}
+    .st-day-mood-cell{flex:0 0 var(--mood-cell);min-width:0;display:grid;justify-items:center;grid-template-rows:var(--mood-large) 17px;align-items:center;scroll-snap-align:center;gap:5px;position:relative}
+    .st-day-page .st-day-mood-track .st-day-mood-cell button{width:var(--mood-large);height:var(--mood-large);min-height:0;aspect-ratio:1;box-sizing:border-box;filter:none;opacity:1;background:#080808;border:1.5px solid var(--mood-choice);border-radius:50%;box-shadow:none;font-size:37px;transform:translateX(var(--mood-shift,0px)) scale(var(--mood-scale,.6285714));transform-origin:center;transition:none;touch-action:pan-x pan-y}
     .st-day-page .st-day-mood-track .st-day-mood-cell button.chosen{background:#080808;border-color:var(--mood-choice);box-shadow:none}
     .st-day-page .st-day-mood-track .st-day-mood-cell canvas.st-day-squish-face{width:88%;height:88%}
-    .st-day-mood-cell time{font-size:10px;line-height:1;color:#aaa;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .st-day-mood-cell time{font-size:10px;line-height:1;color:#aaa;white-space:nowrap;font-variant-numeric:tabular-nums;transform:translateX(var(--mood-shift,0px))}
     .st-day-mood-cell:has(button.chosen) time{color:#eee}
     .st-day-mood-row .st-day-mood-add{position:absolute;z-index:2;left:calc(50% + var(--mood-large)/2 + 8px);top:calc((var(--mood-large) - var(--mood-small))/2);width:var(--mood-small);height:var(--mood-small);font-size:24px;display:grid;place-items:center;padding:0}
     .st-day-mood-empty{min-height:96px;display:grid;place-items:center;text-align:center;color:#aaa;font-size:11px;margin:0 auto;max-width:calc(var(--mood-large) + 20px)}
