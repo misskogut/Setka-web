@@ -880,6 +880,12 @@
   }
   function observationColor(row,x,kind){return dayMoodColor(observationPeriod(row,x,kind)?.payload.value??null)}
   function periodMatches(row,x,kind,id){return !id||String(observationPeriod(row,x,kind)?.id)===String(id)}
+  function resolveDayPeriod(moods,day,editing,selection){
+    const latest=moods.at(-1)?.id,fallback=editing||latest==null?null:String(latest);
+    if(selection?.day!==day)return fallback;
+    if(selection.id===null)return null;
+    return moods.some(e=>String(e.id)===selection.id)?selection.id:fallback
+  }
   function periodDots(count,color){return '<svg class="st-day-mood-observation-dots" viewBox="0 0 70 70" aria-hidden="true">'+stateOrbitGeometry(count).map(p=>'<circle cx="'+(35+(p.x-12)*3.78).toFixed(3)+'" cy="'+(35+(p.y-12)*3.78).toFixed(3)+'" r="'+Math.min(1.65,p.r*1.55).toFixed(3)+'" fill="'+color+'"/>').join("")+'</svg>'}
   function askDayScope(row,root){
     if(daySelected<dayKey(new Date())){if(dayEditDate!==daySelected)return Promise.resolve(null);if(!selectedObservationFields()){const input=root?.querySelector(".st-day-history-time");input?.reportValidity();input?.focus();return Promise.resolve(null)}return Promise.resolve(selectedDayScope())}
@@ -1481,8 +1487,7 @@
     const moods=visibleDayMoods(r),lastMoodEvent=moods.at(-1),moodDay=daySelected;
     const latestId=lastMoodEvent?.id??null,currentEntry=moods.findLast(e=>scopeOf(e)===selectedDayScope()),currentId=currentEntry?.id==null?null:String(currentEntry.id);
     // An explicitly selected overview is independent of the focused face.
-    const fallbackView=editingPast?null:(latestId==null?null:String(latestId));
-    const viewId=dayPeriodView?.day===moodDay?(dayPeriodView.id===null?null:moods.some(e=>String(e.id)===dayPeriodView.id)?dayPeriodView.id:fallbackView):fallbackView;
+    const viewId=resolveDayPeriod(moods,moodDay,editingPast,dayPeriodView);
     const canWrite=editingPast?!viewId:isToday&&(!viewId||viewId===String(latestId)||viewId===currentId);
     function alignWriteView(scope){if(!viewId||!isToday)return;const target=moods.findLast(e=>scopeOf(e)===scope);if(!target||String(target.id)!==viewId)dayPeriodView={day:moodDay,id:null}}
     const periodStates=dayStateObservations(r).filter(x=>periodMatches(r,x,"state",viewId)),periodEvents=dayEventObservations(r).filter(x=>periodMatches(r,x,"event",viewId)),periodNotes=r.notes.filter(x=>periodMatches(r,x,"note",viewId));
@@ -1491,7 +1496,7 @@
     const row=document.createElement("div");row.className="st-day-mood-row"+(canWrite?"":" readonly");mood.append(row);
     const faces=document.createElement("div");faces.className="st-day-moods st-day-mood-track";faces.setAttribute("aria-label","Отметки настроения за день");
     const names=DAY_MOOD_NAMES;
-    let periodTimer=0;
+    let periodTimer=0,autoMoodScroll=false;
     function switchPeriod(id){if(!mood.isConnected||daySelected!==moodDay||id===viewId)return;const form=b.querySelector(".st-day-note-panel form");if(form?.dataset.pendingNoteId||form?.querySelector("textarea")?.value.trim()||b.querySelector(".st-day-note-slot[data-saving-note]"))return;dayPeriodView={day:moodDay,id};dayStateEdit=null;dayStatePicker=false;dayTagPicker=false;dayMoodDraft=null;dayRefresh()}
     function schedulePeriod(i){clearTimeout(periodTimer);periodTimer=setTimeout(()=>{periodTimer=0;if(!mood.isConnected)return;const e=moods[i];if(e)switchPeriod(String(e.id))},230)}
     const timeOf=e=>Number.isFinite(e.payload.localOffsetMinutes)?new Date(Date.parse(e.wallAt)+e.payload.localOffsetMinutes*60000).toISOString().slice(11,16):new Date(e.wallAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
@@ -1531,18 +1536,18 @@
       const btn=document.createElement("button");btn.type="button";btn.dataset.value=String(v);btn.dataset.moodId=String(e.id);btn.style.setProperty("--mood-choice",dayMoodColor(v));btn.setAttribute("aria-label",names[v-1]+", "+timeOf(e));
       const native=document.createElement("span");native.className="st-day-native-face";native.textContent=face(v);btn.append(native);
       const time=document.createElement("time");time.dateTime=e.wallAt;time.textContent=scopeOf(e)==="day"?"За весь день":timeOf(e);const count=[...dayStateObservations(r).filter(x=>periodMatches(r,x,"state",String(e.id))),...dayEventObservations(r).filter(x=>periodMatches(r,x,"event",String(e.id))),...r.notes.filter(x=>periodMatches(r,x,"note",String(e.id)))].length;btn.setAttribute("aria-label",names[v-1]+", "+time.textContent+", отметок: "+count);cell.append(btn,time);if(count)cell.insertAdjacentHTML("beforeend",periodDots(count,dayMoodColor(v)));faces.append(cell);cells.push(cell);buttons.push(btn);
-      btn.onclick=()=>{if(!blockClick){scrollToMood(i,true);schedulePeriod(i)}};
+      btn.onclick=()=>{if(!blockClick){autoMoodScroll=false;scrollToMood(i,true);schedulePeriod(i)}};
       btn.onkeydown=ev=>{if(!["ArrowLeft","ArrowRight"].includes(ev.key))return;ev.preventDefault();const n=Math.max(0,Math.min(cells.length-1,i+(ev.key==="ArrowRight"?1:-1)));buttons[n].focus({preventScroll:true});scrollToMood(n,true);schedulePeriod(n)};
     }
     if(moods.length){
       if(add){const addCell=document.createElement("div");addCell.className="st-day-mood-add-cell";addCell.append(add);faces.append(addCell);faces.classList.add("has-add")}
       row.append(faces);scrollToMood(focused);
-      faces.addEventListener("scroll",()=>{if(!faces.isConnected||!cells[0].offsetWidth)return;const position=Math.max(0,Math.min(moods.length-1,faces.scrollLeft/cells[0].offsetWidth));paintMoodPosition(position);const i=Math.round(position);if(i!==focused){activate(i);schedulePeriod(i)}else if(periodTimer){schedulePeriod(i)}},{passive:true});
+      faces.addEventListener("scroll",()=>{if(!faces.isConnected||!cells[0].offsetWidth)return;const position=Math.max(0,Math.min(moods.length-1,faces.scrollLeft/cells[0].offsetWidth));paintMoodPosition(position);const i=Math.round(position);if(i!==focused){activate(i);if(!autoMoodScroll)schedulePeriod(i)}else if(periodTimer&&!autoMoodScroll){schedulePeriod(i)}},{passive:true});
       faces.addEventListener("pointerdown",ev=>{if(ev.pointerType!=="mouse"||ev.button!==0)return;blockClick=false;drag={x:ev.clientX,left:faces.scrollLeft,id:ev.pointerId,moved:false}});
       faces.addEventListener("pointermove",ev=>{if(!drag||drag.id!==ev.pointerId)return;const dx=ev.clientX-drag.x;if(!drag.moved&&Math.abs(dx)<5)return;if(!drag.moved){drag.moved=true;blockClick=true;faces.classList.add("dragging");faces.setPointerCapture(ev.pointerId)}faces.scrollLeft=drag.left-dx;ev.preventDefault()});
       const endDrag=ev=>{if(!drag||drag.id!==ev.pointerId)return;const moved=drag.moved;drag=null;faces.classList.remove("dragging");if(moved){const n=Math.max(0,Math.min(moods.length-1,Math.round(faces.scrollLeft/cells[0].offsetWidth)));scrollToMood(n,true);schedulePeriod(n);setTimeout(()=>{blockClick=false},0)}};
       faces.addEventListener("pointerup",endDrag);faces.addEventListener("pointercancel",endDrag);faces.addEventListener("lostpointercapture",endDrag);faces.addEventListener("pointerleave",ev=>{if(drag&&!drag.moved)endDrag(ev)});
-      if(newMark)requestAnimationFrame(()=>requestAnimationFrame(()=>scrollToMood(moods.length-1,true)));
+      if(newMark){autoMoodScroll=true;requestAnimationFrame(()=>requestAnimationFrame(()=>scrollToMood(moods.length-1,true)));setTimeout(()=>{autoMoodScroll=false},850)}
     }else{
       if(firstMood)row.remove();else{const empty=document.createElement("div");empty.className="st-day-mood-empty";empty.textContent="Настроение не отмечено";row.append(empty)}dayMoodFocus={day:moodDay,id:null,lastId:null};
     }
