@@ -40,13 +40,21 @@
     }
     for(const n of d.notes||[])if(Object.prototype.hasOwnProperty.call(n,"noteMoodV1"))
       put("note-mood:"+n.id,n.noteMoodV1,n.noteMoodAtV1||n.observedAt,n.noteMoodOffsetV1??n.localOffsetMinutes,"note",n.id);
+    for(const e of primaryEventObservations(d))put("event-mood:"+e.id,e.mood,e.observedAt,e.localOffsetMinutes,"event",e.id);
     for(const c of stateObservations(d,{includeDayEvents:false}))
       if(Object.prototype.hasOwnProperty.call(c,"linkedMoodV1"))put("state-mood:"+c.id,c.linkedMoodV1,c.observedAt,c.localOffsetMinutes,"state",c.id);
     return [...new Map(out.map(x=>[x.id,x])).values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))
   }
+  // A primary event is an occurrence, not a day-wide category toggle. Corrections
+  // append to the existing day_context_v1 stream and keep the occurrence identity.
+  function primaryEventObservations(d){
+    const latest=new Map();
+    for(const e of (d.events||[]).filter(x=>x.type==="day_context_v1"&&x.payload?.occurrenceId).sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt)))latest.set(e.payload.occurrenceId,e);
+    return [...latest.values()].filter(e=>e.payload.selected===true&&e.payload.key&&e.payload.label&&Number.isFinite(Date.parse(e.payload.observedAt||e.wallAt))).map(e=>{const p=e.payload;return {id:p.occurrenceId,key:p.key,label:p.label,source:"event",sourceId:p.occurrenceId,observedAt:p.observedAt||e.wallAt,localOffsetMinutes:p.localOffsetMinutes,mood:p.mood??null,noteId:p.noteId||null,stateCheckinIds:Array.isArray(p.stateCheckinIds)?p.stateCheckinIds:[]}}).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
+  }
   // Explicit links only. A snapshot of the day's context is not a new occurrence.
   function linkedEventObservations(d){
-    const out=new Map();
+    const out=new Map(primaryEventObservations(d).map(e=>[e.id,e]));
     function collect(row,source){
       for(const x of Array.isArray(row.linkedEventsV1)?row.linkedEventsV1:[]){
         const key=String(x?.key||"").trim(),label=String(x?.label||"").trim();
@@ -60,5 +68,13 @@
     for(const c of stateObservations(d,{includeDayEvents:false}))collect(c,"state");
     return [...out.values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
   }
-  root.SetkaObservationsV1=Object.freeze({noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations});
+  function eventObservations(d){
+    const latest=new Map();
+    for(const e of (d.events||[]).filter(x=>x.type==="day_context_v1"&&!x.payload?.occurrenceId).sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){
+      const p=e.payload;if(!p?.day||!p.key)continue;latest.set(p.day+"|"+p.key,e)
+    }
+    const rows=[...latest.values()].filter(e=>e.payload.selected===true).map(e=>({id:e.id,key:e.payload.key,label:e.payload.label,source:"day",sourceId:e.id,observedAt:e.wallAt,localOffsetMinutes:e.payload.localOffsetMinutes,day:e.payload.day}));
+    return [...rows,...linkedEventObservations(d)].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
+  }
+  root.SetkaObservationsV1=Object.freeze({noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
 })(globalThis);

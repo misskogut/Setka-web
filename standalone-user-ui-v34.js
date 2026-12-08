@@ -276,6 +276,15 @@
     .st-note-context .st34-note-state-picker{margin:0}
     .st-note-context-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
     .st-note-context-tools .st34-note-state-add{min-height:28px;padding:4px 9px}
+    .st-linked-event-picker>button svg{width:18px;height:18px;vertical-align:middle}
+    .st-linked-event-picker>button small{vertical-align:middle}
+    .st-linked-event-picker .st-day-quick[hidden]{display:none!important}
+    .st-event-primary-controls{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+    .st-event-primary-controls .st34-note-state-picker{margin:0}
+    .st-event-primary-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+    .st-event-primary-choices button{min-height:43px}
+    .st-event-history-row{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12)}
+    .st-event-history-row small{display:block;color:#aaa;margin:4px 0}
     .st34-note-card{position:relative;border:1px solid rgba(255,255,255,.16);border-radius:24px;background:#090909;padding:17px;margin:12px 0;overflow:hidden}
     .st34-note-text{font-size:20px;line-height:1.28;color:#fff;margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
     .st-note-editor-inline{display:grid;gap:10px;margin:0 0 24px}
@@ -577,6 +586,7 @@
     for(const c of C.stateObservations(d,{includeDayEvents:false})){const k=localDay(c.observedAt,c.localOffsetMinutes);if(k)at(k).checks.push(c)}
     for(const e of d.events||[]){
       if(e.type==="sensor_connected"&&e.payload?.sourceType==="ble_heart_rate"){const k=localDay(e.wallAt,e.payload?.localOffsetMinutes);if(k)at(k).pulse=true}
+      if(e.type==="day_context_v1"&&e.payload?.occurrenceId)continue;
       if(!["day_mood_v1","day_context_v1","day_state_v1"].includes(e.type)||!/^\d{4}-\d{2}-\d{2}$/.test(e.payload?.day||""))continue;at(e.payload.day).marks.push(e)
     }
     for(const e of window.SetkaObservationsV1.linkedEventObservations(d)){const k=localDay(e.observedAt,e.localOffsetMinutes);if(k)(at(k).linkedEvents??=[]).push(e)}
@@ -612,11 +622,11 @@
     const items=[],selected=new Map();
     const moods=visibleDayMoods(r);
     for(const group of moodJournalGroups(moods)){
-      const last=group.at(-1);items.push({kind:"mood",at:last.wallAt,title:"Настроение "+face(last.payload.value),sub:last.projection==="session"?(last.payload.phase==="pre"?"До сессии":"После сессии"):last.projection==="note"?"К заметке":last.projection==="state"?"К состоянию":group.length>1?group.length+" прежних отметок за минуту":"Твоя отметка",group:group.length>1?group:null,deleteSpec:["session","state"].includes(last.projection)?null:{kind:"mood",ids:group.filter(e=>e.projection!=="state"&&e.projection!=="session").map(e=>e.id)}})
+      const last=group.at(-1);items.push({kind:"mood",at:last.wallAt,title:"Настроение "+face(last.payload.value),sub:last.projection==="session"?(last.payload.phase==="pre"?"До сессии":"После сессии"):last.projection==="note"?"К заметке":last.projection==="state"?"К состоянию":last.projection==="event"?"К событию":group.length>1?group.length+" прежних отметок за минуту":"Твоя отметка",group:group.length>1?group:null,deleteSpec:["session","state","event"].includes(last.projection)?null:{kind:"mood",ids:group.filter(e=>!["state","session","event"].includes(e.projection)).map(e=>e.id)}})
     }
     for(const e of r.marks)if(e.type==="day_context_v1")selected.set(e.payload.key,e);
     for(const e of selected.values())if(e.payload.selected===true)items.push({kind:"event",at:e.wallAt,title:e.payload.label,sub:"Событие дня",deleteSpec:{kind:"event",key:e.payload.key,label:e.payload.label,eventId:e.id}});
-    for(const e of r.linkedEvents||[])items.push({kind:"event",at:e.observedAt,title:e.label,sub:e.source==="note"?"К заметке":"К состоянию",fn:e.source==="note"?()=>showNotes():()=>C.showSymptoms()});
+    for(const e of r.linkedEvents||[])items.push({kind:"event",at:e.observedAt,title:e.label,sub:e.source==="note"?"К заметке":e.source==="state"?"К состоянию":"Событие",fn:e.source==="note"?()=>showNotes():e.source==="state"?()=>C.showSymptoms():()=>showEvents()});
     for(const x of r.sessions)items.push({kind:"session",at:x.startedAt,title:isFreeExploration(x)?"Свободная игра со сквишами":intentLabel(x.requestKey),sub:isFreeExploration(x)?fmt(recordedSessionPlayMs(x)):fmt(sessionDuration(x))+" · "+face(x.preState)+" → "+face(x.postState),fn:()=>showSessionDetail(x.id)});
     for(const x of r.ex.filter(x=>!x.sessionId))items.push({kind:"session",at:x.startedAt,title:"Свободная игра со сквишами",sub:fmt(x.durationMs)});
     for(const g of r.pulseGroups?.values()||[]){const ss=g.samples.slice().sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)),first=ss[0],last=ss.at(-1);if(!first||!last)continue;items.push({kind:"pulse",at:last.observedAt,title:"Биосквиш · "+Math.round(first.value)+(ss.length>1?" → "+Math.round(last.value):"")+" BPM",sub:fmt(Math.max(0,Date.parse(last.observedAt)-Date.parse(first.observedAt))),fn:()=>{showPulse();if(first.payload?.connectionId||first.sessionId)C.pulse?.openMoment?.({type:"physio_connection",id:first.payload?.connectionId||first.sessionId,observedAt:last.observedAt})}})}
@@ -960,6 +970,7 @@
     if(isToday)plus(tagBox,dayTagPicker,()=>{dayTagPicker=!dayTagPicker;dayRefresh()},"Настроить события");
     for(const [key,label,path] of tags.values()){if(isToday?(hidden.has(key)||LEGACY_STATE_EVENT_KEYS.has(key)):selected.get(key)!==true)continue;const btn=document.createElement("button");btn.type="button";btn.disabled=!isToday;btn.classList.toggle("chosen",selected.get(key)===true);btn.setAttribute("aria-pressed",String(selected.get(key)===true));btn.innerHTML=dayIcon(path)+"<span>"+esc(label)+"</span>";btn.onclick=()=>{dayRecord("day_context_v1",{key,label,selected:selected.get(key)!==true});dayRefresh()};tagGrid.append(btn)}
     if(r.linkedEvents?.length){const linked=document.createElement("p");linked.className="st-day-small";linked.textContent="Связанные события: "+[...new Set(r.linkedEvents.map(x=>x.label))].join(", ");tagBox.append(linked)}
+    if(isToday)dayButton(tagBox,"Мои события","Отдельная отметка и история",showEvents);
     if(!isToday&&!tagGrid.children.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="События не отмечены.";tagBox.append(p)}
     if(isToday&&dayTagPicker){const picker=document.createElement("div");picker.className="st-day-inline";picker.innerHTML='<b>Мои события</b><span>Добавляй или скрывай кнопки. Это не отметка дня.</span><div class="st-day-quick"></div>';tagBox.append(picker);const catalogWrite=(key,label,hide)=>{C.recordEvent("day_context_catalog_v1",{key,label,hidden:hide},false);window.dispatchEvent(new Event("setka:v34-sync-request"));dayRefresh()};for(const [key,label] of tags.values())chip(picker.querySelector(".st-day-quick"),(hidden.has(key)?"+ ":"− ")+label,()=>catalogWrite(key,label,!hidden.has(key)));custom(picker,"Своё событие",name=>{if(/^стресс$/i.test(name.trim())){const p=document.createElement("p");p.className="st-day-small";p.textContent="Стресс можно добавить в «Мои состояния».";picker.append(p);return}const existing=[...tags.values()].find(x=>x[1].toLowerCase()===name.toLowerCase());catalogWrite(existing?.[0]||C.id("daytag"),name,false)})}
     mountDayNoteCards(b,r.notes,retainedNote?.querySelector("form")?.dataset.pendingNoteId);
@@ -1006,6 +1017,7 @@
     for(const x of [...(Array.isArray(context.states)?context.states:[]),...liveUnrated])if(x?.name)states.set(x.name.toLowerCase(),x);
     for(const {state,check} of C.linkedNoteStates?.(n)||[])if(!replaced.has(String(check.id))||["pre","post"].includes(check.phase))states.set(state.name.toLowerCase(),{id:state.id,name:state.name,intensity:check.intensity});
     const linked=new Map();for(const x of [...(Array.isArray(context.events)?context.events:[]),...(n.linkedEventsV1||[]),...(C.linkedNoteStates?.(n)||[]).flatMap(({check})=>check.linkedEventsV1||[])])if(x?.key)linked.set(x.key,x);
+    for(const e of window.SetkaObservationsV1.primaryEventObservations(d))if(e.noteId===n.id)linked.set(e.key,e);
     return {states:[...states.values()],events:[...linked.values()]}
   }
   function renderNoteMarks(parent,n){
@@ -1220,6 +1232,63 @@
     if(!await C.inlineConfirm(root,{title:"Очистить историю на устройстве?",body:"Локальные сессии, состояния и заметки будут удалены. Сохранённый архив аккаунта останется на сервере.",accept:"Очистить историю"}))return;
     if(await C.clearLocalHistory())location.reload();else C.inlineStatus(root,"Не удалось очистить историю. Попробуй ещё раз.","error");
   }
+
+  function showEvents(){
+    C.setNav("events");
+    const b=C.screen("События","Что произошло?","SETKA",C.showToday),d=C.getData();
+    const editor=document.createElement("section");editor.className="st-card";b.append(editor);
+    const options=document.createElement("div");options.className="st-event-primary-choices";editor.append(options);
+    let selected=null,draftMood=null,draftStates=new Map(),pending=null,busy=false;
+    const details=document.createElement("div");details.hidden=true;editor.append(details);
+    const controls=document.createElement("div");controls.className="st-event-primary-controls";details.append(controls);
+    C.mountLinkedMoodPicker(controls,()=>draftMood,m=>{if(pending)return false;draftMood=m;return true});
+    const chips=document.createElement("div");chips.className="st34-note-state-chips";details.append(chips);
+    const drawStates=()=>{chips.replaceChildren();for(const [k,x] of draftStates){const c=C.noteStateChip(x.name,x.intensity),rm=document.createElement("button");rm.type="button";rm.textContent="×";rm.setAttribute("aria-label","Убрать "+x.name);rm.onclick=()=>{if(!pending){draftStates.delete(k);drawStates()}};c.append(rm);chips.append(c)}};
+    C.noteStatePicker?.(controls,x=>{if(pending)return false;draftStates.set(x.name.toLowerCase(),x);drawStates();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true});
+    const noteBtn=document.createElement("button");noteBtn.type="button";noteBtn.className="st34-note-state-add";noteBtn.textContent="+";noteBtn.setAttribute("aria-label","Добавить заметку");controls.append(noteBtn);
+    const noteBox=document.createElement("textarea");noteBox.className="st-textarea";noteBox.placeholder="Что хочется записать?";noteBox.maxLength=5000;noteBox.hidden=true;details.append(noteBox);noteBtn.onclick=()=>{noteBox.hidden=!noteBox.hidden;if(!noteBox.hidden)noteBox.focus({preventScroll:true})};
+    const save=document.createElement("button");save.type="button";save.className="st-primary";save.textContent="Отметить событие";details.append(save);
+    for(const [key,label,path] of linkedEventCatalog(d)){const button=document.createElement("button");button.type="button";button.className="st34-state-preset";button.textContent=label;button.setAttribute("aria-pressed","false");button.onclick=()=>{if(pending||busy)return;selected={key,label};for(const c of options.children)c.setAttribute("aria-pressed",String(c===button));details.hidden=false};options.append(button)}
+    save.onclick=async()=>{
+      if(busy||!selected)return;busy=true;save.disabled=true;
+      try{
+        if(!pending){
+          const now=new Date().toISOString(),offset=C.localOffset(),occurrenceId=C.id("occurrence"),stateCheckinIds=[];
+          const text=noteBox.value.trim(),note=text?C.createNoteRecord({text,observedAt:now,updatedAt:now,noteOriginV1:"event",stateCheckinIds:[]}):null;
+          for(const choice of draftStates.values()){
+            const name=String(choice.name||"").trim();if(!name)continue;
+            let state=d.symptoms.find(s=>s.id===choice.stateId||String(s.name||"").toLowerCase()===name.toLowerCase());
+            if(!state){state={id:C.id("sym"),name,active:true,lastIntensity:0,createdAt:now,updatedAt:now};d.symptoms.push(state)}
+            const intensity=Number.isInteger(choice.intensity)&&choice.intensity>=0&&choice.intensity<=10?choice.intensity:null;
+            const check={id:C.id("check"),symptomId:state.id,phase:"standalone",sessionId:null,intensity,observedAt:now,localOffsetMinutes:offset,updatedAt:now};
+            d.checkins.push(check);stateCheckinIds.push(check.id);if(intensity!==null){state.lastIntensity=intensity;state.updatedAt=now}
+          }
+          if(note){note.stateCheckinIds=stateCheckinIds.slice();if(!C.storeNoteRecord(note))throw Error("note conflict")}
+          pending=C.recordEvent("day_context_v1",{...selected,occurrenceId,selected:true,day:localDay(now,offset),observedAt:now,localOffsetMinutes:offset,mood:draftMood,noteId:note?.id||null,stateCheckinIds},false);
+          if(!pending)throw Error("event unavailable");
+        }else C.save();
+        if(C.whenSaved&&!await C.whenSaved()){C.inlineStatus(editor,"Не удалось подтвердить сохранение. Повтори, запись не будет продублирована.","error");return}
+        window.dispatchEvent(new Event("setka:v34-sync-request"));if(editor.isConnected)showEvents();
+      }catch(e){C.inlineStatus(editor,"Не удалось сохранить событие.","error")}finally{busy=false;save.disabled=false}
+    };
+    const history=daySection(b,"История событий"),rows=window.SetkaObservationsV1.eventObservations(d).slice().reverse();
+    if(!rows.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Здесь появятся события, отмеченные в любом разделе.";history.append(p)}
+    for(const e of rows){
+      const row=document.createElement("article");row.className="st-event-history-row";
+      const title=document.createElement("b");title.textContent=e.label;row.append(title);
+      const meta=document.createElement("small");meta.textContent=dt(e.observedAt)+" · "+({day:"Сегодня",note:"К заметке",state:"К состоянию",event:"Отдельная отметка"}[e.source]||"Событие");row.append(meta);
+      if(e.source==="event"){
+        if(e.mood!==null){const mood=document.createElement("span");mood.textContent=face(e.mood);row.append(mood)}
+        const checks=new Map(d.checkins.map(x=>[x.id,x]));
+        for(const id of e.stateCheckinIds){const c=checks.get(id),s=d.symptoms.find(x=>x.id===c?.symptomId);if(s){const text=document.createElement("small");text.textContent=s.name+(c.intensity===null?"":" · "+c.intensity+"/10");row.append(text)}}
+        const n=d.notes.find(x=>x.id===e.noteId);if(n){const text=document.createElement("p");text.textContent=n.text;row.append(text)}
+        const remove=document.createElement("button");remove.type="button";remove.className="st34-note-state-add";remove.textContent="Убрать событие";remove.onclick=async()=>{if(!await C.inlineConfirm(row,{title:"Убрать отметку события?",body:"Связанные заметки и состояния останутся в личной истории.",accept:"Убрать"}))return;C.recordEvent("day_context_v1",{key:e.key,label:e.label,occurrenceId:e.id,day:localDay(e.observedAt,e.localOffsetMinutes),selected:false,localOffsetMinutes:e.localOffsetMinutes},false);if(C.whenSaved&&!await C.whenSaved()){C.inlineStatus(row,"Не удалось подтвердить сохранение.","error");return}window.dispatchEvent(new Event("setka:v34-sync-request"));showEvents()};row.append(remove)
+      }
+      if(e.source==="note"||e.source==="state"){const open=document.createElement("button");open.type="button";open.className="st34-note-state-add";open.textContent=e.source==="note"?"Заметки":"Состояния";open.onclick=()=>e.source==="note"?showNotes():C.showSymptoms();row.append(open)}
+      history.append(row);
+    }
+  }
+  C.showEvents=showEvents;
 
   function showMe(){
     C.setNav("me");const d=C.getData(),sessions=usableSessions();
