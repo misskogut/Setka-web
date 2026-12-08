@@ -53,7 +53,7 @@
   function primaryEventObservations(d){
     const latest=new Map();
     for(const e of (d.events||[]).filter(x=>x.type==="day_context_v1"&&x.payload?.occurrenceId).sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt)))latest.set(e.payload.occurrenceId,e);
-    return [...latest.values()].filter(e=>e.payload.selected===true&&e.payload.key&&e.payload.label&&Number.isFinite(Date.parse(e.payload.observedAt||e.wallAt))).map(e=>{const p=e.payload;return {id:p.occurrenceId,key:p.key,label:p.label,source:"event",sourceId:p.occurrenceId,observedAt:p.observedAt||e.wallAt,localOffsetMinutes:p.localOffsetMinutes,mood:p.mood??null,noteId:p.noteId||null,stateCheckinIds:Array.isArray(p.stateCheckinIds)?p.stateCheckinIds:[]}}).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
+    return [...latest.values()].filter(e=>e.payload.selected===true&&e.payload.key&&e.payload.label&&Number.isFinite(Date.parse(e.payload.observedAt||e.wallAt))).map(e=>{const p=e.payload;return {id:p.occurrenceId,key:p.key,label:p.label,source:"event",sourceId:p.occurrenceId,quick:p.quick===true,observedAt:p.observedAt||e.wallAt,localOffsetMinutes:p.localOffsetMinutes,mood:p.mood??null,noteId:p.noteId||null,stateCheckinIds:Array.isArray(p.stateCheckinIds)?p.stateCheckinIds:[]}}).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
   }
   // Explicit links only. A snapshot of the day's context is not a new occurrence.
   function linkedEventObservations(d){
@@ -71,13 +71,17 @@
     for(const c of stateObservations(d,{includeDayEvents:false}))collect(c,"state");
     return [...out.values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
   }
-  function eventObservations(d){
-    const latest=new Map();
-    for(const e of (d.events||[]).filter(x=>x.type==="day_context_v1"&&!x.payload?.occurrenceId).sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){
-      const p=e.payload;if(!p?.day||!p.key)continue;latest.set(p.day+"|"+p.key,e)
+  function legacyDayEventObservations(events){
+    const latest=new Map(),removed=new Set();
+    for(const e of (events||[]).filter(x=>x.type==="day_context_v1"&&!x.payload?.occurrenceId).sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){
+      const p=e.payload;if(!p?.day||!p.key)continue;
+      if(p.selected===false&&p.replacesEventId){removed.add(String(p.replacesEventId));continue}
+      latest.set(p.day+"|"+p.key,e)
     }
-    const rows=[...latest.values()].filter(e=>e.payload.selected===true).map(e=>({id:e.id,key:e.payload.key,label:e.payload.label,source:"day",sourceId:e.id,observedAt:e.wallAt,localOffsetMinutes:e.payload.localOffsetMinutes,day:e.payload.day}));
-    return [...rows,...linkedEventObservations(d)].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
+    return [...latest.values()].filter(e=>e.payload.selected===true&&!removed.has(String(e.id))).map(e=>({id:e.id,key:e.payload.key,label:e.payload.label,source:"day",sourceId:e.id,quick:true,observedAt:e.wallAt,localOffsetMinutes:e.payload.localOffsetMinutes,day:e.payload.day}));
+  }
+  function eventObservations(d){
+    return [...legacyDayEventObservations(d.events),...linkedEventObservations(d)].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
   }
   // Day geometry is derived from real timestamps, never from a circular average of moods.
   function minuteOfDay(at,offset){
@@ -91,8 +95,7 @@
     const points=[...moodPoints];
     for(const n of row?.notes||[])points.push(point(n.observedAt,n.localOffsetMinutes));
     for(const e of row?.linkedEvents||[])points.push(point(e.observedAt,e.localOffsetMinutes));
-    const tags=new Map();for(const e of row?.marks||[])if(e.type==="day_context_v1")tags.set(e.payload.key,e);
-    for(const e of tags.values())if(e.payload.selected===true)points.push(point(e.wallAt,e.payload.localOffsetMinutes));
+    for(const e of legacyDayEventObservations(row?.marks))points.push(point(e.observedAt,e.localOffsetMinutes));
     for(const c of states||[])points.push(point(c.at||c.observedAt,c.localOffsetMinutes??c.event?.payload?.localOffsetMinutes??c.legacy?.localOffsetMinutes));
     for(const s of row?.sessions||[])if(!s.isExploration&&s.sessionType!=="exploration"&&s.requestKey!=="explore")points.push(point(s.startedAt,s.localOffsetMinutes));
     for(const at of row?.pulseTimes||[])points.push(point(at.at,at.offset));
@@ -161,5 +164,5 @@
     const out=rgb.map(x=>Math.max(0,Math.min(255,gray+(x-gray)*factor)));
     return '#'+out.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
   }
-  root.SetkaObservationsV1=Object.freeze({dayFrameDisplayColor,dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
+  root.SetkaObservationsV1=Object.freeze({dayFrameDisplayColor,dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,legacyDayEventObservations,eventObservations});
 })(globalThis);
