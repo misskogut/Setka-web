@@ -69,7 +69,29 @@
     .st-day-carousel-lane .st-day-orbit-slot{height:70px}
     .st-day-carousel-lane .st-day-date-number{transform:scale(calc(.88 + var(--day-emphasis,0)*.48));transform-origin:center;font-weight:500}
     .st-day-page .st-day-carousel-lane .st-day-date.has-footprint .st-day-orbit svg{filter:brightness(calc(1 + .32*var(--day-emphasis,0)))}
-    .st-day-page .st-day-calendar .st-day-orbit svg ellipse{opacity:calc(var(--orbit-alpha,.85) + (1 - var(--orbit-alpha,.85))*.55*var(--day-emphasis,0))}
+
+    /* Only the centered day and the large guide preview animate. */
+    .st-day-orbit,.st-day-guide-glyph{--footprint-bg:#191919}
+    .st-day-page .st-day-calendar .st-day-date .st-day-orbit{--footprint-bg:#1b1b1b}
+    .st-day-page .st-day-carousel-lane .st-day-date.center-focus .st-day-orbit,.st-day-guide-date.is-focus .st-day-guide-glyph,.st-day-guide-demo .st-day-guide-glyph{--footprint-bg:#080808}
+    @supports(background:color-mix(in srgb,#080808 50%,#1b1b1b)){
+      .st-day-page .st-day-carousel-lane .st-day-date .st-day-orbit,
+      .st-day-page .st-day-carousel-lane .st-day-date.center-focus .st-day-orbit{--footprint-bg:color-mix(in srgb,#080808 calc(var(--day-emphasis,0)*100%),#1b1b1b)}
+    }
+    .st-footprint-layer{transform-origin:0px 0px;transform-box:view-box}
+    @keyframes st-footprint-turn{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+    :is(.st-day-carousel-lane .center-focus .st-day-orbit,.st-day-guide-date.is-focus .st-day-guide-glyph,.st-day-guide-demo .st-day-guide-glyph) .st-footprint-layer{animation:st-footprint-turn var(--footprint-period,32s) linear infinite;animation-direction:var(--footprint-direction,normal)}
+    #st34Layer:has(+ #st34InfoOverlay) .st-footprint-layer{animation-play-state:paused}
+    @media(prefers-reduced-motion:reduce){.st-footprint-layer{animation:none!important}}
+    .st-day-guide-styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;min-width:0}
+    .st-day-guide-style{display:grid;justify-items:center;align-content:start;gap:5px;min-width:0;background:#151515;border:1px solid #393939;border-radius:12px;padding:7px 4px;text-align:center;font-size:10px!important;line-height:1.3!important}
+    .st-day-guide-style .st-day-guide-glyph{width:min(100%,66px);color:var(--guide-accent,#eee)}
+    .st-day-guide-style[aria-pressed=true]{border-color:var(--guide-accent,#eee);background:#080808}
+    .st-day-guide-style>span:last-child{min-height:26px;overflow-wrap:anywhere}
+    .st-day-guide-save{width:100%;border:1px solid var(--guide-accent,#eee);background:#080808;border-radius:20px;padding:10px;color:var(--guide-accent,#eee)!important}
+    .st-day-guide-save-status{font-size:11px;color:#999;text-align:center}
+    .st-day-guide-demo .st-day-guide-glyph{background:#080808;outline:1px solid var(--guide-accent,#eee);outline-offset:5px;margin:6px}
+
     .st-day-page .st-day-carousel-lane .st-day-orbit svg .st-day-mark-lit{filter:drop-shadow(0 0 calc(1.5px*var(--day-emphasis,0)) currentColor)}
     .st-day-page .st-day-moods.st-day-moods-history{display:flex;justify-content:center;align-items:center;gap:0}
     .st-day-page .st-day-moods-history button{width:64px;height:64px;min-height:64px;flex:none;opacity:1}
@@ -373,23 +395,64 @@
   function dayDistance(from,to){const a=dayDate(from),b=dayDate(to);return Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000)}
   function shiftDay(k,amount,monthly=false){const date=dayDate(k);if(monthly){const n=date.getDate();date.setDate(1);date.setMonth(date.getMonth()+amount);date.setDate(Math.min(n,new Date(date.getFullYear(),date.getMonth()+1,0).getDate()))}else date.setDate(date.getDate()+amount*7);return dayKey(date)}
   const dayIcon=(path,cls="")=>'<svg class="'+cls+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
-  // One central activity mark and five category dots; one orbit per completed minute.
+  // A purely visual preference, scoped to the active user on this browser.
+  const DAY_FOOTPRINT_STYLES=Object.freeze([
+    {id:"sun",name:"Солнечный диск",paths:["M70 0 H79","M38 -3 Q46 0 38 3","M11 -1 H22 V1 H11Z"]},
+    {id:"crystal",name:"Кристалл",paths:["M70 0 L75 -5 L80 0 L75 5Z","M36 0 L42 -4 L48 0 L42 4Z","M11 0 L18 -3 L23 0 L18 3Z"]},
+    {id:"mechanism",name:"Орбитальный механизм",paths:["M73 -5 L73 5 L79 5 L79 -5Z","M39 -3 H45 V3 H39Z","M13 -1 V1 H22 V-1Z"]},
+    {id:"lotus",name:"Лотос",paths:["M69 -6 Q81 -6 81 0 Q81 6 69 6 Q75 0 69 -6Z","M33 -3 Q46 -5 48 0 Q46 5 33 3Z","M11 0 Q20 -6 24 0 Q20 6 11 0Z"]},
+    {id:"galaxy",name:"Галактика",paths:["M70 -7 Q74 0 79 7","M35 -5 Q41 0 47 5","M11 -2 Q18 -5 23 3"]},
+    {id:"mandala",name:"Мандала",paths:["M70 -5 L75 -2 L79 -5 L78 0 L79 5 L75 2 L70 5Z","M37 -3 Q42 -6 47 -3 L43 0 L47 3 Q42 6 37 3Z","M11 0 L17 -3 L22 0 L17 3Z"]}
+  ]);
+  const DAY_FOOTPRINT_DEFAULT="lotus";
+  const dayFootprintStyleKey=()=>window.SetkaDataScopeV1?.key?.("setka:day-footprint-style:v1")||"setka:day-footprint-style:v1";
+  function readDayFootprintStyle(){try{const id=localStorage.getItem(dayFootprintStyleKey());if(DAY_FOOTPRINT_STYLES.some(x=>x.id===id))return id}catch(_){}return DAY_FOOTPRINT_DEFAULT}
+  function saveDayFootprintStyle(id){if(!DAY_FOOTPRINT_STYLES.some(x=>x.id===id))return false;try{localStorage.setItem(dayFootprintStyleKey(),id);return localStorage.getItem(dayFootprintStyleKey())===id}catch(_){return false}}
+  let dayFootprintSvgSerial=0;
+  // Six categories, independently of minutes of play. One central and five peripheral positions.
   function dayFootprint(row){
     const mood=lastDayMood(row),events=new Map();
     for(const e of row?.marks||[])if(e.type==="day_context_v1"&&e.payload?.key)events.set(e.payload.key,e.payload.selected===true);
-    const flags=[mood!==null,[...activeDayStates(row).values()].some(x=>x.selected),[...events.values()].some(Boolean),Boolean(row?.notes?.length),Boolean(row?.pulse)];
+    const flags=[mood!==null,[...activeDayStates(row).values()].some(x=>x.selected),[...events.values()].some(Boolean),Boolean(row?.notes?.length),Boolean(row?.pulse),(row?.sessions||[]).some(s=>!isFreeExploration(s))];
     const ms=Math.max(0,Number(row?.ms)||0),minutes=Math.floor(ms/60000);
     return {mood,flags,minutes,played:ms>0,active:ms>0||flags.some(Boolean)};
   }
-  function dayFootprintSvg(mark){
-    const filled=mark.flags.filter(Boolean).length;
-    if(!filled&&!mark.minutes)return "";
-    const n=mark.minutes,stroke=n>90?.52:n>40?.75:1.15,alpha=n>90?Math.max(.045,.38*Math.sqrt(90/n)):n>40?.55:.85;
+  function dayFootprintSvg(mark,styleId=readDayFootprintStyle()){
+    const filled=Math.min(6,mark.flags.filter(Boolean).length),total=Math.max(0,Math.floor(Number(mark.minutes)||0)),n=Math.min(120,total);
+    if(!filled&&!n)return "";
+    const style=DAY_FOOTPRINT_STYLES.find(x=>x.id===styleId)||DAY_FOOTPRINT_STYLES.find(x=>x.id===DAY_FOOTPRINT_DEFAULT);
     let svg='<svg viewBox="0 0 220 220" fill="none" aria-hidden="true"><g transform="translate(110 110)">';
-    for(let i=0;i<n;i++)svg+='<ellipse rx="'+(24+2.5*Math.sin(i*.073)).toFixed(2)+'" ry="'+(65+3*Math.sin(i*.037)).toFixed(2)+'" transform="rotate('+((i*5.7-20)%360).toFixed(2)+')" stroke="currentColor" stroke-width="'+stroke+'" style="--orbit-alpha:'+alpha.toFixed(3)+'" opacity="'+alpha.toFixed(3)+'"/>';
-    // Dots are recorded categories only. Play is encoded exclusively by orbits.
-    for(let i=0;i<filled-1;i++)svg+='<circle class="st-day-mark-lit" cx="'+(86*Math.sin(i*Math.PI/2)).toFixed(2)+'" cy="'+(-86*Math.cos(i*Math.PI/2)).toFixed(2)+'" r="4.5" fill="currentColor"/>';
-    if(filled)svg+='<circle class="st-day-mark-lit" r="5" fill="currentColor"/>';
+    const group=(period,direction,attrs="")=>'<g class="st-footprint-layer" style="--footprint-period:'+period+'s;--footprint-direction:'+direction+'" '+attrs+'>';
+    svg+=group(32,"normal");
+    // An ellipse is invariant under 180 degrees: 180/30 = 6 degrees per minute.
+    for(let i=0;i<Math.min(n,30);i++)svg+='<ellipse rx="'+(24+2.5*Math.sin(i*.073)).toFixed(2)+'" ry="'+(65+3*Math.sin(i*.037)).toFixed(2)+'" transform="rotate('+(i*6-20)+')" stroke="currentColor" stroke-width="1.15" opacity="'+(n>30?.46:.85)+'"/>';
+    svg+='</g>';
+    // Outer ornaments first, central petals second, middle ornaments third.
+    const stages=[{path:style.paths[0],start:30,period:43,dir:"reverse",width:1.6,opacity:.95,scale:.96},{path:style.paths[2],start:60,period:23,dir:"reverse",width:1.3,opacity:1,central:true},{path:style.paths[1],start:90,period:54,dir:"normal",width:1.1,opacity:.64}];
+    for(const stage of stages){
+      const count=Math.min(30,Math.max(0,n-stage.start));if(!count)continue;
+      svg+=group(stage.period,stage.dir,'stroke="currentColor" stroke-width="'+stage.width+'" opacity="'+stage.opacity+'" stroke-linejoin="round" stroke-linecap="round"');
+      const path=(i,attrs="")=>'<path d="'+stage.path+'" transform="rotate('+(i*12-90)+')'+(stage.scale?' scale('+stage.scale+')':'')+'" '+attrs+'/>';
+      // Close the cyclic weave: the final petals pass beneath the first.
+      // The mask only cuts the final three petals, so the first petal is not painted twice.
+      let mask=null;
+      if(stage.central&&count===30){
+        mask="st-footprint-seam-"+(++dayFootprintSvgSerial);
+        svg+='<defs><mask id="'+mask+'" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="-32" y="-32" width="64" height="64" style="mask-type:luminance"><rect x="-32" y="-32" width="64" height="64" fill="white" stroke="none"/>'+path(0,'fill="black" stroke="black" stroke-width="1.5"')+path(1,'fill="black" stroke="black" stroke-width="1.5"')+'</mask></defs>';
+      }
+      for(let i=0;i<count;i++){
+        const attrs=stage.central?'fill="var(--footprint-bg,#191919)"':'fill="none"';
+        svg+=path(i,attrs+(mask&&i>=27?' mask="url(#'+mask+')"':''));
+      }
+      svg+='</g>';
+    }
+    // Five peripheral dots rotate as ONE rigid group; the central dot never moves.
+    // No dots at all when there are no marked categories, even when there is play.
+    if(filled){
+      svg+=group(58,"reverse");
+      for(let i=0;i<5;i++){const lit=i<filled-1;svg+='<circle class="'+(lit?'st-day-mark-lit':'st-day-mark-idle')+'" cx="'+(86*Math.sin(i*Math.PI*2/5)).toFixed(2)+'" cy="'+(-86*Math.cos(i*Math.PI*2/5)).toFixed(2)+'" r="4.5" fill="'+(lit?'currentColor':'#353535')+'"/>'}
+      svg+='</g><circle class="st-day-mark-lit" r="5" fill="currentColor"/>';
+    }
     return svg+'</g></svg>';
   }
   function isFreeExploration(s){return !!(s.isExploration||s.sessionType==="exploration"||s.requestKey==="explore")}
@@ -406,7 +469,10 @@
     for(const s of d.sessions||[]){const k=localDay(s.startedAt,s.localOffsetMinutes);if(k)at(k).sessions.push(s)}
     for(const n of d.notes||[]){const k=localDay(n.observedAt,n.localOffsetMinutes);if(k)at(k).notes.push(n)}
     for(const c of d.checkins||[]){const k=localDay(c.observedAt,c.localOffsetMinutes);if(k)at(k).checks.push(c)}
-    for(const e of d.events||[]){if(!["day_mood_v1","day_context_v1","day_state_v1"].includes(e.type)||!/^\d{4}-\d{2}-\d{2}$/.test(e.payload?.day||""))continue;at(e.payload.day).marks.push(e)}
+    for(const e of d.events||[]){
+      if(e.type==="sensor_connected"&&e.payload?.sourceType==="ble_heart_rate"){const k=localDay(e.wallAt,e.payload?.localOffsetMinutes);if(k)at(k).pulse=true}
+      if(!["day_mood_v1","day_context_v1","day_state_v1"].includes(e.type)||!/^\d{4}-\d{2}-\d{2}$/.test(e.payload?.day||""))continue;at(e.payload.day).marks.push(e)
+    }
     const sessionOffsets=new Map((d.sessions||[]).map(s=>[s.id,s.localOffsetMinutes]));
     for(const sample of C.pulse?.realHeartRates?.(d.physio?.samples)||[]){
       const k=localDay(sample.observedAt,sample.localOffsetMinutes??sample.payload?.localOffsetMinutes??sessionOffsets.get(sample.sessionId));
@@ -523,36 +589,48 @@
     const sheet=document.createElement("div");sheet.className="st34-sheet";sheet.setAttribute("role","dialog");sheet.setAttribute("aria-modal","true");sheet.setAttribute("aria-label","Информация о вкладке Сегодня");
     const head=document.createElement("div");head.className="st34-sheet-head";head.innerHTML='<h2>Сегодня</h2><button type="button" class="st34-close" aria-label="Закрыть">×</button>';
     const body=document.createElement("div");body.className="st-day-guide";
-    const flagsNames=["Настроение","Состояния","События","Заметка","Биосквиш"];
+    const flagsNames=["Настроение","Состояния","События","Заметка","Биосквиш","Сессии"];
     const arts=["M8 14q4 4 8 0 M9 9h.1 M15 9h.1 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0","M2 7q4-5 10 0t10 0 M2 12q4-5 10 0t10 0 M2 17q4-5 10 0t10 0","M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14","M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","M3 12h5l2-5 4 10 2-5h5 M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6z"];
-    const empty=[false,false,false,false,false];
+    const empty=[false,false,false,false,false,false];
+    let styleId=readDayFootprintStyle(),savedStyle=styleId,lastPaintedStyle=null;const examples=[];
     function mark(minutes=0,mood=null,flags=empty,force=false){return {minutes,mood,flags,played:force||minutes>0,active:force||minutes>0||flags.some(Boolean)}}
-    function glyph(m){return '<span class="st-day-guide-glyph" style="color:'+dayMoodColor(m.mood)+'">'+dayFootprintSvg(m)+'</span>'}
+    function glyph(m,example=false){const index=example?examples.push(m)-1:null;return '<span class="st-day-guide-glyph" style="color:'+dayMoodColor(m.mood)+'"'+(example?' data-guide-example="'+index+'"':"")+'>'+dayFootprintSvg(m,styleId)+'</span>'}
     function section(title,html=""){body.insertAdjacentHTML("beforeend",'<h3>'+esc(title)+'</h3>'+html)}
     function rule(){body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-rule"></div>')}
     function legend(symbol,title,copy){body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-legend">'+symbol+'<div><b>'+esc(title)+'</b><p>'+esc(copy)+'</p></div></div>')}
     body.innerHTML='<p>Здесь можно наблюдать за собой: отмечать настроение, исследовать свои состояния, сохранять события и моменты дня.</p><p>Каждая отметка становится частью твоего индивидуального отпечатка.</p>';
     rule();section("Сквиш-отпечаток дня");
-    const series=[["Пусто",mark()],["Отметка",mark(0,null,[false,true,false,false,false])],["1 мин",mark(1)],["10 мин",mark(10,3,[true,true,false,false,false])],["30 мин",mark(30,4,[true,true,true,false,false])],["40 мин",mark(40,5,[true,true,true,true,false])],["120 мин",mark(120,5,[true,true,true,true,true])]];
-    body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-series">'+series.map(([label,m])=>'<div class="st-day-guide-example">'+glyph(m)+'<span>'+esc(label)+'</span></div>').join("")+'</div>');
-    legend(glyph(mark()),"Пустой день","В этот день ещё ничего не отмечено.");
-    legend(glyph(mark(0,null,[false,true,false,false,false])),"Центральная точка","Первая категория отметок зажигает центральную точку. Одна категория отметок — одна точка. Сама игра точек не добавляет.");
-    legend(glyph(mark(0,5,[true,true,true,true,true])),"Точки вокруг","Каждая следующая категория отметок добавляет точку. До пяти точек: настроение, состояния, события, заметки и биосквиш. Точки показывают количество отмеченных категорий, а не их тип.");
-    legend(glyph(mark(30)),"Орбиты сквиша","Одна полная минута игры — одна орбита. Если ты только играешь, без отметок, рисуются только орбиты. Учитывается и свободная игра, и время со сквишами в сессии. Свободная игра не увеличивает число исследовательских сессий.");
+    const series=[["Пусто",mark()],["Отметка",mark(0,null,[false,true,false,false,false])],["1 мин",mark(1)],["10 мин",mark(10,3,[true,true,false,false,false])],["30 мин",mark(30,4,[true,true,true,false,false])],["40 мин",mark(40,5,[true,true,true,true,false])],["120 мин",mark(120,5,[true,true,true,true,true,true])]];
+    body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-series">'+series.map(([label,m])=>'<div class="st-day-guide-example">'+glyph(m,true)+'<span>'+esc(label)+'</span></div>').join("")+'</div>');
+    legend(glyph(mark(),true),"Пустой день","В этот день ещё ничего не отмечено.");
+    legend(glyph(mark(0,null,[false,true,false,false,false]),true),"Центральная точка","Первая категория отметок зажигает центральную точку. Одна категория отметок — одна точка. Сама игра точек не добавляет.");
+    legend(glyph(mark(0,5,[true,true,true,true,true,true]),true),"Точки вокруг","Каждая следующая категория отметок добавляет точку. Всего шесть: настроение, состояния, события, заметки, сессии и биосквиш (подключение датчика). Точки показывают количество отмеченных категорий, а не их тип.");
+    legend(glyph(mark(30),true),"Орбиты сквиша","Одна полная минута игры — один элемент узора. Если ты только играешь, без отметок, рисуются только орбиты. Учитывается и свободная игра, и время со сквишами в сессии. Свободная игра не увеличивает число исследовательских сессий.");
+    legend(glyph(mark(120,5,[true,true,true,true,true,true]),true),"Развитие отпечатка","Первые 30 минут формируют равномерный круг орбит. Следующие 30 минут добавляют внешний узор, с 61-й по 90-ю минуту — центральные лепестки, с 91-й по 120-ю — средний узор. В центральном кольце календаря отпечаток плавно оживает. После двух часов узор остаётся завершённым, а точное время продолжает учитываться.");
     rule();section("Цвет твоего дня",'<p>Цвет отпечатка зависит от выбранного настроения. Если настроение не отмечено, рисунок остаётся белым.</p>');
     const colors=document.createElement("div");colors.className="st-day-guide-colors";body.append(colors);
-    let mood=5,minutes=30,flags=[true,true,false,true,false];
+    let mood=5,minutes=120,flags=[true,true,false,true,false,false];
     const names=["Очень тяжело","Не очень","Нейтрально","Хорошо","Отлично"];
     for(let v=1;v<=5;v++){
-      const b=document.createElement("button");b.type="button";b.className="st-day-guide-color";b.dataset.value=String(v);b.setAttribute("aria-label",names[v-1]);b.innerHTML=glyph(mark(12,v,[true,true,true,false,false]))+'<span>'+esc(["😣","😔","😐","🙂","😄"][v-1])+'</span>';b.onclick=()=>{mood=v;flags[0]=true;paint()};colors.append(b)
+      const b=document.createElement("button");b.type="button";b.className="st-day-guide-color";b.dataset.value=String(v);b.setAttribute("aria-label",names[v-1]);b.innerHTML=glyph(mark(12,v,[true,true,true,false,false]),true)+'<span>'+esc(["😣","😔","😐","🙂","😄"][v-1])+'</span>';b.onclick=()=>{mood=v;flags[0]=true;paint()};colors.append(b)
     }
     rule();section("Попробуй создать отпечаток");
+    body.insertAdjacentHTML("beforeend",'<b>Выбери вид отпечатка</b><p>У каждого вида свой узор. Попробуй разные варианты и сохрани тот, который тебе нравится.</p>');
+    const styles=document.createElement("div");styles.className="st-day-guide-styles";body.append(styles);
+    for(const style of DAY_FOOTPRINT_STYLES){
+      const button=document.createElement("button");button.type="button";button.className="st-day-guide-style";button.dataset.style=style.id;
+      button.innerHTML='<span class="st-day-guide-glyph">'+dayFootprintSvg(mark(120,5,[true,true,true,true,true,true]),style.id)+'</span><span>'+esc(style.name)+'</span>';
+      button.onclick=()=>{styleId=style.id;paint()};styles.append(button);
+    }
     const demo=document.createElement("div");demo.className="st-day-guide-demo";body.append(demo);
     const range=document.createElement("input");range.type="range";range.className="st-day-guide-range";range.min="0";range.max="120";range.step="1";range.value=String(minutes);range.setAttribute("aria-label","Минуты со сквишами в примере");range.oninput=()=>{minutes=Number(range.value);paint()};body.append(range);
     const presets=document.createElement("div");presets.className="st-day-guide-presets";body.append(presets);
-    for(const n of [0,1,10,30,60,120]){const b=document.createElement("button");b.type="button";b.dataset.minutes=String(n);b.textContent=String(n);b.onclick=()=>{minutes=n;range.value=String(n);paint()};presets.append(b)}
+    for(const n of [0,1,10,30,60,90,120]){const b=document.createElement("button");b.type="button";b.dataset.minutes=String(n);b.textContent=String(n);b.onclick=()=>{minutes=n;range.value=String(n);paint()};presets.append(b)}
     const toggles=document.createElement("div");toggles.className="st-day-guide-flags";body.append(toggles);
-    for(let i=0;i<flagsNames.length;i++){const b=document.createElement("button");b.type="button";b.dataset.flag=String(i);b.innerHTML=dayIcon(arts[i])+'<span>'+esc(flagsNames[i])+'</span>';b.onclick=()=>{flags[i]=!flags[i];paint()};toggles.append(b)}
+    for(let i=0;i<flagsNames.length;i++){const b=document.createElement("button");b.type="button";b.dataset.flag=String(i);b.innerHTML=dayIcon(arts[i]||"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M10 8l6 4-6 4z")+'<span>'+esc(flagsNames[i])+'</span>';b.onclick=()=>{flags[i]=!flags[i];paint()};toggles.append(b)}
+    const saveStyle=document.createElement("button");saveStyle.type="button";saveStyle.className="st-day-guide-save";body.append(saveStyle);
+    const savedStatus=document.createElement("div");savedStatus.className="st-day-guide-save-status";savedStatus.setAttribute("role","status");body.append(savedStatus);
+    saveStyle.onclick=()=>{if(!saveDayFootprintStyle(styleId)){savedStatus.textContent="Не удалось сохранить вид в этом браузере.";return}savedStyle=styleId;paint();dayRefresh()};
     rule();section("Твой календарь",'<div style="display:flex;justify-content:space-between"><b>Декабрь</b><span style="color:#999">2026</span></div>');
     const cal=document.createElement("div");cal.className="st-day-guide-calendar";body.append(cal);
     legend('<span class="st-day-guide-symbol">'+dayIcon("M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4")+'</span>',"Перемещайся между днями","Листай даты влево и вправо. Нажми на название месяца, чтобы открыть полный календарь.");
@@ -564,12 +642,16 @@
     function paint(){
       const selectedMood=flags[0]?mood:null,accent=dayMoodColor(selectedMood),m=mark(minutes,selectedMood,flags);
       body.style.setProperty("--guide-accent",accent);
+      if(lastPaintedStyle!==styleId){for(const el of body.querySelectorAll("[data-guide-example]"))el.innerHTML=dayFootprintSvg(examples[Number(el.dataset.guideExample)],styleId);lastPaintedStyle=styleId}
+      for(const b of styles.children){b.setAttribute("aria-pressed",String(b.dataset.style===styleId));b.setAttribute("aria-label",DAY_FOOTPRINT_STYLES.find(x=>x.id===b.dataset.style).name+(b.dataset.style===savedStyle?", сохранённый вид":""))}
+      saveStyle.textContent=styleId===savedStyle?"✓ Этот вид выбран":"Сохранить выбранный вид";
+      savedStatus.textContent="Мой вид: "+DAY_FOOTPRINT_STYLES.find(x=>x.id===savedStyle).name+(styleId===savedStyle?" · выбран":" · новый вид пока не сохранён");
       for(const b of colors.children)b.setAttribute("aria-pressed",String(flags[0]&&Number(b.dataset.value)===mood));
       for(const b of presets.children)b.setAttribute("aria-pressed",String(Number(b.dataset.minutes)===minutes));
       for(const b of toggles.children)b.setAttribute("aria-pressed",String(flags[Number(b.dataset.flag)]));
       demo.innerHTML=glyph(m)+'<output style="color:'+accent+'">'+minutes+' мин</output>';
-      const days=[mark(),mark(0,2,[true,true,false,false,false]),mark(1),m,mark(15,4,[true,true,true,false,false]),mark(40,5,[true,true,true,true,true]),mark(90,3,[true,false,true,true,false])];
-      cal.innerHTML=days.map((d,i)=>'<div class="st-day-guide-date'+(i===3?' is-focus':'')+'"><small>'+["Пт","Сб","Вс","Пн","Вт","Ср","Чт"][i]+'</small>'+glyph(d)+'<span>'+(i+4)+'</span></div>').join("");
+      const days=[mark(),mark(0,2,[true,true,false,false,false]),mark(1),m,mark(15,4,[true,true,true,false,false]),mark(40,5,[true,true,true,true,true,true]),mark(90,3,[true,false,true,true,false,true])];
+      cal.innerHTML=days.map((d,i)=>'<div class="st-day-guide-date'+(i===3?' is-focus':'')+'"><small>'+["Сб","Вс","Пн","Вт","Ср","Чт","Пт"][i]+'</small>'+glyph(d)+'<span>'+(i+5)+'</span></div>').join("");
     }
     sheet.append(head,body);overlay.append(sheet);document.body.append(overlay);paint();
     const key=e=>{if(e.key==="Escape")close()};function close(){overlay.remove();document.removeEventListener("keydown",key);if(trigger?.isConnected)trigger.focus({preventScroll:true})}
@@ -587,17 +669,17 @@
     C.setNav("today");const d=C.getData(),s=current(),now=new Date(),today=dayKey(now);
     if(!daySelected)daySelected=today;if(!dayMonth)dayMonth=new Date(now.getFullYear(),now.getMonth(),1);
     const existing=refresh===true?document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)"):null,b=existing||C.screen("Сегодня","","SETKA",C.showPatterns);if(existing)b.replaceChildren();b.classList.add("st-day-page");mountTodayInfo();
-    const all=dayRows(d),r=all.get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[],ms:0,played:false},isToday=daySelected===today;applyDayMoodTheme(b,lastDayMood(r));
+    const footprintStyle=readDayFootprintStyle(),all=dayRows(d),r=all.get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[],ms:0,played:false},isToday=daySelected===today;applyDayMoodTheme(b,lastDayMood(r));
     const calendar=document.createElement("section");calendar.className="st-day-calendar";calendar.innerHTML='<div class="st-day-month"><span>'+esc(dayDate(daySelected).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"}))+'</span><button type="button" class="st-day-toggle" aria-expanded="'+dayFull+'">'+esc(dayMonth.toLocaleDateString("ru-RU",{month:"long"}))+' '+(dayFull?"⌃":"⌄")+'</button></div>';b.append(calendar);
     const toggle=calendar.querySelector(".st-day-toggle");toggle.onclick=()=>{dayFull=!dayFull;const date=dayDate(daySelected);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);dayRefresh()};
     function selectDate(k,closeMonth=false){daySelected=k;const date=dayDate(k);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);if(closeMonth)dayFull=false;dayStateEdit=null;dayMoodDraft=null;dayStatePicker=false;dayTagPicker=false;dayRefresh()}
     const footprintCache=new Map();
-    function footprint(k){if(!footprintCache.has(k)){const mark=dayFootprint(all.get(k));footprintCache.set(k,{...mark,svg:dayFootprintSvg(mark)})}return footprintCache.get(k)}
+    function footprint(k){if(!footprintCache.has(k)){const mark=dayFootprint(all.get(k));footprintCache.set(k,{...mark,svg:dayFootprintSvg(mark,footprintStyle)})}return footprintCache.get(k)}
     function dateButton(k,withWeekday=false){
       const date=dayDate(k),mark=footprint(k),btn=document.createElement("button");btn.type="button";btn.dataset.day=k;
       btn.style.setProperty("--date-accent",dayMoodColor(mark.mood));
       btn.className="st-day-date"+(mark.mood!==null?" has-date-mood":"")+(mark.active?" has-footprint":"")+(k===daySelected?" selected":"")+(k>today?" future":"")+(k===today?" actual-today":"");
-      const names=["настроение","состояния","события","заметки","биосквиш"],summary=names.filter((_,i)=>mark.flags[i]);
+      const names=["настроение","состояния","события","заметки","биосквиш","сессии"],summary=names.filter((_,i)=>mark.flags[i]);
       if(all.get(k)?.ms>0)summary.push("сквиши: "+(mark.minutes?mark.minutes+" мин":"менее минуты"));
       btn.setAttribute("aria-label",k+(k===today?", сегодня":"")+(summary.length?", "+summary.join(", "):", нет отметок"));btn.setAttribute("aria-pressed",String(k===daySelected));if(k===today)btn.setAttribute("aria-current","date");
       btn.innerHTML=(withWeekday?'<span class="st-day-weekday">'+["Вс","Пн","Вт","Ср","Чт","Пт","Сб"][date.getDay()]+'</span>':"")+'<span class="st-day-orbit-slot"><span class="st-day-orbit">'+mark.svg+'</span></span><span class="st-day-date-number">'+date.getDate()+'</span>';return btn
