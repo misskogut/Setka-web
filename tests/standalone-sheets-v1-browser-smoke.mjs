@@ -38,7 +38,14 @@ try{
   await tab('today').click();await card.waitFor({state:'hidden'});
   assert.equal(await tab('today').getAttribute('aria-expanded'),'false');
   await tab('today').click();await card.waitFor({state:'visible'});
-  await card.getByRole('button',{name:'Настройки сквиша дня'}).click();
+  const fixedHeader=page.locator('#stTodayFixedHeader');await fixedHeader.waitFor();const topBefore=(await fixedHeader.boundingBox()).y;
+  await page.locator('#st34SheetGrip').press('ArrowDown');assert.ok(Math.abs((await fixedHeader.boundingBox()).y-topBefore)<1);
+  await page.locator('#st34SheetGrip').press('End');
+  await page.getByRole('button',{name:'Информация о вкладке Сегодня'}).click();
+  const guide=page.getByRole('dialog',{name:'Информация о вкладке Сегодня'});await guide.waitFor();
+  assert.deepEqual(await guide.locator('.st-guide-block h3').allTextContents(),['Календарь','Календарь на весь месяц','Сквиш дня','Начать сессию','Как ты себя сейчас чувствуешь?','Мои состояния','Что было сегодня?','Заметки','Итоги дня','Пульс','Журнал дня','Что ты узнаёшь о себе']);
+  await guide.getByRole('button',{name:'Закрыть'}).click();
+  await page.getByRole('button',{name:'Настройки сквиша дня'}).click();
   const daySettings=page.getByRole('dialog',{name:'Настройки сквиша дня'});await daySettings.waitFor();
   assert.equal(await daySettings.locator('.st-day-guide-colors,.st-day-guide-flags').count(),0);
   const preview=daySettings.locator('.st-day-guide-demo');const originalOrbits=await preview.locator('.st-footprint-layer').evaluateAll(els=>els.map(e=>e.outerHTML));const originalDots=await preview.locator('.st-day-mark-lit').evaluateAll(els=>els.map(e=>e.outerHTML));
@@ -58,7 +65,7 @@ try{
   await daySettings.getByRole('button',{name:'✓ Настройки сохранены'}).waitFor();
   await page.evaluate(()=>window.__restoreDayStorage());
   await daySettings.getByRole('button',{name:'Закрыть'}).click();
-  await card.getByRole('button',{name:'Настройки сквиша дня'}).click();
+  await page.getByRole('button',{name:'Настройки сквиша дня'}).click();
   await daySettings.waitFor();assert.equal(await daySettings.getByRole('slider',{name:'Насыщенность цветов сквиша дня'}).inputValue(),'37');
   assert.equal(await daySettings.getByRole('button',{name:'Ледяной голубой'}).getAttribute('aria-pressed'),'true');
   assert.equal(await daySettings.getByRole('slider',{name:'Насыщенность кольца выбранного дня'}).inputValue(),'83');
