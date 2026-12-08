@@ -52,7 +52,12 @@ try{
   await grip.press('End');await card.locator('.st-wrap').evaluate(el=>el.scrollTop=0);
   await page.getByRole('button',{name:'Информация о вкладке Сегодня'}).click();
   const guide=page.getByRole('dialog',{name:'Информация о вкладке Сегодня'});await guide.waitFor();
-  assert.deepEqual(await guide.locator('.st-guide-block h3').allTextContents(),['Календарь','Календарь на весь месяц','Сквиш дня','Начать сессию','Как ты себя сейчас чувствуешь?','Мои состояния','Что было сегодня?','Заметки','Итоги дня','Пульс','Журнал дня','Что ты узнаёшь о себе']);
+  assert.deepEqual(await guide.locator('.st-guide-block h3').allTextContents(),['Календарь','Сквиш дня','Начать сессию','Эмодзи-сквиш','Мои состояния','Что было сегодня?','Заметки','Итоги дня','Пульс','Журнал дня','Что ты узнаёшь о себе']);
+  assert.equal(await guide.locator('.st-guide-block').first().locator('h4').textContent(),'Развёрнутый календарь');
+  assert.equal(await guide.locator('.st-guide-mood-key>div').count(),5);
+  assert.equal(await guide.locator('.st-guide-growth>.st-day-guide-example').count(),7);
+  assert.equal(await guide.locator('.st-guide-play-only').count(),1);
+  assert.ok((await guide.innerText()).includes('У каждого настроения свой цвет, который отражается на сквише дня.'));
   await guide.getByRole('button',{name:'Закрыть'}).click();
   await page.getByRole('button',{name:'Настройки сквиша дня'}).click();
   const daySettings=page.getByRole('dialog',{name:'Настройки сквиша дня'});await daySettings.waitFor();
