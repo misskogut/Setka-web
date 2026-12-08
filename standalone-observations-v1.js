@@ -135,10 +135,10 @@
   }
   function dayCarouselGeometry(cellWidth,distance){
     const w=Math.max(1,Number(cellWidth)||1),d=Math.max(0,Math.abs(Number(distance)||0));
-    const center=Math.min(76,w*1.10),near=Math.min(42,w*.62),far=Math.min(29,w*.43),ring=center+14;
+    const near=Math.min(38,w*.51),far=Math.min(29,w*.43),edge=Math.min(23,w*.34),gap=Math.min(7,w*.14),center=Math.min(76,w*1.26,Math.max(near+1,2*w-near-2*gap-4)),ring=center+2*gap;
     const ease=t=>t*t*(3-2*t),mix=(a,b,t)=>a+(b-a)*ease(t);
-    const diameter=d<=1?mix(center,near,d):mix(near,far,Math.min(1,d-1));
-    const dateScale=d<=1?mix(1.45,.96,d):mix(.96,.74,Math.min(1,d-1));
+    const diameter=d<=1?mix(center,near,d):d<=2?mix(near,far,d-1):mix(far,edge,Math.min(1,d-2));
+    const dateScale=d<=1?mix(1.45,.96,d):d<=2?mix(.96,.79,d-1):mix(.79,.66,Math.min(1,d-2));
     return {diameter,dateScale,ring,slot:Math.max(88,ring+10),emphasis:ease(Math.max(0,1-d))};
   }
   root.SetkaObservationsV1=Object.freeze({dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
