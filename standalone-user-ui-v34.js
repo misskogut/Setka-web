@@ -379,15 +379,23 @@
     for(const e of row?.marks||[])if(e.type==="day_context_v1"&&e.payload?.key)events.set(e.payload.key,e.payload.selected===true);
     const flags=[mood!==null,[...activeDayStates(row).values()].some(x=>x.selected),[...events.values()].some(Boolean),Boolean(row?.notes?.length),Boolean(row?.pulse)];
     const ms=Math.max(0,Number(row?.ms)||0),minutes=Math.floor(ms/60000);
-    return {mood,flags,minutes,active:ms>0||flags.some(Boolean)};
+    return {mood,flags,minutes,played:ms>0,active:ms>0||flags.some(Boolean)};
   }
   function dayFootprintSvg(mark){
     if(!mark.active)return "";
+    const filled=mark.flags.filter(Boolean).length+(mark.played?1:0);
     const n=mark.minutes,stroke=n>90?.52:n>40?.75:1.15,alpha=n>90?Math.max(.045,.38*Math.sqrt(90/n)):n>40?.55:.85;
     let svg='<svg viewBox="0 0 220 220" fill="none" aria-hidden="true"><g transform="translate(110 110)">';
     for(let i=0;i<n;i++)svg+='<ellipse rx="'+(24+2.5*Math.sin(i*.073)).toFixed(2)+'" ry="'+(65+3*Math.sin(i*.037)).toFixed(2)+'" transform="rotate('+((i*5.7-20)%360).toFixed(2)+')" stroke="currentColor" stroke-width="'+stroke+'" style="--orbit-alpha:'+alpha.toFixed(3)+'" opacity="'+alpha.toFixed(3)+'"/>';
-    for(let i=0;i<5;i++)svg+='<circle class="'+(mark.flags[i]?"st-day-mark-lit":"")+'" cx="'+(86*Math.sin(i*Math.PI*2/5)).toFixed(2)+'" cy="'+(-86*Math.cos(i*Math.PI*2/5)).toFixed(2)+'" r="4.5" fill="'+(mark.flags[i]?"currentColor":"#353535")+'"/>';
+    for(let i=0;i<5;i++){const lit=i<filled-1;svg+='<circle class="'+(lit?"st-day-mark-lit":"")+'" cx="'+(86*Math.sin(i*Math.PI*2/5)).toFixed(2)+'" cy="'+(-86*Math.cos(i*Math.PI*2/5)).toFixed(2)+'" r="4.5" fill="'+(lit?"currentColor":"#353535")+'"/>'}
     return svg+'<circle class="st-day-mark-lit" r="5" fill="currentColor"/></g></svg>';
+  }
+  function isFreeExploration(s){return !!(s.isExploration||s.sessionType==="exploration"||s.requestKey==="explore")}
+  function recordedSessionPlayMs(s){
+    const positive=v=>Math.max(0,Number(v)||0);
+    const usage=Array.isArray(s.usage)?s.usage.reduce((a,x)=>a+positive(x.durationMs),0):0;
+    const measured=positive(s.measuredActiveMs)+positive(s.afterFeedbackActiveMs);
+    return Math.max(usage,measured,isFreeExploration(s)?positive(s.explorationActiveMs):0);
   }
   function dayRows(d){
     const map=new Map(),at=k=>{if(!map.has(k))map.set(k,{ex:[],sessions:[],notes:[],checks:[],marks:[]});return map.get(k)};
@@ -402,7 +410,7 @@
       const k=localDay(sample.observedAt,sample.localOffsetMinutes??sample.payload?.localOffsetMinutes??sessionOffsets.get(sample.sessionId));
       if(k)at(k).pulse=true;
     }
-    for(const r of map.values()){r.marks.sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt));r.ms=r.ex.reduce((n,x)=>n+Number(x.durationMs),0)+r.sessions.filter(s=>!covered.has(s.id)).reduce((n,s)=>n+(Array.isArray(s.usage)?s.usage.reduce((a,x)=>a+Math.max(0,Number(x.durationMs)||0),0):Math.max(0,Number(s.measuredActiveMs)||0)+Math.max(0,Number(s.afterFeedbackActiveMs)||0)),0);r.played=r.ms>0}
+    for(const r of map.values()){r.marks.sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt));r.ms=r.ex.reduce((n,x)=>n+Number(x.durationMs),0)+r.sessions.filter(s=>!covered.has(s.id)).reduce((n,s)=>n+recordedSessionPlayMs(s),0);r.played=r.ms>0}
     return map
   }
   // ALMA cycle palette: red, green and purple reused verbatim.
@@ -433,7 +441,7 @@
     }
     for(const e of r.marks)if(e.type==="day_context_v1")selected.set(e.payload.key,e);
     for(const e of selected.values())if(e.payload.selected===true)items.push({kind:"event",at:e.wallAt,title:e.payload.label,sub:"Событие дня"});
-    for(const x of r.sessions)items.push({kind:"session",at:x.startedAt,title:intentLabel(x.requestKey),sub:fmt(sessionDuration(x))+" · "+face(x.preState)+" → "+face(x.postState),fn:()=>showSessionDetail(x.id)});
+    for(const x of r.sessions)items.push({kind:"session",at:x.startedAt,title:isFreeExploration(x)?"Свободная игра со сквишами":intentLabel(x.requestKey),sub:isFreeExploration(x)?fmt(recordedSessionPlayMs(x)):fmt(sessionDuration(x))+" · "+face(x.preState)+" → "+face(x.postState),fn:()=>showSessionDetail(x.id)});
     for(const x of r.ex.filter(x=>!x.sessionId))items.push({kind:"session",at:x.startedAt,title:"Свободная игра со сквишами",sub:fmt(x.durationMs)});
     for(const x of r.notes)items.push({kind:"note",at:x.observedAt,title:x.noteType==="voice"?"Голосовая заметка":String(x.text||"Заметка").slice(0,100),sub:"Личная заметка",fn:()=>C.showNotes()});
     const stateMap=activeDayStates(r),replaced=new Set(r.marks.filter(e=>e.type==="day_state_v1"&&e.payload?.replacesCheckId).map(e=>e.payload.replacesCheckId));
@@ -516,7 +524,7 @@
     const flagsNames=["Настроение","Состояния","События","Заметка","Биосквиш"];
     const arts=["M8 14q4 4 8 0 M9 9h.1 M15 9h.1 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0","M2 7q4-5 10 0t10 0 M2 12q4-5 10 0t10 0 M2 17q4-5 10 0t10 0","M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14","M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","M3 12h5l2-5 4 10 2-5h5 M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6z"];
     const empty=[false,false,false,false,false];
-    function mark(minutes=0,mood=null,flags=empty,force=false){return {minutes,mood,flags,active:force||minutes>0||flags.some(Boolean)}}
+    function mark(minutes=0,mood=null,flags=empty,force=false){return {minutes,mood,flags,played:force||minutes>0,active:force||minutes>0||flags.some(Boolean)}}
     function glyph(m){return '<span class="st-day-guide-glyph" style="color:'+dayMoodColor(m.mood)+'">'+dayFootprintSvg(m)+'</span>'}
     function section(title,html=""){body.insertAdjacentHTML("beforeend",'<h3>'+esc(title)+'</h3>'+html)}
     function rule(){body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-rule"></div>')}
@@ -526,9 +534,9 @@
     const series=[["Пусто",mark()],["Отметка",mark(0,null,[false,true,false,false,false])],["1 мин",mark(1,2,[true,false,false,false,false])],["10 мин",mark(10,3,[true,true,false,false,false])],["30 мин",mark(30,4,[true,true,true,false,false])],["40 мин",mark(40,5,[true,true,true,true,false])],["120 мин",mark(120,5,[true,true,true,true,true])]];
     body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-series">'+series.map(([label,m])=>'<div class="st-day-guide-example">'+glyph(m)+'<span>'+esc(label)+'</span></div>').join("")+'</div>');
     legend(glyph(mark()),"Пустой день","В этот день ещё ничего не отмечено.");
-    legend(glyph(mark(0,null,[false,true,false,false,false])),"Центральная точка","В этот день была хотя бы одна отметка или взаимодействие со сквишем.");
-    legend(glyph(mark(0,5,[true,true,true,true,true])),"Точки вокруг","Настроение, состояния, события, заметка и измерение пульса с биосквишем.");
-    legend(glyph(mark(30,5,[true,true,false,false,false])),"Орбиты сквиша","Одна полная минута игры — одна орбита. Чем больше времени со сквишами, тем насыщеннее рисунок.");
+    legend(glyph(mark(0,null,[false,true,false,false,false])),"Центральная точка","Первая заполненная категория зажигает центральную точку. Одна категория — одна точка.");
+    legend(glyph(mark(1,5,[true,true,true,true,true])),"Точки вокруг","Каждая следующая заполненная категория зажигает ещё одну точку. Всего шесть: настроение, состояния, события, заметки, игра со сквишем и биосквиш. Точки показывают количество категорий, а не их тип.");
+    legend(glyph(mark(30,5,[true,true,false,false,false])),"Орбиты сквиша","Одна полная минута игры — одна орбита. Учитывается и свободная игра, и время со сквишами в сессии. Свободная игра не увеличивает число исследовательских сессий.");
     rule();section("Цвет твоего дня",'<p>Цвет отпечатка зависит от выбранного настроения. Если настроение не отмечено, рисунок остаётся белым.</p>');
     const colors=document.createElement("div");colors.className="st-day-guide-colors";body.append(colors);
     let mood=5,minutes=30,flags=[true,true,false,true,false];
@@ -726,7 +734,7 @@
     const timeText=r.ms===0?"0 мин":r.ms<60000?"<1 мин":Math.floor(r.ms/60000)+" мин";
     const stats=document.createElement("div");stats.className="st-day-counter";stats.setAttribute("aria-label","Счётчики выбранного дня");
     const count=journalItems(d,r).filter(x=>["state","mood","event"].includes(x.kind)).length;
-    for(const [icon,value,label] of [["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M10 8l6 4-6 4z",r.sessions.length,"Сессии"],["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M12 6v6l4 2",timeText,"Со сквишами"],["M5 12l4 4 10-10",count,"Отметки"]]){const cell=document.createElement("div");cell.className="st-day-counter-cell";cell.innerHTML='<div>'+dayIcon(icon)+'<b>'+esc(String(value))+'</b></div><span>'+esc(label)+'</span>';stats.append(cell)}b.append(stats);
+    for(const [icon,value,label] of [["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M10 8l6 4-6 4z",r.sessions.filter(s=>!isFreeExploration(s)).length,"Сессии"],["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M12 6v6l4 2",timeText,"Со сквишами"],["M5 12l4 4 10-10",count,"Отметки"]]){const cell=document.createElement("div");cell.className="st-day-counter-cell";cell.innerHTML='<div>'+dayIcon(icon)+'<b>'+esc(String(value))+'</b></div><span>'+esc(label)+'</span>';stats.append(cell)}b.append(stats);
     const real=(C.pulse?.realHeartRates?.(d.physio?.samples)||[]),latestSession=r.sessions.slice().sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt)).find(x=>real.some(p=>p.sessionId===x.id));
     if(latestSession){const pp=real.filter(p=>p.sessionId===latestSession.id&&Number(p.value)>0).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));if(pp.length>=2)dayButton(b,"Пульс · "+Math.round(pp[0].value)+" → "+Math.round(pp.at(-1).value)+" BPM","Посмотреть сессию",()=>showSessionDetail(latestSession.id))}
     const timeline=daySection(b,"Журнал дня"),items=journalItems(d,r);
