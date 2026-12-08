@@ -412,7 +412,7 @@
     .st-day-note-toggle-icon svg{width:21px;height:21px}
     .st-day-note-cards{display:grid;gap:8px;min-width:0}
     .st-day-note-cards:empty{display:none}
-    .st-day-note-saved{background:#080808;border:1px solid var(--day-accent,#555);border-radius:19px;padding:13px;min-width:0;display:grid;gap:7px}
+    .st-day-note-saved{background:#080808;border:1px solid var(--observation-accent,#555);border-radius:19px;padding:13px;min-width:0;display:grid;gap:7px}
     .st-day-note-saved time{font-size:11px;line-height:1.4;color:#999}
     .st-day-note-saved p{margin:0;color:#fff;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
     .st-journal-note-text{white-space:pre-wrap;overflow-wrap:anywhere;color:#ddd!important;font-size:12px;line-height:1.45}
@@ -539,7 +539,7 @@
     const card=document.createElement("article");card.className="st34-note-card";card.dataset.noteId=String(n.id);
     card.classList.add("st-note-context");
     const mood=noteMood(n);
-    function theme(value){card.style.setProperty("--note-accent",value==null?"#555":dayMoodColor(value));card.style.setProperty("--note-icon",value==null?"#bbb":dayMoodColor(value))}
+    function theme(value){const record=C.getData().notes.find(x=>String(x.id)===String(n.id))||n,dayRow=dayRows(C.getData()).get(localDay(record.observedAt,record.localOffsetMinutes)),context=observationPeriod(dayRow,record,"note"),color=context?dayMoodColor(context.payload.value):value==null?"#555":dayMoodColor(value);card.style.setProperty("--note-accent",color);card.style.setProperty("--note-icon",context||value!=null?color:"#bbb")}
     theme(mood);
     const header=document.createElement("div");header.className="st34-note-header";
     const date=document.createElement("time");date.className="st34-note-date";
@@ -1273,6 +1273,7 @@
     header.sync();
   }
   function showToday(refresh=false){
+    dayScopePrompt?.resolve(null);
     dayZoom?.cleanup(false);
     clearInterval(dayClockTimer);dayClockTimer=0;
     C.setNav("today");const d=C.getData(),s=current(),now=new Date(),today=dayKey(now);
@@ -1281,7 +1282,7 @@
     const footprintStyle=readDayFootprintStyle(),all=dayRows(d),r=all.get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[],ms:0,played:false},isToday=daySelected===today;applyDayMoodTheme(b,dayMoodScore(r,daySelected<today));
     const calendar=document.createElement("section");calendar.className="st-day-calendar";calendar.style.setProperty("--calendar-frame",displayDayFrameColor());calendar.innerHTML='<div class="st-day-month"><span>'+esc(dayDate(daySelected).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"}))+'</span><button type="button" class="st-day-toggle" aria-expanded="'+dayFull+'">'+esc(dayMonth.toLocaleDateString("ru-RU",{month:"long"}))+' '+(dayFull?"⌃":"⌄")+'</button></div>';b.append(calendar);
     const toggle=calendar.querySelector(".st-day-toggle");toggle.onclick=()=>{dayFull=!dayFull;const date=dayDate(daySelected);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);dayRefresh()};
-    function selectDate(k,closeMonth=false){daySelected=k;const date=dayDate(k);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);if(closeMonth)dayFull=false;dayStateEdit=null;dayMoodDraft=null;dayMoodFocus=null;dayPeriodView=null;dayStatePicker=false;dayTagPicker=false;dayRefresh()}
+    function selectDate(k,closeMonth=false){daySelected=k;const date=dayDate(k);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);if(closeMonth)dayFull=false;dayStateEdit=null;dayScopePrompt?.resolve(null);dayMoodDraft=null;dayMoodFocus=null;dayPeriodView=null;dayStatePicker=false;dayTagPicker=false;dayRefresh()}
     const footprintCache=new Map();
     function footprint(k){if(!footprintCache.has(k)){const mark=dayFootprint(all.get(k),k<today);footprintCache.set(k,{...mark,svg:dayFootprintSvg(mark,footprintStyle,dayElapsed(k))})}return footprintCache.get(k)}
     function dateButton(k,withWeekday=false){
@@ -1472,7 +1473,7 @@
       async function saveMood(value,btn){
         if(saving||daySelected!==moodDay)return;saving=true;
         const sourceRect=btn.getBoundingClientRect();
-        await askDayScope(r,b);if(!mood.isConnected||daySelected!==moodDay){saving=false;return}const event=dayRecord("day_mood_v1",{value,confirmed:true,selected:true});
+        const scope=await askDayScope(r,b);if(!scope||!mood.isConnected||daySelected!==moodDay){saving=false;return}const event=dayRecord("day_mood_v1",{value,confirmed:true,selected:true});
         if(!event){saving=false;return}
         dayMoodDraft=null;
         btn.classList.add("chosen");picker.classList.add("committing");
@@ -1510,7 +1511,7 @@
     function custom(parent,placeholder,fn){const form=document.createElement("form");form.className="st-day-custom";const input=document.createElement("input");input.maxLength=80;input.placeholder=placeholder;input.setAttribute("aria-label",placeholder);const btn=document.createElement("button");btn.textContent="Добавить";btn.type="submit";form.append(input,btn);form.onsubmit=e=>{e.preventDefault();const name=input.value.trim();if(name)fn(name)};parent.append(form)}
     if(canWrite)plus(stateBox,dayStatePicker,()=>{dayStatePicker=!dayStatePicker;dayStateEdit=null;dayRefresh()},"Настроить состояния на дашборде");
     const stateGrid=document.createElement("div");stateGrid.className="st-day-split-grid";stateBox.append(stateGrid);
-    async function writeState(st,selected,intensity){if(!canWrite||dayStatePicker)return;await askDayScope(r,b);if(daySelected!==moodDay||!stateBox.isConnected)return;dayRecord("day_state_v1",{symptomId:st.id,label:st.name,selected:true,intensity,action:"add",observation:true});dayStateEdit=null;dayRefresh()}
+    async function writeState(st,selected,intensity){if(!canWrite||dayStatePicker)return;const scope=await askDayScope(r,b);if(!scope||daySelected!==moodDay||!stateBox.isConnected)return;dayRecord("day_state_v1",{symptomId:st.id,label:st.name,selected:true,intensity,action:"add",observation:true});dayStateEdit=null;dayRefresh()}
     for(let start=0;start<states.length;start+=2){
       const row=document.createElement("div");row.className="st-day-split-row";stateGrid.append(row);
       const pair=states.slice(start,start+2);
@@ -1560,7 +1561,7 @@
       if(canWrite?(hidden.has(key)||LEGACY_STATE_EVENT_KEYS.has(key)):!n)continue;
       const btn=document.createElement("button");btn.type="button";btn.disabled=!canWrite||dayTagPicker;btn.classList.toggle("chosen",n>0);btn.setAttribute("aria-label",label+(n?", отметок: "+n:""));btn.title=label+(n?" · отметок: "+n:"");
       const colors=observations.filter(x=>x.key===key).map(x=>observationColor(r,x,"event"));if(colors.length)btn.style.setProperty("--observation-accent",colors.at(-1));btn.innerHTML=dayStateOrbit(path,n,colors)+"<span>"+esc(label)+"</span>";
-      btn.onclick=async()=>{if(!canWrite||dayTagPicker)return;await askDayScope(r,b);if(daySelected!==moodDay||!tagBox.isConnected)return;dayRecord("day_context_v1",{key,label,occurrenceId:C.id("dayevent"),quick:true,selected:true,observedAt:new Date().toISOString()});dayRefresh()};
+      btn.onclick=async()=>{if(!canWrite||dayTagPicker)return;const scope=await askDayScope(r,b);if(!scope||daySelected!==moodDay||!tagBox.isConnected)return;dayRecord("day_context_v1",{key,label,occurrenceId:C.id("dayevent"),quick:true,selected:true,observedAt:new Date().toISOString()});dayRefresh()};
       if(canWrite&&dayTagPicker){const wrap=document.createElement("div");wrap.className="st-day-tag-edit-wrap";const hide=document.createElement("button");hide.type="button";hide.className="st-day-tag-hide";hide.innerHTML=dayIcon("M6 6l12 12 M18 6L6 18");hide.setAttribute("aria-label","Скрыть с дашборда: "+label);hide.onclick=()=>setEventDashboardVisibility(key,label,true);wrap.append(btn,hide);tagGrid.append(wrap)}else tagGrid.append(btn)
     }
     const unlisted=observations.filter(e=>!hidden.has(e.key)&&LEGACY_STATE_EVENT_KEYS.has(e.key));
@@ -1612,7 +1613,15 @@
       // If a note carries additional marks, update the remaining projections
       // after the editor transition without losing the scroll anchor.
       const linked=note.noteMoodV1!=null||(note.stateCheckinIds||[]).length||(note.noteUnratedStatesV1||[]).length||(note.linkedEventsV1||[]).length;
-      if(linked||scopeOf(note)==="day"){b.dataset.noteLinkedRefresh="true"}else{b.dataset.noteLinkedRefresh="true"}
+      if(linked){b.dataset.noteLinkedRefresh="true"}else{
+        const freshMoods=visibleDayMoods(fresh);
+        for(const cell of faces.querySelectorAll(".st-day-mood-cell")){
+          const button=cell.querySelector("button[data-mood-id]"),entry=freshMoods.find(e=>String(e.id)===button?.dataset.moodId);if(!entry)continue;
+          const id=String(entry.id),count=dayStateObservations(fresh).filter(x=>periodMatches(fresh,x,"state",id)).length+dayEventObservations(fresh).filter(x=>periodMatches(fresh,x,"event",id)).length+fresh.notes.filter(x=>periodMatches(fresh,x,"note",id)).length;
+          cell.querySelector(".st-day-mood-observation-dots")?.remove();if(count)cell.insertAdjacentHTML("beforeend",periodDots(count,dayMoodColor(entry.payload.value)));
+          button.setAttribute("aria-label",DAY_MOOD_NAMES[entry.payload.value-1]+", "+(scopeOf(entry)==="day"?"За весь день":timeOf(entry))+", отметок: "+count);
+        }
+      }
 
     };
   }
@@ -1708,7 +1717,7 @@
       e.preventDefault();const text=field.value.trim();if(!text){C.inlineStatus(form,"Напиши текст заметки.");return}
       submit.disabled=true;
       const d=C.getData();
-      if(!note){const scope=origin==="day"?await askDayScope(dayRows(d).get(daySelected),document.querySelector("#st34Layer #stBody")):"moment";if(!form.isConnected){submit.disabled=false;return}const now=new Date().toISOString();note=C.createNoteRecord({text,observedAt:now,updatedAt:now,timeScopeV1:scope,noteOriginV1:origin,sessionId:C.getActiveSession()?.id||null});if(origin==="day")note.noteContextV1=captureDayNoteContext(d,note);else if(getContext)note.noteContextV1=getContext();if(allowStates&&draftMood!==null){note.noteMoodV1=draftMood;note.noteMoodAtV1=now;note.noteMoodOffsetV1=note.localOffsetMinutes;}}
+      if(!note){const scope=origin==="day"?await askDayScope(dayRows(d).get(daySelected),document.querySelector("#st34Layer #stBody")):"moment";if(!scope||!form.isConnected){submit.disabled=false;return}const now=new Date().toISOString();note=C.createNoteRecord({text,observedAt:now,updatedAt:now,timeScopeV1:scope,noteOriginV1:origin,sessionId:C.getActiveSession()?.id||null});if(origin==="day")note.noteContextV1=captureDayNoteContext(d,note);else if(getContext)note.noteContextV1=getContext();if(allowStates&&draftMood!==null){note.noteMoodV1=draftMood;note.noteMoodAtV1=now;note.noteMoodOffsetV1=note.localOffsetMinutes;}}
       else{note.text=text;note.updatedAt=new Date().toISOString()}
       if(!C.storeNoteRecord(note)){C.inlineStatus(form,"Заметка была изменена или удалена в другом окне.","error");submit.disabled=false;return}
       if(allowStates){for(const choice of draftStates.values())attachNoteMark(note,choice);if(draftEvents.length||note.linkedEventsV1)applyLinkedEvents(note,draftEvents)}

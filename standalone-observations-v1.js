@@ -31,8 +31,8 @@
         else if(p.replacesEventId)removed.add(String(p.replacesEventId));
       }else latest.set(p.day+"|"+p.symptomId,e);
     }
-    const notesById=new Map((d.notes||[]).map(n=>[String(n.id),n]));
-    const rows=[...(d.checkins||[]).map(x=>({...x,timeScopeV1:observationScope(notesById.get(String(x.noteId))||x)})),...noteUnratedCheckins(d)].filter(x=>!replaced.has(String(x.id))||["pre","post"].includes(x.phase));
+    const notesById=new Map((d.notes||[]).map(n=>[String(n.id),n])),notesByCheck=new Map((d.notes||[]).flatMap(n=>(n.stateCheckinIds||[]).map(id=>[String(id),n])));
+    const rows=[...(d.checkins||[]).map(x=>{const n=notesById.get(String(x.noteId))||notesByCheck.get(String(x.id));return n&&observationScope(n)==="day"?{...x,timeScopeV1:"day"}:x}),...noteUnratedCheckins(d)].filter(x=>!replaced.has(String(x.id))||["pre","post"].includes(x.phase));
     if(includeDayEvents)for(const e of [...latest.values(),...observations.values()]){
       const p=e.payload;if(p.selected!==true||removed.has(String(e.id)))continue;
       rows.push({id:e.id,symptomId:p.symptomId,label:p.label,sessionId:null,phase:"standalone",intensity:Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,observedAt:e.wallAt,localOffsetMinutes:p.localOffsetMinutes,day:p.day,timeScopeV1:observationScope(e),source:"day",event:e})
