@@ -10,7 +10,7 @@ import {pulseHtml,behaviorHtml} from './pulse-ui.mjs?v=1.4.0';
 import {accessLink,accessStorage,accessError} from './access.mjs?v=1.4.9';
 import {inviteState} from './invites.mjs?v=1.4.0';
 import {resolveRecipe} from './recipe.mjs?v=1.1.2';
-import {sliceData,median,num,time,exactSnapshot,VERSION} from './model.mjs?v=1.4.0';
+import {sliceData,median,num,time,exactSnapshot,VERSION} from './model.mjs?v=20261208-observations-43';
 import {patterns,draw,exactPattern,rendererVersion,configKey} from './renderer.mjs?v=1.2.0-spiral-snakes-20261021';
 import {mountReplay,patternName,setPatternNames,eventName,parameterName,COVERAGE,clock} from './replay.mjs?v=1.4.0';
 
@@ -218,7 +218,7 @@ function connectionHistory(physio,notes,checks){const groups=new Map();for(const
 function participantDayHistory(id){
   const events=(data.archiveEvents||[]).filter(e=>e.participantId===id&&e.id&&["day_mood_v1","day_context_v1","day_state_v1"].includes(e.type));
   const unique=new Map();for(const e of events)unique.set(e.id,e);
-  const scope={notes:data.notes.filter(x=>x.participantId===id).map(x=>({...x,id:x.originalId||x.id})),sessions:data.sessions.filter(x=>x.participantId===id).map(x=>({...x,id:x.originalId||x.id})),symptoms:data.symptoms.filter(x=>x.participantId===id),checkins:data.checkins.filter(x=>x.participantId===id),events:[...unique.values()]};
+  const scope={notes:data.notes.filter(x=>x.participantId===id).map(x=>({...x,id:x.originalId||x.id})),sessions:data.sessions.filter(x=>x.participantId===id).map(x=>({...x,id:x.originalId||x.id})),symptoms:data.symptoms.filter(x=>x.participantId===id),checkins:data.checkins.filter(x=>x.participantId===id&&x.source!=='day'),events:[...unique.values()]};
   const dayOf=(at,offset)=>Number.isFinite(Date.parse(at))?(Number.isFinite(offset)?new Date(Date.parse(at)+offset*60000).toISOString().slice(0,10):new Date(at).toISOString().slice(0,10)+" UTC"):"—";
   const projected=[];
   for(const m of globalThis.SetkaObservationsV1.moodObservations(scope))projected.push({id:m.id,type:"day_mood_v1",wallAt:m.observedAt,payload:{day:dayOf(m.observedAt,m.localOffsetMinutes),selected:true,confirmed:true,value:m.value,projection:m.source,phase:m.phase}});

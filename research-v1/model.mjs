@@ -1,4 +1,5 @@
 import './setka-cycle-contract-v1.js';
+import '../standalone-observations-v1.js?v=20261208-observations-43';
 const cycleContract=globalThis.SETKA_ALMA_CYCLE_CONTRACT_V1;
 import {isRealPhysio,physioKind} from './physiology.mjs';
 // Shared, pure data contract. The server supplies rows; this module never makes up rows.
@@ -127,6 +128,11 @@ export function buildData(raw, sources=[], now=new Date().toISOString()) {
   for(const x of ARRAY(raw.deviceFavorites)){const id=participantForDevice(x.device_id);if(canonicalFavoriteAccounts.has(id))continue;favorites.push({id:`${id}::${x.config_key}`,participantId:id,current:false,source:'legacy-device',patternId:x.pattern_id,configKey:x.config_key,config:x.config,savedAt:x.saved_at});}
   for(const x of ARRAY(raw.legacyNotes))notes.push({...x,id:`legacy:${x.participant_id}::${x.id}`,originalId:x.id,participantId:`legacy:${x.participant_id}`,sessionId:x.session_id?`legacy:${x.participant_id}::${x.session_id}`:null,current:false,source:'legacy-research',text:x.note_text,observedAt:x.observed_at,snapshot:exactSnapshot({...x,patternId:x.pattern_id,patternVersion:x.pattern_version,frame:x.preview_frame})});
   const ds=unique(sessions,x=>x.id),es=unique(exposures,x=>x.id),fs=unique(favorites,x=>`${x.participantId}|${x.configKey||x.id}`),ns=unique(notes,x=>x.id).filter(n=>!deletedNoteKeys.has(n.id));
+  const projectedChecks=[];
+  for(const p of participants.values()){
+    const scopedChecks=unique(checkins.filter(x=>x.participantId===p.id),x=>x.id), scopedEvents=unique(archiveEvents.filter(x=>x.participantId===p.id),x=>x.id);
+    for(const x of globalThis.SetkaObservationsV1.stateObservations({checkins:scopedChecks,events:scopedEvents}))projectedChecks.push({...x,participantId:p.id,current:p.current,source:x.source||'archive'});
+  }
   const visits=ARRAY(raw.visits).map(x=>({...x,id:`visit:${x.device_id}:${x.visit_id}`,participantId:participantForDevice(x.device_id),startedAt:x.started_at,endedAt:x.ended_at,lastAt:x.last_seen_at,current:false,source:'legacy-visit'}));
   const digests=ARRAY(raw.digests).map(x=>({...x,id:`replay:${x.device_id}:${x.replay_key}`,participantId:participantForDevice(x.device_id),source:'legacy-digest',current:false}));
   for(const p of participants.values()){
@@ -146,7 +152,7 @@ export function buildData(raw, sources=[], now=new Date().toISOString()) {
   return {version:VERSION,projectId:'gfchgaphzhxufwdhrcis',updatedAt:now,sources,
     participants:[...participants.values()],sessions:ds,exposures:es,favorites:fs,notes:ns,visits,digests,
     activityIntervals:unique(activityIntervals,x=>`${x.participantId}:${x.id}`),patternCatalog:ARRAY(raw.patternCatalog),patternNameHistory:ARRAY(raw.patternNameHistory),issuedInvites:ARRAY(raw.issuedInvites),inviteBatches:ARRAY(raw.inviteBatches),
-    symptoms:unique(symptoms,x=>`${x.participantId}:${x.id}`),checkins:unique(checkins,x=>`${x.participantId}:${x.id}`),physio:unique(physio.filter(isRealPhysio),x=>`${x.participantId}:${x.id||x.observedAt}`),excludedSimulatedPhysio:physio.filter(x=>physioKind(x)==='simulated').length,excludedUnverifiedPhysio:physio.filter(x=>['unverified','invalid'].includes(physioKind(x))).length,invites:unique(invites,x=>`${x.participantId}:${x.id}`),archiveEvents,
+    symptoms:unique(symptoms,x=>`${x.participantId}:${x.id}`),checkins:unique(projectedChecks,x=>`${x.participantId}:${x.id}`),physio:unique(physio.filter(isRealPhysio),x=>`${x.participantId}:${x.id||x.observedAt}`),excludedSimulatedPhysio:physio.filter(x=>physioKind(x)==='simulated').length,excludedUnverifiedPhysio:physio.filter(x=>['unverified','invalid'].includes(physioKind(x))).length,invites:unique(invites,x=>`${x.participantId}:${x.id}`),archiveEvents,
     communityMetrics:raw.serviceMetrics?.[0]||null,patternMetrics:ARRAY(raw.patternMetrics),configMetrics:ARRAY(raw.configMetrics),
     experiments:ARRAY(raw.experiments),experimentRevisions:ARRAY(raw.experimentRevisions),contributions:ARRAY(raw.contributions),consents:ARRAY(raw.consents),diagnostics:ARRAY(raw.diagnostics),publicNotes:ARRAY(raw.publicNotes),
     warnings:[{code:'guest-local-only',message:'Гостевые личные архивы могут сохраняться в облаке, но их содержимое не является исследовательской телеметрией и не включено в показатели использования без отдельного основания.'},{code:'identity',message:'Исторические гостевые устройства не объединены в людей. Число устройств не равно числу людей.'},...sources.filter(s=>!s.ok||s.truncated).map(s=>({code:'source-incomplete',message:`Источник «${s.label}» ${s.truncated?'загружен не полностью':'недоступен'}.`}))]};
