@@ -249,6 +249,15 @@
     .st34-note-card{position:relative;border:1px solid rgba(255,255,255,.16);border-radius:24px;background:#090909;padding:17px;margin:12px 0;overflow:hidden}
     .st34-note-text{font-size:20px;line-height:1.28;color:#fff;margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
     .st-note-editor-inline{display:grid;gap:10px;margin:0 0 24px}
+    .st-day-note-slot{display:grid;gap:7px;min-width:0}
+    .st-day-note-slot>.st-day-action{display:flex;align-items:center;gap:10px;justify-content:space-between}
+    .st-day-note-toggle-icon{display:grid!important;place-items:center;flex:none;width:22px;height:22px;margin:0!important;color:#aaa!important}
+    .st-day-note-toggle-icon svg{width:16px;height:16px}
+    .st-day-note-slot>.st-day-note-panel{background:#151517;border:1px solid #29292b;border-radius:19px;padding:13px;min-width:0}
+    .st-day-note-panel[hidden]{display:none!important}
+    .st-day-note-panel .st-note-editor-inline{margin:0;min-width:0}
+    .st-day-note-panel .st-note-editor-inline textarea{scroll-margin-block:12px}
+
     .st-note-editor-inline label{font-size:12px;color:rgba(255,255,255,.64)}
     .st-note-editor-inline textarea{min-height:106px;width:100%;box-sizing:border-box;resize:vertical}
     .st-note-editor-inline .st-row>.st-primary{width:100%;min-height:44px}
@@ -717,7 +726,7 @@
   function showToday(refresh=false){
     C.setNav("today");const d=C.getData(),s=current(),now=new Date(),today=dayKey(now);
     if(!daySelected)daySelected=today;if(!dayMonth)dayMonth=new Date(now.getFullYear(),now.getMonth(),1);
-    const existing=refresh===true?document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)"):null,b=existing||C.screen("Сегодня","","SETKA",C.showPatterns);if(existing)b.replaceChildren();b.classList.add("st-day-page");mountTodayInfo();
+    const existing=refresh===true?document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)"):null,b=existing||C.screen("Сегодня","","SETKA",C.showPatterns);const retainedNote=existing?.querySelector(".st-day-note-panel");if(existing)b.replaceChildren();b.classList.add("st-day-page");mountTodayInfo();
     const footprintStyle=readDayFootprintStyle(),all=dayRows(d),r=all.get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[],ms:0,played:false},isToday=daySelected===today;applyDayMoodTheme(b,lastDayMood(r));
     const calendar=document.createElement("section");calendar.className="st-day-calendar";calendar.innerHTML='<div class="st-day-month"><span>'+esc(dayDate(daySelected).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"}))+'</span><button type="button" class="st-day-toggle" aria-expanded="'+dayFull+'">'+esc(dayMonth.toLocaleDateString("ru-RU",{month:"long"}))+' '+(dayFull?"⌃":"⌄")+'</button></div>';b.append(calendar);
     const toggle=calendar.querySelector(".st-day-toggle");toggle.onclick=()=>{dayFull=!dayFull;const date=dayDate(daySelected);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);dayRefresh()};
@@ -863,7 +872,7 @@
     for(const [key,label,path] of tags.values()){if(isToday?(hidden.has(key)||LEGACY_STATE_EVENT_KEYS.has(key)):selected.get(key)!==true)continue;const btn=document.createElement("button");btn.type="button";btn.disabled=!isToday;btn.classList.toggle("chosen",selected.get(key)===true);btn.setAttribute("aria-pressed",String(selected.get(key)===true));btn.innerHTML=dayIcon(path)+"<span>"+esc(label)+"</span>";btn.onclick=()=>{dayRecord("day_context_v1",{key,label,selected:selected.get(key)!==true});dayRefresh()};tagGrid.append(btn)}
     if(!isToday&&!tagGrid.children.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="События не отмечены.";tagBox.append(p)}
     if(isToday&&dayTagPicker){const picker=document.createElement("div");picker.className="st-day-inline";picker.innerHTML='<b>Мои события</b><span>Добавляй или скрывай кнопки. Это не отметка дня.</span><div class="st-day-quick"></div>';tagBox.append(picker);const catalogWrite=(key,label,hide)=>{C.recordEvent("day_context_catalog_v1",{key,label,hidden:hide},false);window.dispatchEvent(new Event("setka:v34-sync-request"));dayRefresh()};for(const [key,label] of tags.values())chip(picker.querySelector(".st-day-quick"),(hidden.has(key)?"+ ":"− ")+label,()=>catalogWrite(key,label,!hidden.has(key)));custom(picker,"Своё событие",name=>{if(/^стресс$/i.test(name.trim())){const p=document.createElement("p");p.className="st-day-small";p.textContent="Стресс можно добавить в «Мои состояния».";picker.append(p);return}const existing=[...tags.values()].find(x=>x[1].toLowerCase()===name.toLowerCase());catalogWrite(existing?.[0]||C.id("daytag"),name,false)})}
-    if(isToday)dayButton(b,"Что хочется сохранить?","Текстовая или голосовая заметка",()=>C.showNotes());else dayButton(b,"Заметки этого дня","Текстовые и голосовые записи",()=>{journalFilter="note";journalLimit=30;showDayJournal(false)});
+    if(isToday)mountTodayNoteEditor(b,retainedNote);else dayButton(b,"Заметки этого дня","Текстовые и голосовые записи",()=>{journalFilter="note";journalLimit=30;showDayJournal(false)});
     const timeText=r.ms===0?"0 мин":r.ms<60000?"<1 мин":Math.floor(r.ms/60000)+" мин";
     const stats=document.createElement("div");stats.className="st-day-counter";stats.setAttribute("aria-label","Счётчики выбранного дня");
     const count=journalItems(d,r).filter(x=>["state","mood","event"].includes(x.kind)).length;
@@ -901,14 +910,15 @@
     for(const n of notes)renderNoteCard(list,n);
   }
 
-  function showNotes(){
-    C.setNav("notes");
-    const b=C.screen("Заметки","","МОЯ ПАМЯТЬ",showMe);
+  // Both Notes and Today mount this exact editor and use the same note record/save path.
+  function mountNoteEditor(parent,{onSaved=()=>{},id="stPlainNoteText"}={}){
     const form=document.createElement("form");form.className="st-note-editor st-note-editor-inline";
     form.innerHTML='<label for="stPlainNoteText">Новая заметка</label><textarea id="stPlainNoteText" class="st-textarea" placeholder="Что хочется записать?" required maxlength="5000"></textarea><div class="st-row"><button type="submit" class="st-primary">Сохранить заметку</button></div>';
-    b.appendChild(form);let note=null;
+    form.querySelector("label").htmlFor=id;form.querySelector("textarea").id=id;
+    parent.appendChild(form);let note=null;
     const field=form.querySelector("textarea"),submit=form.querySelector('[type="submit"]');
-    window.SetkaNoteDictationV1?.attach(field,submit);
+    const dictation=window.SetkaNoteDictationV1?.attach(field,submit);
+    form.stopDictation=()=>dictation?.stop(true);
     const draftStates=new Map(),draftChips=document.createElement("div");draftChips.className="st34-note-state-chips";
     const drawDraft=()=>{draftChips.replaceChildren();for(const [key,choice] of draftStates){const chip=C.noteStateChip(choice.name,choice.intensity),remove=document.createElement("button");remove.type="button";remove.setAttribute("aria-label","Убрать "+choice.name);remove.textContent="×";remove.onclick=()=>{if(note)return;draftStates.delete(key);drawDraft()};chip.appendChild(remove);draftChips.appendChild(chip)}};
     const actions=form.querySelector(".st-row");form.insertBefore(draftChips,actions);
@@ -928,10 +938,30 @@
         const id=note.id;note=null;delete form.dataset.pendingNoteId;draftStates.clear();drawDraft();field.value="";field.blur();
         C.recordEvent("note_create",{noteId:id,noteType:"text",patternId:null,state:null},false);
         C.inlineStatus(form,"Заметка сохранена.");
-        refreshNotesFeed();
+        if(form.isConnected)onSaved(id);
       }else C.inlineStatus(form,"Пока не удалось сохранить заметку на устройстве. Текст остаётся здесь; попробуй сохранить ещё раз.","error");
       submit.disabled=false;
     };
+    return form;
+  }
+  function mountTodayNoteEditor(parent,retained){
+    const slot=document.createElement("div");slot.className="st-day-note-slot";parent.append(slot);
+    const panel=retained||document.createElement("div");panel.className="st-day-note-panel";panel.id="stTodayNotePanel";
+    if(!retained)panel.hidden=true;
+    const toggle=dayButton(slot,"Добавить заметку","",()=>{
+      if(!panel.hidden){if(panel.querySelector("form")?.dataset.pendingNoteId)return;panel.querySelector("form")?.stopDictation?.();panel.hidden=true}
+      else{panel.hidden=false;if(!panel.querySelector("form"))mountNoteEditor(panel,{id:"stTodayNoteText",onSaved:()=>{if(daySelected===dayKey(new Date()))dayRefresh()}})}
+      paint();
+    });
+    const empty=toggle.querySelector("span");empty?.remove();
+    const arrow=document.createElement("span");arrow.className="st-day-note-toggle-icon";toggle.append(arrow);toggle.setAttribute("aria-controls",panel.id);slot.append(panel);
+    function paint(){toggle.setAttribute("aria-expanded",String(!panel.hidden));arrow.innerHTML=dayIcon(panel.hidden?"M6 9l6 6 6-6":"M6 15l6-6 6 6")}
+    paint();
+  }
+  function showNotes(){
+    C.setNav("notes");
+    const b=C.screen("Заметки","","МОЯ ПАМЯТЬ",showMe);
+    mountNoteEditor(b,{onSaved:refreshNotesFeed});
     const heading=document.createElement("h3");heading.className="st-notes-feed-heading";heading.textContent="История заметок";b.appendChild(heading);
     const list=document.createElement("div");list.id="stNotesFeed";list.className="st-notes-list";list.setAttribute("role","feed");list.setAttribute("aria-label","История заметок от новых к старым");b.appendChild(list);
     refreshNotesFeed();
@@ -1067,7 +1097,12 @@
     // Do not discard drafts if an account refresh finishes while the user is typing.
     if(title==="Заметки")refreshNotesFeed();
     else if(title==="Я")showMe();
-    else if(title==="Сегодня")dayRefresh();
+    else if(title==="Сегодня"){
+      // Do not interrupt an active keyboard, dictation or in-flight note save on archive hydration.
+      const form=layer.querySelector(".st-day-note-panel:not([hidden]) form");
+      if(form&&(form.contains(document.activeElement)||form.dataset.pendingNoteId||form.querySelector(".st-note-mic:not([data-phase=idle])")))return;
+      dayRefresh();
+    }
     else if(title==="Журнал дня")showDayJournal(false);
   });
   C.showNotes=showNotes;
