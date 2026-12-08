@@ -1286,7 +1286,7 @@
         dayMoodDraft=null;
         btn.classList.add("chosen");picker.classList.add("committing");
         for(const choice of choices.querySelectorAll("button"))choice.disabled=true;
-        if(firstMood)window.SETKA_MOOD_SQUISH?.update(choices,value,{live:true,day:moodDay,activeId:null});
+        if(firstMood){btn.dataset.moodId=String(event.id);window.SETKA_MOOD_SQUISH?.update(choices,value,{live:true,day:moodDay,activeId:event.id})}
         const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
         if(!reduced)await new Promise(resolve=>setTimeout(resolve,180));
         if(daySelected===moodDay&&mood.isConnected){
