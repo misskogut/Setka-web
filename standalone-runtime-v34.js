@@ -34,7 +34,7 @@
   try{visitId=sessionStorage.getItem("setka-v35:visit-id")||makeId("visit");sessionStorage.setItem("setka-v35:visit-id",visitId)}catch(_){visitId=makeId("visit")}
   let current=null,freePlay=null;
   const gapLimit=()=>window.SetkaObservationsV1?.FREE_PLAY_GAP_MS??120000;
-  function freePeriodId(now,sessionId){if(sessionId){freePlay=null;return null}if(!freePlay||now-freePlay.lastAt>gapLimit())freePlay={id:makeId("play"),lastAt:now};freePlay.lastAt=now;return freePlay.id}
+  function freePeriodId(now,sessionId){if(sessionId){freePlay=null;return null}const owner=window.SetkaDataScopeV1?.key?.("play-period")||"play-period";if(!freePlay||freePlay.owner!==owner||now-freePlay.lastAt>gapLimit())freePlay={id:makeId("play"),owner,lastAt:now};freePlay.lastAt=now;return freePlay.id}
   const ensureExposures=()=>{const d=C.getData();if(!Array.isArray(d.patternExposures))d.patternExposures=[];return d.patternExposures};
   const activeSession=()=>C.getActiveSession?.()||null;
   const contextOf=s=>{

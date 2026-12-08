@@ -2163,7 +2163,8 @@
     }
     if(sessions.length>=2)action(b,"Мои наблюдения","Какие запросы, состояния и паттерны повторяются",showInsights);
     else action(b,"Мои наблюдения","Появятся после нескольких сессий",showInsights);
-    action(b,"История сессий",phase==="loading"&&!sessions.length?"Загружаем из аккаунта…":`${sessions.length} ${sessions.length===1?"сессия":"сессий"}`,showSessions);
+    const freeCount=window.SetkaObservationsV1.visiblePlayPeriods(window.SetkaObservationsV1.freePlayPeriods(d.patternExposures||[])).length;
+    action(b,"История сессий",phase==="loading"&&!sessions.length&&!freeCount?"Загружаем из аккаунта…":`${sessions.length} сессий${freeCount?" · "+freeCount+" периодов свободной игры":""}`,showSessions);
     action(b,"Заметки",phase==="loading"&&!d.notes.length?"Загружаем из аккаунта…":`${d.notes.length} сохранено`,showNotes);
     action(b,"Пульс","Дополнительные наблюдения с совместимого датчика",showPulse);
     action(b,"Очистить мою историю","Удалить данные этой копии с устройства",resetLocal);
