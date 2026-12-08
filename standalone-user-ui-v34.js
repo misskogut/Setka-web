@@ -1178,7 +1178,8 @@
         track.style.setProperty("--calendar-dot","34px");track.style.setProperty("--calendar-focus",centerShape.ring+"px");track.style.setProperty("--calendar-slot",centerShape.slot+"px");track.style.setProperty("--calendar-half-slot",centerShape.slot/2+"px");
         for(const [i,btn] of nodes){
           const dist=i-position,g=geometry(w,dist);
-          btn.style.setProperty("--day-x",g.x+"px");btn.style.setProperty("--day-hit-width",Math.max(22,g.diameter)+"px");btn.style.setProperty("--day-visible",Math.abs(dist)>3.49?"hidden":"visible");
+          btn.style.setProperty("--day-x",g.x+"px");btn.style.setProperty("--day-hit-width",Math.max(22,g.diameter)+"px");// Keep both edge dates mounted and let the symmetric viewport clip their actual geometry.
+          btn.style.setProperty("--day-visible","visible");
           btn.style.setProperty("--day-scale",String(g.diameter/34));
           btn.style.setProperty("--day-number-scale",String(g.dateScale));
           btn.style.setProperty("--day-emphasis",String(g.emphasis));btn.style.setProperty("--day-z",String(Math.round(g.emphasis*10)));
