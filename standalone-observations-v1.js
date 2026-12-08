@@ -133,5 +133,13 @@
     }
     return out;
   }
-  root.SetkaObservationsV1=Object.freeze({minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
+  function dayCarouselGeometry(cellWidth,distance){
+    const w=Math.max(1,Number(cellWidth)||1),d=Math.max(0,Math.abs(Number(distance)||0));
+    const center=Math.min(76,w*1.10),near=Math.min(42,w*.62),far=Math.min(29,w*.43),ring=center+14;
+    const ease=t=>t*t*(3-2*t),mix=(a,b,t)=>a+(b-a)*ease(t);
+    const diameter=d<=1?mix(center,near,d):mix(near,far,Math.min(1,d-1));
+    const dateScale=d<=1?mix(1.45,.96,d):mix(.96,.74,Math.min(1,d-1));
+    return {diameter,dateScale,ring,slot:Math.max(88,ring+10),emphasis:ease(Math.max(0,1-d))};
+  }
+  root.SetkaObservationsV1=Object.freeze({dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
 })(globalThis);
