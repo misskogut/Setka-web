@@ -122,5 +122,5 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else
 window.addEventListener("setka:overlay-visibility",e=>{if(e.detail?.visible===false)stop();else wake()});
 window.addEventListener("scroll",()=>{if(!observer)wake()},{passive:true,capture:true});
 reduceMotion?.addEventListener?.("change",()=>{if(reduceMotion.matches){stop();draw(activeButton())}else wake()});
-window.SETKA_MOOD_SQUISH=Object.freeze({update,getInfo:()=>({active:!!loop,selected,liveKey,meshBuilds,liveBuilds,sharedGeometry:mesh.geometry,material:mesh.material,staticPoseCached:!!rest,previewPixels:SIZE*SIZE,steps:STEPS,liveFrameMs:FRAME_MS,renderers:gl?1:0,blocked})});
+window.SETKA_MOOD_SQUISH=Object.freeze({update,staticFace(value){if(![1,2,3,4,5].includes(value)||!setup())return null;const canvas=makeCanvas(),ctx=canvas.getContext('2d');ctx.drawImage(rest,0,0);face(ctx,value,false);return canvas},getInfo:()=>({active:!!loop,selected,liveKey,meshBuilds,liveBuilds,sharedGeometry:mesh.geometry,material:mesh.material,staticPoseCached:!!rest,previewPixels:SIZE*SIZE,steps:STEPS,liveFrameMs:FRAME_MS,renderers:gl?1:0,blocked})});
 })();
