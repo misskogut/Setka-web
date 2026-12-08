@@ -42,6 +42,8 @@ try{
   const daySettings=page.getByRole('dialog',{name:'Настройки сквиша дня'});await daySettings.waitFor();
   assert.equal(await daySettings.locator('.st-day-guide-colors,.st-day-guide-flags').count(),0);
   const preview=daySettings.locator('.st-day-guide-demo');const originalOrbits=await preview.locator('.st-footprint-layer').evaluateAll(els=>els.map(e=>e.outerHTML));const originalDots=await preview.locator('.st-day-mark-lit').evaluateAll(els=>els.map(e=>e.outerHTML));
+  await preview.locator('[data-demo-body-host] svg').evaluate(el=>{el.dataset.testIdentity='fixed'});const beforeColors=await preview.locator('[data-demo-body-host] .st-footprint-layer ellipse').evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke));assert.ok(new Set(beforeColors).size>1);
+  for(const minute of ['0','180','1080','1440']){await daySettings.getByRole('slider',{name:'Время дня в примере'}).fill(minute);assert.equal(await preview.locator('[data-demo-body-host] svg').getAttribute('data-test-identity'),'fixed');assert.deepEqual(await preview.locator('[data-demo-body-host] .st-footprint-layer ellipse').evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke)),beforeColors);}
   await daySettings.getByRole('slider',{name:'Время дня в примере'}).fill('180');
   assert.deepEqual(await preview.locator('.st-footprint-layer').evaluateAll(els=>els.map(e=>e.outerHTML)),originalOrbits);
   assert.deepEqual(await preview.locator('.st-day-mark-lit').evaluateAll(els=>els.map(e=>e.outerHTML)),originalDots);

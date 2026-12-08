@@ -67,7 +67,7 @@
     .st-day-page .st-day-carousel{width:calc(100% + 20px);margin-inline:-10px;padding:0 0 9px;min-width:0;--calendar-dot:34px;--calendar-focus:64px}
     .st-day-carousel-viewport{position:relative;padding:4px 0 5px;overflow:hidden}
     .st-day-carousel-center{position:absolute;z-index:3;top:calc(24px + var(--calendar-half-slot,46px));left:50%;width:var(--calendar-focus);aspect-ratio:1;border:1.5px solid var(--calendar-frame,#d6e2ed);box-sizing:border-box;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
-    .st-day-carousel-lane .st-day-date{flex:0 0 7.692307692%;width:7.692307692%;grid-template-rows:15px var(--calendar-slot,92px) 27px;gap:5px;position:relative;z-index:var(--day-z,0)}
+    .st-day-carousel-lane{position:relative;width:100%;height:calc(var(--calendar-slot,92px) + 52px);transform:none!important;display:block;will-change:auto}.st-day-carousel-lane .st-day-date{position:absolute;top:0;left:50%;width:var(--day-hit-width,34px);grid-template-rows:15px var(--calendar-slot,92px) 27px;gap:5px;transform:translate3d(calc(-50% + var(--day-x,0px)),0,0);z-index:var(--day-z,0);visibility:var(--day-visible,visible)}
     .st-day-carousel-lane .st-day-orbit-slot{height:var(--calendar-slot,92px)}
     .st-day-carousel-lane .st-day-date-number{transform:scale(var(--day-number-scale,1));transform-origin:center;font-weight:500}
     .st-day-page .st-day-carousel-lane .st-day-date.has-footprint .st-day-orbit svg{filter:brightness(calc(1 + .32*var(--day-emphasis,0)))}
@@ -92,7 +92,7 @@
     .st-day-guide-style>span:last-child{min-height:12px;overflow-wrap:anywhere}
     .st-day-guide-save{width:100%;border:0!important;background:#fafafa!important;border-radius:22px;padding:12px;color:#111!important;font-weight:650;min-height:44px}.st-day-guide-save:disabled{opacity:.7}
     .st-day-guide-save-status{font-size:11px;color:#999;text-align:center}
-    .st-day-guide-demo .st-day-guide-glyph{background:#080808;outline:none;margin:6px}
+    .st-day-guide-demo .st-day-guide-glyph{background:#080808;outline:none;margin:6px;position:relative}.st-day-guide-demo .st-day-guide-glyph>svg{position:absolute;inset:0;width:100%;height:100%}.st-day-guide-demo [data-demo-body-host],.st-day-guide-demo [data-demo-clock-host]{position:absolute;inset:0;pointer-events:none}.st-day-guide-demo [data-demo-body-host] svg{width:100%;height:100%;display:block}.st-day-guide-demo [data-demo-clock-host] svg{width:100%;height:100%;display:block}
 
     .st-day-page .st-day-carousel-lane .st-day-orbit svg .st-day-mark-lit{filter:drop-shadow(0 0 calc(1.5px*var(--day-emphasis,0)) currentColor)}
     .st-day-page .st-day-moods.st-day-moods-history{display:flex;justify-content:center;align-items:center;gap:0}
@@ -220,7 +220,7 @@
     .st-today-tool{width:29px;height:29px;border:1px solid #555;border-radius:50%;background:#0a0a0a;color:#ddd;display:grid;place-items:center;font:14px system-ui;padding:0;touch-action:manipulation}
     .st-today-tool svg{width:17px;height:17px;stroke:currentColor;fill:none}
     .st-day-frame-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.st-day-frame-choices button{min-width:0;display:grid;justify-items:center;gap:5px;padding:7px 2px;border:1px solid #393939;border-radius:12px;background:#151515;color:#ccc;font:10px system-ui;text-align:center}.st-day-frame-choices button[aria-pressed=true]{border-color:#eee;color:#fff}.st-day-frame-choices i{width:25px;height:25px;border:1.5px solid;border-radius:50%;display:block}
-    .st-day-frame-preview{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;gap:0;min-height:100px;padding:5px 0;background:#0b0b0b;border-radius:12px}.st-day-frame-preview-cell{display:grid;justify-items:center;grid-template-rows:12px 66px 16px;align-items:center;gap:2px;min-width:0;color:#aaa;font-size:10px}.st-day-frame-preview-cell .st-day-guide-glyph{width:var(--sample-diameter);max-width:none}.st-day-frame-preview-cell.is-focus .st-day-guide-glyph{outline:1.5px solid var(--preview-frame);outline-offset:var(--sample-gap);background:#080808}.st-day-frame-preview-cell>span:last-child{font-size:var(--sample-number);font-variant-numeric:tabular-nums}.st-day-frame-preview-cell.is-focus>span:last-child{color:#fff;font-weight:650}
+    .st-day-frame-preview{position:relative;min-height:116px;background:#0b0b0b;border-radius:12px;overflow:hidden}.st-day-frame-preview-cell{position:absolute;top:5px;left:50%;width:var(--sample-hit);transform:translateX(calc(-50% + var(--sample-x)));display:grid;justify-items:center;grid-template-rows:12px 76px 19px;align-items:center;gap:2px;min-width:0;color:#aaa;font-size:10px}.st-day-frame-preview-cell .st-day-guide-glyph{width:var(--sample-diameter);max-width:none}.st-day-frame-preview-cell.is-focus .st-day-guide-glyph{outline:1.5px solid var(--preview-frame);outline-offset:var(--sample-gap);background:#080808}.st-day-frame-preview-cell>span:last-child{font-size:var(--sample-number);font-variant-numeric:tabular-nums}.st-day-frame-preview-cell.is-focus>span:last-child{color:#fff;font-weight:650}
     .st-day-color-label{display:grid;gap:7px;font-size:12px}.st-day-color-swatches{display:flex;gap:5px}.st-day-color-swatches i{flex:1;height:14px;border-radius:8px}.st-day-color-edges{display:flex;justify-content:space-between;font-size:11px;color:#aaa}
     .st-day-guide-presets{display:flex;justify-content:space-between;gap:4px}
     .st-day-guide-presets button{background:transparent;border:1px solid #383838;border-radius:12px;padding:5px 8px;font-size:11px;min-width:0}
@@ -619,7 +619,7 @@
     for(const {hour,value} of mark.timeline?.hours||[])if(fixedHours||hour*60<=end)svg+='<circle class="st-day-mark-lit" cx="'+(94*Math.sin(hour*Math.PI/12)).toFixed(2)+'" cy="'+(-94*Math.cos(hour*Math.PI/12)).toFixed(2)+'" r="4.5" fill="'+displayDayColor(value===null?"#ffffff":dayMoodColor(value),level)+'"/>';
     return svg;
   }
-  function dayFootprintSvg(mark,styleId=readDayFootprintStyle(),elapsed=1440,level=readDayColor(),fixedHours=false){
+  function dayFootprintSvg(mark,styleId=readDayFootprintStyle(),elapsed=1440,level=readDayColor(),fixedHours=false,bodyOnly=false){
     const filled=Math.min(6,mark.flags.filter(Boolean).length),total=Math.max(0,Math.floor(Number(mark.minutes)||0)),n=Math.min(120,total);
     if(!filled&&!n&&!mark.timeline)return "";
     const style=DAY_FOOTPRINT_STYLES.find(x=>x.id===styleId)||DAY_FOOTPRINT_STYLES.find(x=>x.id===DAY_FOOTPRINT_DEFAULT);
@@ -650,7 +650,7 @@
     }
     // Independent stationary calendar frame. Older saved snapshots keep their original layout.
     if(mark.timeline){
-      svg+='<g class="st-day-clock-frame" data-elapsed="'+elapsed+'">'+dayClockArt(mark,elapsed,level,fixedHours)+'</g>';
+      if(!bodyOnly)svg+='<g class="st-day-clock-frame" data-elapsed="'+elapsed+'">'+dayClockArt(mark,elapsed,level,fixedHours)+'</g>';
       if(filled&&!n)svg+='<circle r="3" fill="'+DAY_NEUTRAL+'"/>';
     }else if(filled){
       svg+=group(58,"reverse");
@@ -886,7 +886,7 @@
     const swatches=document.createElement("div");swatches.className="st-day-color-swatches";
     const saturation=document.createElement("input");saturation.type="range";saturation.className="st-day-guide-range";saturation.min="0";saturation.max="100";saturation.step="1";saturation.value=String(level);saturation.setAttribute("aria-label","Насыщенность цветов сквиша дня");saturation.oninput=()=>{level=Number(saturation.value);paint()};saturationLabel.append(swatches,saturation);
     const edges=document.createElement("div");edges.className="st-day-color-edges";edges.innerHTML="<span>Пастельные</span><span>Неоновые</span>";saturationLabel.append(edges);body.append(saturationLabel);
-    const clockLabel=document.createElement("label");clockLabel.textContent="Время дня в примере";const clockRange=document.createElement("input");clockRange.type="range";clockRange.min="0";clockRange.max="1440";clockRange.step="15";clockRange.value="1080";clockRange.className="st-day-guide-range";clockRange.setAttribute("aria-label","Время дня в примере");clockRange.oninput=()=>paint();clockLabel.append(clockRange);body.append(clockLabel);
+    const clockLabel=document.createElement("label");clockLabel.textContent="Время дня в примере";const clockRange=document.createElement("input");clockRange.type="range";clockRange.min="0";clockRange.max="1440";clockRange.step="15";clockRange.value="1080";clockRange.className="st-day-guide-range";clockRange.setAttribute("aria-label","Время дня в примере");clockRange.oninput=()=>paintClock();clockLabel.append(clockRange);body.append(clockLabel);
     const playLabel=document.createElement("label");playLabel.textContent="Время со сквишами в примере";const range=document.createElement("input");range.type="range";range.className="st-day-guide-range";range.min="0";range.max="120";range.step="1";range.value=String(minutes);range.setAttribute("aria-label","Минуты со сквишами в примере");range.oninput=()=>{minutes=Number(range.value);paint()};playLabel.append(range);body.append(playLabel);
     const presets=document.createElement("div");presets.className="st-day-guide-presets";body.append(presets);
     for(const n of [0,1,10,30,60,90,120]){const b=document.createElement("button");b.type="button";b.dataset.minutes=String(n);b.textContent=String(n);b.onclick=()=>{minutes=n;range.value=String(n);paint()};presets.append(b)}
@@ -905,7 +905,18 @@
     const demoHours=[{hour:6,value:1},{hour:8,value:1},{hour:9,value:2},{hour:12,value:3},{hour:14,value:3},{hour:15,value:4},{hour:17,value:5},{hour:18,value:5},{hour:21,value:5}];
     const demoTimeline={moods:demoMoods,hours:demoHours};
     const exampleOrbits=Array.from({length:120},(_,i)=>window.SetkaObservationsV1.moodColorAt(demoMoods,360+i/119*660,DAY_MOOD_COLORS,"#ffffff"));
-    let previewKey="";
+    let previewKey="",clockKey="";
+    function paintClock(){
+      const elapsed=Number(clockRange.value),label=String(Math.floor(elapsed/60)).padStart(2,"0")+":"+String(elapsed%60).padStart(2,"0");
+      const holder=demo.querySelector("[data-demo-clock-host]");if(!holder)return;
+      const key=elapsed+":"+level;if(clockKey!==key){
+        // Replace an entire independent clock SVG, never mutate the ornament SVG or its color.
+        const m=mark(0,5,flags);m.timeline=demoTimeline;
+        holder.innerHTML='<svg data-demo-clock-layer="1" viewBox="0 0 220 220" fill="none" aria-hidden="true"><g transform="translate(110 110)" class="st-day-clock-frame" data-elapsed="'+elapsed+'">'+dayClockArt(m,elapsed,level,true)+'</g></svg>';
+        clockKey=key;
+      }
+      demo.querySelector("[data-demo-clock]").textContent=label;
+    }
     function paintSave(){
       const same=styleId===savedStyle&&level===savedLevel&&frameColor===savedFrame&&frameLevel===savedFrameLevel;
       saveStyle.textContent=same?"✓ Настройки сохранены":"Сохранить настройки";
@@ -917,12 +928,12 @@
       if(!framePreview.children.length||framePreview.dataset.appearance!==styleId+":"+level){
         framePreview.dataset.appearance=styleId+":"+level;
         const samples=[{m:25,v:2},{m:65,v:4},{m:90,v:1},{m:120,v:5},{m:0,v:null},{m:0,v:null},{m:0,v:null}];
-        const width=Math.max(30,(body.clientWidth||315)/7);
+        const width=Math.max(1,(framePreview.clientWidth||body.clientWidth||315)/7);
         framePreview.innerHTML=samples.map((sample,i)=>{
           const g=window.SetkaObservationsV1.dayCarouselGeometry(width,i-3),m=mark(sample.m,sample.v,sample.v===null?empty:flags);
           if(i===3){m.timeline=demoTimeline;m.orbitColors=exampleOrbits}
           const date=new Date();date.setDate(date.getDate()+i-3);
-          return '<div class="st-day-frame-preview-cell'+(i===3?' is-focus':'')+'" style="--sample-diameter:'+g.diameter+'px;--sample-gap:'+((g.ring-g.diameter)/2)+'px;--sample-number:'+(14*g.dateScale)+'px"><small>'+esc(date.toLocaleDateString("ru-RU",{weekday:"short"}))+'</small><span class="st-day-guide-glyph">'+dayFootprintSvg(m,styleId,i===3?1080:i>3?0:1440,level)+'</span><span>'+date.getDate()+'</span></div>'
+          return '<div class="st-day-frame-preview-cell'+(i===3?' is-focus':'')+'" style="--sample-x:'+g.x+'px;--sample-hit:'+Math.max(22,g.diameter)+'px;--sample-diameter:'+g.diameter+'px;--sample-gap:'+((g.ring-g.diameter)/2)+'px;--sample-number:'+(14*g.dateScale)+'px"><small>'+esc(date.toLocaleDateString("ru-RU",{weekday:"short"}))+'</small><span class="st-day-guide-glyph">'+dayFootprintSvg(m,styleId,i===3?1080:i>3?0:1440,level)+'</span><span>'+date.getDate()+'</span></div>'
         }).join("");
       }
       paintSave();
@@ -933,11 +944,12 @@
       const clockText=String(Math.floor(elapsed/60)).padStart(2,"0")+":"+String(elapsed%60).padStart(2,"0");
       const key=styleId+":"+level+":"+minutes;
       if(previewKey!==key){
-        demo.innerHTML='<span class="st-day-guide-glyph">'+dayFootprintSvg(m,styleId,elapsed,level,true)+'</span><output>'+minutes+' мин</output><small data-demo-clock>'+clockText+'</small>';previewKey=key;
-      }else{
-        const frame=demo.querySelector(".st-day-clock-frame");if(frame){frame.innerHTML=dayClockArt(m,elapsed,level,true);frame.dataset.elapsed=String(elapsed)}
-        demo.querySelector("[data-demo-clock]").textContent=clockText;
+        const glyph=demo.querySelector(".st-day-guide-glyph");
+        if(!glyph){demo.innerHTML='<span class="st-day-guide-glyph"><span data-demo-body-host></span><span data-demo-clock-host></span></span><output></output><small data-demo-clock></small>';clockKey=""}
+        const bodyHost=demo.querySelector("[data-demo-body-host]");bodyHost.innerHTML=dayFootprintSvg(m,styleId,1440,level,true,true);
+        demo.querySelector("output").textContent=minutes+" мин";previewKey=key;
       }
+      paintClock();
       swatches.innerHTML=[1,2,3,4,5].map(v=>'<i style="background:'+displayDayColor(dayMoodColor(v),level)+'"></i>').join("");
       if(lastPaintedStyle!==styleId+":"+level){for(const el of body.querySelectorAll("[data-guide-example]"))el.innerHTML=dayFootprintSvg(examples[Number(el.dataset.guideExample)],styleId,1440,level);for(const b of styles.children)b.querySelector(".st-day-guide-glyph").innerHTML=dayFootprintSvg(mark(120,5,flags),b.dataset.style,1440,level);lastPaintedStyle=styleId+":"+level}
       for(const b of styles.children){b.setAttribute("aria-pressed",String(b.dataset.style===styleId));b.setAttribute("aria-label",DAY_FOOTPRINT_STYLES.find(x=>x.id===b.dataset.style).name+(b.dataset.style===savedStyle?", сохранённый вид":""))}
@@ -1035,12 +1047,13 @@
         const w=cell(),geometry=window.SetkaObservationsV1.dayCarouselGeometry,centerShape=geometry(w,0);
         track.style.setProperty("--calendar-dot","34px");track.style.setProperty("--calendar-focus",centerShape.ring+"px");track.style.setProperty("--calendar-slot",centerShape.slot+"px");track.style.setProperty("--calendar-half-slot",centerShape.slot/2+"px");
         for(const [i,btn] of nodes){
-          const g=geometry(w,i-position);
+          const dist=i-position,g=geometry(w,dist);
+          btn.style.setProperty("--day-x",g.x+"px");btn.style.setProperty("--day-hit-width",Math.max(22,g.diameter)+"px");btn.style.setProperty("--day-visible",Math.abs(dist)>3.49?"hidden":"visible");
           btn.style.setProperty("--day-scale",String(g.diameter/34));
           btn.style.setProperty("--day-number-scale",String(g.dateScale));
           btn.style.setProperty("--day-emphasis",String(g.emphasis));btn.style.setProperty("--day-z",String(Math.round(g.emphasis*10)));
         }
-        lane.style.transition="none";lane.style.transform="translate3d("+((-3-(position-center))*w)+"px,0,0)";
+        lane.style.transition="none";
       }
       function stop(){if(frame)cancelAnimationFrame(frame);frame=0;lastFrame=0;mode="idle";velocity=0}
       function commit(){const n=Math.round(position);stop();position=n;paint();if(n&&track.isConnected)selectDate(offsetDay(origin,n));else suppress=false}
