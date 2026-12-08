@@ -92,7 +92,7 @@ function filterDeletedNotes(notes,deleted){
     data.settings={...(data.settings||{}),noteDeletionsV1:deleted};
     data.notes=filterDeletedNotes(mergeStateRecords(data.notes,stored.notes),deleted);
     const daily=e=>/^day_(mood|state|context)_/.test(e?.type||"");
-    data.events=mergeStateRecords(data.events||[],(stored.events||[]).filter(daily));
+    data.events=mergeStateRecords(data.events||[],(stored.events||[]).filter(daily)).sort((a,b)=>(Date.parse(a.wallAt)||0)-(Date.parse(b.wallAt)||0));
     return before!==JSON.stringify([data.symptoms,data.checkins,data.notes,data.settings?.noteDeletionsV1,data.events.filter(daily)]);
   }
   function save(){
@@ -222,7 +222,7 @@ function filterDeletedNotes(notes,deleted){
   function storeNoteRecord(n){
     if(!n?.id||Object.prototype.hasOwnProperty.call(data.settings?.noteDeletionsV1||{},String(n.id)))return false;
     const i=data.notes.findIndex(x=>String(x.id)===String(n.id));
-    if(i<0)data.notes.push(n);else if(data.notes[i]!==n){if((Date.parse(data.notes[i].updatedAt)||0)>(Date.parse(n.updatedAt)||0))return false;Object.assign(data.notes[i],n)}
+    if(i<0)data.notes.push(n);else if(data.notes[i]!==n){if((Date.parse(data.notes[i].updatedAt)||0)>(Date.parse(n.updatedAt)||0))return false;const previous=data.notes[i];Object.assign(n,{...previous,...n});data.notes[i]=n}
     return true
   }
   function noteComposer(){
