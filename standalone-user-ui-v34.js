@@ -1034,6 +1034,7 @@
     if(!n.noteUnratedStatesV1.some(x=>x.name.toLowerCase()===name.toLowerCase()))n.noteUnratedStatesV1.push({id:state.id,name,intensity:null,observedAt:n.contextRef?.observedAt||n.observedAt,localOffsetMinutes:n.localOffsetMinutes});
     n.updatedAt=new Date(Math.max(Date.now(),(Date.parse(n.updatedAt)||0)+1)).toISOString();return true
   }
+  C.attachNoteMark=attachNoteMark;
   function noteMarks(n){
     const context=n.noteContextV1||{},states=new Map(),d=C.getData(),replaced=new Set((d.events||[]).filter(e=>e.type==="day_state_v1"&&e.payload?.replacesCheckId).map(e=>String(e.payload.replacesCheckId)));
     const liveUnrated=C.noteUnratedCheckins({notes:[n],symptoms:d.symptoms}).filter(x=>!replaced.has(String(x.id))).map(x=>({id:x.symptomId,name:x.label,intensity:null}));
@@ -1103,7 +1104,7 @@
       e.preventDefault();const text=field.value.trim();if(!text){C.inlineStatus(form,"Напиши текст заметки.");return}
       submit.disabled=true;
       const d=C.getData();
-      if(!note){const now=new Date().toISOString();note=C.createNoteRecord({text,observedAt:now,updatedAt:now,noteOriginV1:origin});if(origin==="day")note.noteContextV1=captureDayNoteContext(d,note);else if(getContext)note.noteContextV1=getContext();if(allowStates&&draftMood!==null){note.noteMoodV1=draftMood;note.noteMoodAtV1=now;note.noteMoodOffsetV1=note.localOffsetMinutes;}}
+      if(!note){const now=new Date().toISOString();note=C.createNoteRecord({text,observedAt:now,updatedAt:now,noteOriginV1:origin,sessionId:C.getActiveSession()?.id||null});if(origin==="day")note.noteContextV1=captureDayNoteContext(d,note);else if(getContext)note.noteContextV1=getContext();if(allowStates&&draftMood!==null){note.noteMoodV1=draftMood;note.noteMoodAtV1=now;note.noteMoodOffsetV1=note.localOffsetMinutes;}}
       else{note.text=text;note.updatedAt=new Date().toISOString()}
       if(!C.storeNoteRecord(note)){C.inlineStatus(form,"Заметка была изменена или удалена в другом окне.","error");submit.disabled=false;return}
       if(allowStates){for(const choice of draftStates.values())attachNoteMark(note,choice);if(draftEvents.length||note.linkedEventsV1)applyLinkedEvents(note,draftEvents)}
@@ -1134,7 +1135,7 @@
     if(!retained)panel.hidden=true;
     const toggle=dayButton(slot,"Добавить заметку","",()=>{
       if(!panel.hidden){if(panel.querySelector("form")?.dataset.pendingNoteId)return;panel.querySelector("form")?.stopDictation?.();panel.hidden=true}
-      else{panel.hidden=false;if(!panel.querySelector("form"))mountNoteEditor(panel,{id:"stTodayNoteText",allowStates:false,origin:"day",onSaved:()=>{panel.hidden=true;if(daySelected===dayKey(new Date()))dayRefresh()}})}
+      else{panel.hidden=false;if(!panel.querySelector("form"))mountNoteEditor(panel,{id:"stTodayNoteText",allowStates:true,origin:"day",onSaved:()=>{panel.hidden=true;if(daySelected===dayKey(new Date()))dayRefresh()}})}
       paint();
     });
     const empty=toggle.querySelector("span");empty?.remove();

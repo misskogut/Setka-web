@@ -232,6 +232,11 @@ function filterDeletedNotes(notes,deleted){
     const ta=document.createElement("textarea");ta.className="st-textarea";ta.placeholder="Что пришло сейчас?";b.appendChild(ta);
     const sb=document.createElement("button");sb.className="st-primary";sb.textContent="Сохранить";
     const status=document.createElement("p");status.className="st-muted";status.setAttribute("role","status");let note=null;
+    const context=document.createElement("div");context.className="st-note-context-tools";b.append(context);let draftMood=null,draftEvents=[];const draftStates=new Map();
+    const C=window.SetkaStandaloneV34;
+    C.mountLinkedMoodPicker?.(context,()=>draftMood,v=>{if(note)return false;draftMood=v;return true});
+    C.noteStatePicker?.(context,x=>{if(note)return false;draftStates.set(x.name.toLowerCase(),x);return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true});
+    C.mountLinkedEventPicker?.(context,()=>draftEvents,x=>{if(note)return false;draftEvents=x;return true});
     sb.onclick=async()=>{
       const text=ta.value.trim();if(!text)return;sb.disabled=true;
       if(!note){note=createNoteRecord({text,phase,sessionId:session?.id||null,sessionType:session?.type||null,visitId,noteOriginV1:"squish",
@@ -240,6 +245,9 @@ function filterDeletedNotes(notes,deleted){
         config:st?.config?clone(st.config):null,frame:st?.frame??null,state:st,replaySnapshot})}
       else{note.text=text;note.updatedAt=new Date().toISOString()}
       if(!storeNoteRecord(note)){status.textContent="Эта запись была изменена или удалена в другом окне.";sb.disabled=false;return}
+      if(draftMood!==null){note.noteMoodV1=draftMood;note.noteMoodAtV1=note.observedAt;note.noteMoodOffsetV1=note.localOffsetMinutes}
+      for(const choice of draftStates.values())C.attachNoteMark?.(note,choice);
+      if(draftEvents.length)C.applyLinkedEvents?.(note,draftEvents);
       const immediate=save(),durable=immediate||await persisting;
       if(!durable){status.textContent="Не удалось сохранить на устройстве. Текст остаётся здесь — попробуй ещё раз.";sb.disabled=false;return}
       recordEvent("note_create",{noteId:note.id,state:st});hideLayer();updateGameControls();

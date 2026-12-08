@@ -122,7 +122,7 @@
     const old=linkedStateRows(d,n).find(x=>x.state.id===state.id);if(old)return old.check;
     const context=n.contextRef?.type==="physio_connection"?n.contextRef:null;const at=Number.isFinite(Date.parse(context?.observedAt))?context.observedAt:Number.isFinite(Date.parse(n.observedAt))?n.observedAt:clock;
     const latest=(d.checkins||[]).filter(x=>x.symptomId===state.id).reduce((max,x)=>Math.max(max,Date.parse(x.observedAt)||0),0);
-    const check={id:id("check"),symptomId:state.id,sessionId:null,phase:"standalone",intensity:v,observedAt:at,localOffsetMinutes:n.localOffsetMinutes??offset,...(context?{contextRef:{...context}}:{})};
+    const check={id:id("check"),symptomId:state.id,sessionId:C.getActiveSession()?.id||null,phase:"standalone",intensity:v,observedAt:at,localOffsetMinutes:n.localOffsetMinutes??offset,...(context?{contextRef:{...context}}:{})};
     d.checkins.push(check);n.stateCheckinIds=[...(Array.isArray(n.stateCheckinIds)?n.stateCheckinIds:[]),check.id];
     n.updatedAt=clock;
     if(Date.parse(at)>=latest){state.lastIntensity=v;state.updatedAt=clock}
@@ -134,7 +134,7 @@
     const root=document.createElement("div");root.className="st34-note-state-picker";
     const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add";toggle.textContent="◇";toggle.setAttribute("aria-label","Добавить состояние");toggle.setAttribute("aria-expanded","false");
     const panel=document.createElement("div");panel.className="st34-note-state-panel";panel.hidden=true;
-    const caption=document.createElement("div");caption.className="st34-linked-notes-title";caption.textContent="На момент заметки";
+    const caption=document.createElement("div");caption.className="st34-linked-notes-title";caption.textContent="Выбери состояние";
     const choices=document.createElement("div");choices.className="st34-state-preset-row";
     const intensity=document.createElement("div");intensity.className="st34-note-state-intensity";intensity.hidden=true;
     const value=document.createElement("span"),slider=document.createElement("input");slider.type="range";slider.min=0;slider.max=10;slider.step=1;slider.setAttribute("aria-label","Интенсивность состояния");slider.oninput=()=>value.textContent=slider.value+"/10";
@@ -146,12 +146,12 @@
       for(const option of options){const b=document.createElement("button");b.type="button";b.className="st34-state-preset";b.textContent=option.name;b.setAttribute("aria-pressed","false");b.onclick=()=>{selected=option;for(const x of choices.children)x.setAttribute("aria-pressed",String(x===b));slider.value=Math.max(0,Math.min(10,option.intensity));value.textContent=slider.value+"/10";intensity.hidden=false};choices.appendChild(b)}
       if(!options.length){const hint=document.createElement("span");hint.textContent="Все состояния уже добавлены";choices.appendChild(hint)}
     }
-    function setOpen(open){root.classList.toggle("open",open);panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));if(open)renderChoices()}
+    function setOpen(open){root.classList.toggle("open",open);panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));if(open)renderChoices();else if(excluded().length){toggle.textContent="◇";toggle.classList.add("has-linked-state");toggle.setAttribute("aria-label","Состояния: "+excluded().join(", "))}}
     toggle.onclick=()=>setOpen(panel.hidden);
     add.onclick=async()=>{if(!selected||add.disabled)return;add.disabled=true;try{if(await onChoose({...selected,intensity:Number(slider.value)})!==false)setOpen(false)}finally{add.disabled=false}};
     intensity.append(value,slider,add);if(allowUnrated){const without=document.createElement("button");without.type="button";without.className="st34-note-state-apply";without.textContent="Без оценки";without.onclick=async()=>{if(!selected||add.disabled||without.disabled)return;without.disabled=add.disabled=true;try{if(await onChoose({...selected,intensity:null})!==false)setOpen(false)}finally{without.disabled=add.disabled=false}};intensity.append(without)}panel.append(caption,choices,intensity);root.append(toggle,panel);parent.appendChild(root);return root;
   };
-  C.noteStateChip=(name,v)=>{const chip=document.createElement("span");chip.className="st34-note-state-chip";chip.textContent=name+(v==null?"":" · "+v+"/10");return chip};
+  C.noteStateChip=(name,v)=>{const chip=document.createElement("span");chip.className="st34-note-state-chip";const icon=document.createElement("span");icon.textContent="◇";chip.append(icon);chip.title=name+(v==null?"":" · "+v+"/10");chip.setAttribute("aria-label",chip.title);return chip};
   function linkedNoteBlock(parent,rows,limit=Infinity){
     if(!rows.length)return;
     const box=document.createElement("div");box.className="st34-linked-notes";
