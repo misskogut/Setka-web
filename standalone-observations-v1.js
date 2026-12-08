@@ -1,0 +1,46 @@
+// Canonical read projections shared by the participant and research UI.
+(function(root) {
+  "use strict";
+  function noteUnratedCheckins(d){
+    const out=[],defs=d.symptoms||[];
+    for(const n of d.notes||[])for(const x of Array.isArray(n.noteUnratedStatesV1)?n.noteUnratedStatesV1:[]){
+      const name=String(x?.name||"").trim();if(!name)continue;
+      const def=defs.find(s=>s.id===x.id)||defs.find(s=>String(s.name||"").toLowerCase()===name.toLowerCase());
+      const symptomId=def?.id||"legacy-note-state:"+name.toLowerCase(),observedAt=x.observedAt||n.observedAt;
+      if(!Number.isFinite(Date.parse(observedAt)))continue;
+      out.push({id:"note-state:"+n.id+":"+symptomId,symptomId,label:def?.name||name,noteId:n.id,phase:"standalone",sessionId:null,intensity:null,observedAt,localOffsetMinutes:x.localOffsetMinutes??n.localOffsetMinutes,source:"note"})
+    }
+    return out
+  }
+  function stateObservations(d,{includeUnrated=true,includeDayEvents=true}={}){
+    const replaced=new Set(),latest=new Map();
+    for(const e of (d.events||[]).filter(e=>e.type==="day_state_v1").sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){
+      const p=e.payload;if(!p?.symptomId||!p.day)continue;
+      if(p.replacesCheckId)replaced.add(String(p.replacesCheckId));
+      latest.set(p.day+"|"+p.symptomId,e)
+    }
+    const rows=[...(d.checkins||[]),...noteUnratedCheckins(d)].filter(x=>!replaced.has(String(x.id))||["pre","post"].includes(x.phase));
+    if(includeDayEvents)for(const e of latest.values()){
+      const p=e.payload;if(p.selected!==true)continue;
+      rows.push({id:e.id,symptomId:p.symptomId,label:p.label,sessionId:null,phase:"standalone",intensity:Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,observedAt:e.wallAt,localOffsetMinutes:p.localOffsetMinutes,day:p.day,source:"day",event:e})
+    }
+    const valid=rows.filter(x=>Number.isFinite(Date.parse(x.observedAt))&&(includeUnrated||Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10));
+    return [...new Map(valid.map(x=>[String(x.id),x])).values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))
+  }
+
+  function moodObservations(d){
+    const out=[];
+    const put=(id,value,observedAt,localOffsetMinutes,source,sourceId,phase)=>{
+      if([1,2,3,4,5].includes(value)&&Number.isFinite(Date.parse(observedAt)))out.push({id,value,observedAt,localOffsetMinutes,source,sourceId,phase})
+    };
+    for(const s of d.sessions||[]){
+      if(s.isExploration||s.sessionType==="exploration"||s.requestKey==="explore")continue;
+      put("session-mood:"+s.id+":pre",s.preState,s.startedAt,s.localOffsetMinutes,"session",s.id,"pre");
+      put("session-mood:"+s.id+":post",s.postState,s.feedbackSubmittedAt||s.endedAt,s.feedbackLocalOffsetMinutes??s.localOffsetMinutes,"session",s.id,"post")
+    }
+    for(const n of d.notes||[])if(Object.prototype.hasOwnProperty.call(n,"noteMoodV1"))
+      put("note-mood:"+n.id,n.noteMoodV1,n.noteMoodAtV1||n.observedAt,n.noteMoodOffsetV1??n.localOffsetMinutes,"note",n.id);
+    return [...new Map(out.map(x=>[x.id,x])).values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))
+  }
+  root.SetkaObservationsV1=Object.freeze({noteUnratedCheckins,stateObservations,moodObservations});
+})(globalThis);

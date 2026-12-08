@@ -539,11 +539,9 @@
     const map=new Map(),at=k=>{if(!map.has(k))map.set(k,{ex:[],sessions:[],notes:[],checks:[],marks:[],pulseGroups:new Map()});return map.get(k)};
     const covered=new Set();
     for(const x of d.patternExposures||[]){if(!(Number(x.durationMs)>0)||!x.startedAt)continue;const k=localDay(x.startedAt,x.localOffsetMinutes);if(!k)continue;at(k).ex.push(x);if(x.sessionId)covered.add(x.sessionId)}
-    const moodMark=(id,value,wallAt,offset,source,sourceId,phase)=>{if(![1,2,3,4,5].includes(value))return;const k=localDay(wallAt,offset);if(k)at(k).marks.push({id,type:"day_mood_v1",wallAt,projection:source,payload:{day:k,value,selected:true,confirmed:true,source,sourceId,phase}})};
-    for(const s of d.sessions||[]){const k=localDay(s.startedAt,s.localOffsetMinutes);if(k)at(k).sessions.push(s);
-      if(!isFreeExploration(s)){moodMark("session-mood:"+s.id+":pre",s.preState,s.startedAt,s.localOffsetMinutes,"session",s.id,"pre");moodMark("session-mood:"+s.id+":post",s.postState,s.feedbackSubmittedAt||s.endedAt,s.feedbackLocalOffsetMinutes??s.localOffsetMinutes,"session",s.id,"post")}}
-    for(const n of d.notes||[]){const k=localDay(n.observedAt,n.localOffsetMinutes);if(k)at(k).notes.push(n);
-      if(Object.prototype.hasOwnProperty.call(n,"noteMoodV1"))moodMark("note-mood:"+n.id,n.noteMoodV1,n.noteMoodAtV1||n.observedAt,n.noteMoodOffsetV1??n.localOffsetMinutes,"note",n.id)}
+    for(const s of d.sessions||[]){const k=localDay(s.startedAt,s.localOffsetMinutes);if(k)at(k).sessions.push(s)}
+    for(const n of d.notes||[]){const k=localDay(n.observedAt,n.localOffsetMinutes);if(k)at(k).notes.push(n)}
+    for(const m of C.moodObservations(d)){const k=localDay(m.observedAt,m.localOffsetMinutes);if(k)at(k).marks.push({id:m.id,type:"day_mood_v1",wallAt:m.observedAt,projection:m.source,payload:{day:k,value:m.value,selected:true,confirmed:true,source:m.source,sourceId:m.sourceId,phase:m.phase}})}
     for(const c of C.stateObservations(d,{includeDayEvents:false})){const k=localDay(c.observedAt,c.localOffsetMinutes);if(k)at(k).checks.push(c)}
     for(const e of d.events||[]){
       if(e.type==="sensor_connected"&&e.payload?.sourceType==="ble_heart_rate"){const k=localDay(e.wallAt,e.payload?.localOffsetMinutes);if(k)at(k).pulse=true}
@@ -563,7 +561,7 @@
   const DAY_NEUTRAL="#eeeeee";
   function lastDayMood(row){const last=visibleDayMoods(row).at(-1);return last?.payload.value??null}
   function activeDayStates(row){const map=new Map();for(const x of (row?.checks||[]).slice().sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)))map.set(x.symptomId,{selected:true,intensity:x.intensity??null,at:x.observedAt,label:x.label,legacy:x});for(const e of row?.marks||[]){if(e.type!=="day_state_v1"||!e.payload?.symptomId)continue;const p=e.payload,prev=map.get(p.symptomId);if(prev&&Date.parse(prev.at)>Date.parse(e.wallAt))continue;map.set(p.symptomId,{selected:p.selected===true,intensity:Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,at:e.wallAt,label:p.label,event:e})}return map}
-  function visibleDayMoods(row){const moods=[];for(const e of row?.marks||[]){if(e.type!=="day_mood_v1")continue;if(e.payload.selected===false){if(e.payload.replacesEventId){const i=moods.findIndex(x=>x.id===e.payload.replacesEventId);if(i>=0)moods.splice(i,1)}else moods.pop();}else if([1,2,3,4,5].includes(e.payload.value))moods.push(e)}return moods}
+  function visibleDayMoods(row){const moods=[];for(const e of row?.marks||[]){if(e.type!=="day_mood_v1")continue;if(e.payload.selected===false){if(e.payload.replacesEventId){const i=moods.findIndex(x=>x.id===e.payload.replacesEventId);if(i>=0)moods.splice(i,1)}else {const i=moods.findLastIndex(x=>!x.projection);if(i>=0)moods.splice(i,1)}}else if([1,2,3,4,5].includes(e.payload.value))moods.push(e)}return moods}
   function dayMoodColor(value){return DAY_MOOD_COLORS[value]||DAY_NEUTRAL}
   function applyDayMoodTheme(el,value){el.style.setProperty("--day-accent",dayMoodColor(value));el.classList.toggle("has-day-mood",Object.prototype.hasOwnProperty.call(DAY_MOOD_COLORS,value))}
   function moodJournalGroups(moods){
@@ -601,7 +599,7 @@
     const d=C.getData(),r=dayRows(d).get(day);if(!r)return false;
     if(spec.kind==="mood"){
       const valid=new Map(visibleDayMoods(r).map(e=>[e.id,e]));
-      for(const id of spec.ids||[]){const e=valid.get(id);if(!e||e.projection==="session")continue;if(e.projection==="note"){const n=d.notes.find(n=>n.id===e.payload.sourceId);if(n){n.noteMoodV1=null;n.updatedAt=new Date(Math.max(Date.now(),(Date.parse(n.updatedAt)||0)+1)).toISOString();C.save()}}else dayRecord("day_mood_v1",{value:null,confirmed:true,selected:false,replacesEventId:id})}
+      for(const id of spec.ids||[]){const e=valid.get(id);if(!e||e.projection==="session")continue;if(e.projection==="note"){const n=d.notes.find(n=>n.id===e.payload.sourceId);if(n){if(n.publicPublished||["pending","published"].includes(n.publicModerationStatus)){C.inlineStatus(root,"Сначала сними заметку с публикации в сообществе.","error");return false}n.noteMoodV1=null;n.updatedAt=new Date(Math.max(Date.now(),(Date.parse(n.updatedAt)||0)+1)).toISOString();C.save()}}else dayRecord("day_mood_v1",{value:null,confirmed:true,selected:false,replacesEventId:id})}
     }else if(spec.kind==="event"){
       const last=r.marks.filter(e=>e.type==="day_context_v1"&&e.payload?.key===spec.key).at(-1);
       if(last?.id!==spec.eventId||last.payload.selected!==true)return false;
@@ -968,10 +966,10 @@
     n.updatedAt=new Date(Math.max(Date.now(),(Date.parse(n.updatedAt)||0)+1)).toISOString();return true
   }
   function noteMarks(n){
-    const context=n.noteContextV1||{},states=new Map(),allowed=new Set(C.stateObservations(C.getData(),{includeDayEvents:false}).map(x=>String(x.id)));
-    const liveUnrated=C.noteUnratedCheckins(C.getData()).filter(x=>x.noteId===n.id&&allowed.has(String(x.id))).map(x=>({id:x.symptomId,name:x.label,intensity:null}));
+    const context=n.noteContextV1||{},states=new Map(),d=C.getData(),replaced=new Set((d.events||[]).filter(e=>e.type==="day_state_v1"&&e.payload?.replacesCheckId).map(e=>String(e.payload.replacesCheckId)));
+    const liveUnrated=C.noteUnratedCheckins({notes:[n],symptoms:d.symptoms}).filter(x=>!replaced.has(String(x.id))).map(x=>({id:x.symptomId,name:x.label,intensity:null}));
     for(const x of [...(Array.isArray(context.states)?context.states:[]),...liveUnrated])if(x?.name)states.set(x.name.toLowerCase(),x);
-    for(const {state,check} of C.linkedNoteStates?.(n)||[])if(allowed.has(String(check.id)))states.set(state.name.toLowerCase(),{id:state.id,name:state.name,intensity:check.intensity});
+    for(const {state,check} of C.linkedNoteStates?.(n)||[])if(!replaced.has(String(check.id))||["pre","post"].includes(check.phase))states.set(state.name.toLowerCase(),{id:state.id,name:state.name,intensity:check.intensity});
     return {states:[...states.values()],events:Array.isArray(context.events)?context.events:[]}
   }
   function renderNoteMarks(parent,n){

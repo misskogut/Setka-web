@@ -111,8 +111,8 @@
     return (d.checkins||[]).filter(x=>ids.has(String(x.id))).map(check=>({check,state:(d.symptoms||[]).find(s=>s.id===check.symptomId)})).filter(x=>x.state);
   }
   function linkedNotesFor(d,stateId){
-    const checks=new Map((d.checkins||[]).filter(x=>x.symptomId===stateId).map(x=>[String(x.id),x]));
-    return (d.notes||[]).flatMap(note=>(Array.isArray(note.stateCheckinIds)?[...new Set(note.stateCheckinIds.map(String))]:[]).filter(id=>checks.has(id)).map(id=>({note,check:checks.get(id)}))).sort((a,b)=>Date.parse(b.check.observedAt)-Date.parse(a.check.observedAt));
+    const rows=C.stateObservations(d,{includeDayEvents:false}).filter(x=>x.symptomId===stateId),checks=new Map(rows.map(x=>[String(x.id),x])),unrated=new Map();for(const x of rows)if(x.source==="note"&&x.noteId){const list=unrated.get(x.noteId)||[];list.push(x);unrated.set(x.noteId,list)}
+    return (d.notes||[]).flatMap(note=>[...(Array.isArray(note.stateCheckinIds)?[...new Set(note.stateCheckinIds.map(String))]:[]).filter(id=>checks.has(id)).map(id=>({note,check:checks.get(id)})),...(unrated.get(note.id)||[]).map(check=>({note,check}))]).sort((a,b)=>Date.parse(b.check.observedAt)-Date.parse(a.check.observedAt));
   }
   function attachStateToNote(d,n,choice,clock,id,offset){
     const name=String(choice.name||"").trim(),v=Number(choice.intensity);
@@ -158,7 +158,7 @@
     const h=document.createElement("div");h.className="st34-linked-notes-title";h.textContent=limit===1?"Связанная заметка":"Заметки к отметкам";box.appendChild(h);
     for(const {note,check} of rows.slice(0,limit)){
       const item=document.createElement("div");item.className="st34-linked-note";
-      const meta=document.createElement("div");meta.className="st34-linked-note-meta";meta.textContent=dt(check.observedAt)+" · "+check.intensity+"/10";
+      const meta=document.createElement("div");meta.className="st34-linked-note-meta";meta.textContent=dt(check.observedAt)+" · "+(Number.isInteger(check.intensity)?check.intensity+"/10":"без оценки");
       const text=document.createElement("div");text.className="st34-linked-note-text";text.textContent=note.text||"";
       item.append(meta,text);box.appendChild(item);
     }

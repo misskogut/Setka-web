@@ -242,32 +242,7 @@ function filterDeletedNotes(notes,deleted){
   // entries never enter averages or session measurements; raw edits stay in events.
   // Read-only canonical observations. Note metadata is projected by its original
   // ID, not copied into a second store; inherited note context is never a measurement.
-  function noteUnratedCheckins(d){
-    const out=[],defs=d.symptoms||[];
-    for(const n of d.notes||[])for(const x of Array.isArray(n.noteUnratedStatesV1)?n.noteUnratedStatesV1:[]){
-      const name=String(x?.name||"").trim();if(!name)continue;
-      const def=defs.find(s=>s.id===x.id)||defs.find(s=>String(s.name||"").toLowerCase()===name.toLowerCase());
-      const symptomId=def?.id||"legacy-note-state:"+name.toLowerCase(),observedAt=x.observedAt||n.observedAt;
-      if(!Number.isFinite(Date.parse(observedAt)))continue;
-      out.push({id:"note-state:"+n.id+":"+symptomId,symptomId,label:def?.name||name,noteId:n.id,phase:"standalone",sessionId:null,intensity:null,observedAt,localOffsetMinutes:x.localOffsetMinutes??n.localOffsetMinutes,source:"note"})
-    }
-    return out
-  }
-  function stateObservations(d,{includeUnrated=true,includeDayEvents=true}={}){
-    const replaced=new Set(),latest=new Map();
-    for(const e of (d.events||[]).filter(e=>e.type==="day_state_v1").sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){
-      const p=e.payload;if(!p?.symptomId||!p.day)continue;
-      if(p.replacesCheckId)replaced.add(String(p.replacesCheckId));
-      latest.set(p.day+"|"+p.symptomId,e)
-    }
-    const rows=[...(d.checkins||[]),...noteUnratedCheckins(d)].filter(x=>!replaced.has(String(x.id))||["pre","post"].includes(x.phase));
-    if(includeDayEvents)for(const e of latest.values()){
-      const p=e.payload;if(p.selected!==true)continue;
-      rows.push({id:e.id,symptomId:p.symptomId,label:p.label,sessionId:null,phase:"standalone",intensity:Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,observedAt:e.wallAt,localOffsetMinutes:p.localOffsetMinutes,day:p.day,source:"day",event:e})
-    }
-    const valid=rows.filter(x=>Number.isFinite(Date.parse(x.observedAt))&&(includeUnrated||Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10));
-    return [...new Map(valid.map(x=>[String(x.id),x])).values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))
-  }
+  const {noteUnratedCheckins,stateObservations,moodObservations}=globalThis.SetkaObservationsV1;
   function measuredDayStateCheckins(d){return stateObservations(d,{includeUnrated:false})}
   function symptomStats(s,days=30){const cutoff=days?Date.now()-days*86400000:0,pts=measuredDayStateCheckins(data).filter(x=>x.symptomId===s.id&&Date.parse(x.observedAt)>=cutoff).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)),vals=pts.map(x=>Number(x.intensity));const avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,peak=vals.length?Math.max(...vals):null;const pairs=[];for(const sess of data.sessions.filter(x=>x.completed)){const pre=pts.find(x=>x.sessionId===sess.id&&x.phase==="pre"),post=pts.find(x=>x.sessionId===sess.id&&x.phase==="post");if(pre&&post)pairs.push(post.intensity-pre.intensity)}return{pts,avg,peak,meanDelta:pairs.length?pairs.reduce((a,b)=>a+b,0)/pairs.length:null,improved:pairs.filter(x=>x<0).length,same:pairs.filter(x=>x===0).length,worse:pairs.filter(x=>x>0).length}}
   function drawSymptomGraph(points){const c=document.createElement("canvas");c.className="st-graph";c.width=640;c.height=170;const x=c.getContext("2d"),w=c.width,h=c.height,p=16;x.fillStyle="#050505";x.fillRect(0,0,w,h);x.strokeStyle="rgba(255,255,255,.09)";x.lineWidth=1;for(let i=0;i<=5;i++){const yy=p+i*(h-p*2)/5;x.beginPath();x.moveTo(p,yy);x.lineTo(w-p,yy);x.stroke()}if(!points.length)return c;const min=Date.parse(points[0].observedAt),max=Date.parse(points.at(-1).observedAt),span=Math.max(1,max-min);const coords=points.map((q,i)=>({q,x:p+(Date.parse(q.observedAt)-min)/span*(w-p*2),y:p+(10-Number(q.intensity))/10*(h-p*2)}));x.strokeStyle="#fff";x.lineWidth=2.5;x.beginPath();coords.forEach((o,i)=>i?x.lineTo(o.x,o.y):x.moveTo(o.x,o.y));x.stroke();coords.forEach(o=>{x.beginPath();x.arc(o.x,o.y,o.q.phase==="standalone"?4:5,0,Math.PI*2);x.fillStyle=o.q.phase==="pre"?"#fff":o.q.phase==="post"?"#777":"#111";x.fill();x.strokeStyle="#fff";x.lineWidth=1.6;x.stroke()});return c}
@@ -305,7 +280,7 @@ function filterDeletedNotes(notes,deleted){
   function restore(){if(!activeSession)return;const r=data.sessions.find(x=>x.id===activeSession.id);if(!r){activeSession=null;saveActive();return}Object.assign(r,activeSession);if(activeSession.phase==="measured"&&activeSession.deadlineAt&&Date.now()>=Date.parse(activeSession.deadlineAt)){postSurvey("timer");return}if(activeSession.phase==="feedback"){postSurvey(activeSession.completionReason||"timer");return}if(activeSession.phase==="done_feedback"){showFeedbackResult();return}if(["measured","after_feedback"].includes(activeSession.phase)){lastTick=Date.now();lastInteraction=Date.now();startTicker();updateGameControls()}}
 
   window.SetkaStandaloneV34={
-    getData:()=>data,stateObservations,noteUnratedCheckins,mergeStateRecords,mergeNoteDeletions,filterDeletedNotes,getActiveSession:()=>activeSession,persistActiveSession:saveActive,save,clearLocalHistory,ready:localReady,whenSaved:()=>persisting,storageStatus:()=>({...storageState}),recordEvent,stateSnapshot,showToday,showPatterns,showSymptoms,showMe,showNotes,showSessions,screen,hideLayer,setNav,preSurvey,startSession,sessionStateMarkCard,finishSession,showFeedbackResult,updateGameControls,INTENTS,FACES,DURATIONS,fmt,dt,esc,id,localOffset,
+    getData:()=>data,stateObservations,noteUnratedCheckins,moodObservations,mergeStateRecords,mergeNoteDeletions,filterDeletedNotes,getActiveSession:()=>activeSession,persistActiveSession:saveActive,save,clearLocalHistory,ready:localReady,whenSaved:()=>persisting,storageStatus:()=>({...storageState}),recordEvent,stateSnapshot,showToday,showPatterns,showSymptoms,showMe,showNotes,showSessions,screen,hideLayer,setNav,preSurvey,startSession,sessionStateMarkCard,finishSession,showFeedbackResult,updateGameControls,INTENTS,FACES,DURATIONS,fmt,dt,esc,id,localOffset,
     addPhysioSample(sample){data.physio=data.physio||{samples:[],sources:[]};data.physio.samples.push(sample);if(data.physio.samples.length>10000)data.physio.samples.splice(0,data.physio.samples.length-10000);save()},
     setPublicCommunity(items){window.SetkaStandaloneV34.publicCommunity=Array.isArray(items)?items:[]},publicCommunity:[]
   };
