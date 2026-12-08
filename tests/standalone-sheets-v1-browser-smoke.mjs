@@ -24,6 +24,8 @@ try{
   const tab=key=>dock.locator(`[data-p="${key}"]`);
   assert.deepEqual(await dock.locator('.st-dock-label').allTextContents(),['Сегодня','Заметки','Пульс','Состояния','Я']);
   assert.equal(await dock.locator('[data-p="patterns"]').count(),0);
+  assert.equal(await dock.locator('button[data-p]').count(),6);
+  assert.equal(await dock.locator('[data-p="events"]').count(),1);
   assert.equal(await page.locator('#st34SensorQuick').isVisible(),false);
   assert.equal(await page.locator('#allPatternsPanel .pattern-tile').count(),await page.evaluate(()=>window.SetkaPatternRegistryV1.ids().length));
   await tab('today').click();

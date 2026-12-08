@@ -279,7 +279,11 @@
     .st-linked-event-picker>button svg{width:18px;height:18px;vertical-align:middle}
     .st-linked-event-picker>button small{vertical-align:middle}
     .st-linked-event-picker .st-day-quick[hidden]{display:none!important}
-    .st-event-primary-controls{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+    .st-event-primary-controls,.st-note-context-tools{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap}
+    .st-note-context-tools .st34-note-state-picker{margin:0}
+    .st-note-context-tools .st34-note-state-add{min-width:35px;height:35px;display:inline-flex;align-items:center;justify-content:center}
+    .st-note-context-tools .st34-note-state-add svg{width:18px;height:18px}
+    .st-note-context-tools .st34-note-state-picker.open{flex-basis:100%}
     .st-event-primary-controls .st34-note-state-picker{margin:0}
     .st-event-primary-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
     .st-event-primary-choices button{min-height:43px}
@@ -1070,11 +1074,11 @@
     form.stopDictation=()=>dictation?.stop(true);
     const draftStates=new Map(),draftChips=document.createElement("div");draftChips.className="st34-note-state-chips";
     const drawDraft=()=>{draftChips.replaceChildren();for(const [key,choice] of draftStates){const chip=C.noteStateChip(choice.name,choice.intensity),remove=document.createElement("button");remove.type="button";remove.setAttribute("aria-label","Убрать "+choice.name);remove.textContent="×";remove.onclick=()=>{if(note)return;draftStates.delete(key);drawDraft()};chip.appendChild(remove);draftChips.appendChild(chip)}};
-    const actions=form.querySelector(".st-row");let draftMood=null;const moodButton=document.createElement("button");moodButton.type="button";moodButton.className="st34-note-state-add";moodButton.textContent="☺";moodButton.setAttribute("aria-label","Настроение");let draftEvents=[];let eventPicker=null;if(allowStates){form.insertBefore(moodButton,actions);const moodPicker=noteMoodPicker(form,()=>draftMood,value=>{if(note)return false;draftMood=value;moodButton.textContent=value===null?"☺":face(value);return true});form.insertBefore(moodPicker.root,actions);moodButton.onclick=()=>moodPicker.toggle()}
+    const actions=form.querySelector(".st-row"),tools=document.createElement("div");tools.className="st-note-context-tools";form.insertBefore(tools,actions);let draftMood=null;const moodButton=document.createElement("button");moodButton.type="button";moodButton.className="st34-note-state-add";moodButton.textContent="☺";moodButton.setAttribute("aria-label","Настроение");let draftEvents=[];let eventPicker=null;if(allowStates){tools.append(moodButton);const moodPicker=noteMoodPicker(tools,()=>draftMood,value=>{if(note)return false;draftMood=value;moodButton.textContent=value===null?"☺":face(value);return true});moodButton.onclick=()=>moodPicker.toggle()}
     if(allowStates){form.insertBefore(draftChips,actions);
-      if(C.noteStatePicker){const picker=C.noteStatePicker(form,choice=>{draftStates.set(choice.name.toLowerCase(),choice);drawDraft();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true});form.insertBefore(picker,actions)}
+      if(C.noteStatePicker){C.noteStatePicker(tools,choice=>{if(note)return false;draftStates.set(choice.name.toLowerCase(),choice);drawDraft();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true})}
     }
-    if(allowStates){eventPicker=mountLinkedEventPicker(form,()=>draftEvents,items=>{if(note)return false;draftEvents=items;return true});form.insertBefore(eventPicker.root,actions)}
+    if(allowStates){eventPicker=mountLinkedEventPicker(tools,()=>draftEvents,items=>{if(note)return false;draftEvents=items;return true})}
     // No autofocus on opening: the full feed remains visible, keyboard only on tap.
     form.onsubmit=async e=>{
       e.preventDefault();const text=field.value.trim();if(!text){C.inlineStatus(form,"Напиши текст заметки.");return}

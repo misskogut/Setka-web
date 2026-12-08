@@ -215,7 +215,7 @@
     const editor=document.createElement("div");editor.className="st34-mark-editor";
     const value=document.createElement("div");value.className="st34-mark-value";value.textContent=`${latest}/10`;editor.appendChild(value);
     const slider=document.createElement("input");slider.type="range";slider.min=0;slider.max=10;slider.step=1;slider.value=latest;slider.oninput=()=>value.textContent=`${slider.value}/10`;editor.appendChild(slider);
-    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-state-note-toggle";toggle.textContent="+ Добавить заметку";toggle.setAttribute("aria-expanded","false");
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-state-note-toggle";toggle.textContent="+";toggle.setAttribute("aria-label","Добавить заметку");toggle.setAttribute("aria-expanded","false");
     const noteField=document.createElement("div");noteField.className="st34-state-note-field";noteField.hidden=true;
     const ta=document.createElement("textarea");ta.className="st-textarea";ta.placeholder="Что ты замечаешь?";ta.setAttribute("aria-label","Заметка к состоянию");ta.maxLength=5000;noteField.appendChild(ta);
     toggle.onclick=()=>{noteField.hidden=!noteField.hidden;toggle.setAttribute("aria-expanded",String(!noteField.hidden));if(!noteField.hidden)ta.focus({preventScroll:true})};
@@ -230,6 +230,7 @@
       if(!check){check={id:C.id("check"),symptomId:s.id,sessionId:null,phase:"standalone",intensity:v,observedAt:now,localOffsetMinutes:C.localOffset()};d.checkins.push(check)}
       else{check.intensity=v;check.updatedAt=now;const old=d.checkins.find(x=>x.id===check.id);if(old)Object.assign(old,check);else d.checkins.push(check)}
       C.applyLinkedEvents?.(check,draftEvents);check.linkedMoodV1=draftMood;
+      const currentCheck=d.checkins.find(x=>x.id===check.id);if(currentCheck&&currentCheck!==check)Object.assign(currentCheck,check);
       const state=d.symptoms.find(x=>x.id===s.id);if(state){state.lastIntensity=v;state.updatedAt=now}
       if(text||note){
         if(!note)note=C.createNoteRecord({text,observedAt:check.observedAt,updatedAt:now,noteOriginV1:"state",stateCheckinIds:[check.id]});
@@ -240,7 +241,7 @@
       C.recordEvent?.("symptom_checkin",{symptomId:s.id,intensity:v},false);if(note)C.recordEvent?.("note_create",{noteId:note.id,noteType:"text",patternId:null,state:null},false);
       requestStateSync();if(editor.isConnected)showStates(range);
     };
-    editor.append(context,toggle,noteField,save);card.appendChild(editor);return editor;
+    context.append(toggle);editor.append(context,noteField,save);card.appendChild(editor);return editor;
   }
 
 

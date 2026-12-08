@@ -5,7 +5,7 @@ body.setka-sheet-layout {
   --setka-sheet-max: calc(var(--setka-visible-height) - var(--setka-dock-space) - max(8px, env(safe-area-inset-top, 0px)));
 }
 body.setka-sheet-layout #st34Nav {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   height: 64px;
   width: min(calc(100% - 22px), 480px);
   bottom: calc(8px + env(safe-area-inset-bottom, 0px) + var(--setka-keyboard-inset));
