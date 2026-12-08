@@ -217,8 +217,9 @@
     .st-day-guide-demo output{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
     .st-day-guide-range{width:100%;margin:0;accent-color:#eee}
     #stTodayTools{display:flex;flex:0 0 auto!important;gap:6px;align-items:center;justify-content:flex-end;margin-left:auto;min-width:0}
-    #st34Layer .st-top.st-today-header-placeholder{visibility:hidden;pointer-events:none}
-    #stTodayFixedHeader{position:fixed;z-index:109008;display:flex;align-items:center;gap:9px;width:min(calc(100% - 58px),482px);left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top,0px)) + 40px);box-sizing:border-box;margin:0;padding:0;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;pointer-events:none}
+    #st34Layer .st-top.st-today-header-placeholder{display:none!important}
+    body.setka-sheet-layout #st34Layer.st-today-fixed-content>.st-wrap{margin-top:var(--today-header-reserve,0px);max-height:none;min-height:0;overflow-y:auto;flex:1 1 0}
+    #stTodayFixedHeader{position:fixed;z-index:109008;display:flex;align-items:center;gap:9px;width:min(calc(100% - 58px),482px);left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top,0px)) + 40px)!important;box-sizing:border-box;margin:0;padding:0;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;pointer-events:none}
     #stTodayFixedHeader[hidden]{display:none!important}#stTodayFixedHeader button{pointer-events:auto}#stTodayFixedHeader .st-back{width:36px;height:36px;flex:none;font-size:22px}#stTodayFixedHeader .st-title{font-size:23px;font-weight:650;line-height:1.15;margin:0;min-width:0;flex:1}
     body:has(#st34InfoOverlay) #stTodayFixedHeader{visibility:hidden}
     #stTodayTools[hidden]{display:none!important}body:has(#st34InfoOverlay) #stTodayTools{visibility:hidden}
@@ -904,7 +905,7 @@
     rule();
     section("Кольцо выбранного дня");
     const frameChoices=document.createElement("div");frameChoices.className="st-day-frame-choices";body.append(frameChoices);
-    for(const choice of DAY_FRAME_COLORS){const b=document.createElement("button");b.type="button";b.dataset.frameColor=choice.color;b.innerHTML='<i style="border-color:'+choice.color+'"></i><span>'+esc(choice.label)+'</span>';b.setAttribute("aria-label",choice.label);b.onclick=()=>{frameColor=choice.color;paintFrame()};frameChoices.append(b)}
+    for(const choice of DAY_FRAME_COLORS){const b=document.createElement("button");b.type="button";b.dataset.frameColor=choice.color;b.innerHTML='<i style="border-color:'+displayDayFrameColor(choice.color,frameLevel)+'"></i><span>'+esc(choice.label)+'</span>';b.setAttribute("aria-label",choice.label);b.onclick=()=>{frameColor=choice.color;paintFrame()};frameChoices.append(b)}
     const framePreview=document.createElement("div");framePreview.className="st-day-frame-preview";framePreview.setAttribute("aria-label","Предпросмотр семи дней календаря");body.append(framePreview);
     const frameLevelLabel=document.createElement("label");frameLevelLabel.className="st-day-color-label";frameLevelLabel.textContent="Насыщенность кольца";
     const frameRange=document.createElement("input");frameRange.type="range";frameRange.className="st-day-guide-range";frameRange.min="0";frameRange.max="100";frameRange.step="1";frameRange.value=String(frameLevel);frameRange.setAttribute("aria-label","Насыщенность кольца выбранного дня");frameRange.oninput=()=>{frameLevel=Number(frameRange.value);paintFrame()};
@@ -989,15 +990,21 @@
         const original=layer.querySelector(".st-top"),label=original?.querySelector(".st-title")?.textContent?.trim(),active=label==="Сегодня"&&!layer.classList.contains("hidden");
         header.hidden=!active;
         if(label==="Сегодня"&&original&&!original.classList.contains("st-today-header-placeholder")){original.classList.add("st-today-header-placeholder");original.setAttribute("aria-hidden","true");original.querySelector(".st-back")?.setAttribute("tabindex","-1")}
-        if(!active)return;
-        // Anchor to the fully expanded sheet, never to the current draggable height.
-        const css=getComputedStyle(layer),bottom=parseFloat(css.bottom),max=parseFloat(css.maxHeight),rect=layer.getBoundingClientRect();
-        if(Number.isFinite(bottom)&&Number.isFinite(max)&&max>0)header.style.top=Math.max(40,innerHeight-bottom-max+40)+"px";
-        if(rect.width>36)header.style.width=(rect.width-36)+"px";
+        layer.classList.toggle("st-today-fixed-content",active);
+        if(!active){layer.style.removeProperty("--today-header-reserve");return}
+        // Header is viewport-fixed by CSS, never positioned from the elevator.
+        // Only the scroll viewport changes: its top may not cross the header.
+        const grip=layer.querySelector("#st34SheetGrip"),rect=layer.getBoundingClientRect();
+        const naturalTop=grip?.getBoundingClientRect().bottom??rect.top;
+        const reserve=Math.max(0,Math.ceil(header.getBoundingClientRect().bottom+12-naturalTop));
+        const value=reserve+"px";if(layer.style.getPropertyValue("--today-header-reserve")!==value)layer.style.setProperty("--today-header-reserve",value);
       };
-      header.sync=sync;new MutationObserver(sync).observe(layer,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
-      window.addEventListener("resize",sync);window.visualViewport?.addEventListener("resize",sync);
-      window.addEventListener("setka:overlay-visibility",()=>requestAnimationFrame(sync));
+      let pending=0;const queue=()=>{if(!pending)pending=requestAnimationFrame(()=>{pending=0;sync()})};
+      header.sync=sync;new MutationObserver(queue).observe(layer,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
+      if(typeof ResizeObserver==="function"){const resize=new ResizeObserver(queue);resize.observe(layer);resize.observe(header)}
+      window.addEventListener("resize",queue);window.visualViewport?.addEventListener("resize",queue);
+      layer.addEventListener("transitionend",queue);
+      window.addEventListener("setka:overlay-visibility",queue);
     }
     header.sync();
   }

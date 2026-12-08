@@ -39,8 +39,17 @@ try{
   assert.equal(await tab('today').getAttribute('aria-expanded'),'false');
   await tab('today').click();await card.waitFor({state:'visible'});
   const fixedHeader=page.locator('#stTodayFixedHeader');await fixedHeader.waitFor();const topBefore=(await fixedHeader.boundingBox()).y;
-  await page.locator('#st34SheetGrip').press('ArrowDown');assert.ok(Math.abs((await fixedHeader.boundingBox()).y-topBefore)<1);
-  await page.locator('#st34SheetGrip').press('End');
+  const grip=page.locator('#st34SheetGrip'),layerBefore=(await card.boundingBox()).height;
+  await grip.press('ArrowDown');assert.ok(Math.abs((await fixedHeader.boundingBox()).y-topBefore)<1);
+  assert.ok((await card.boundingBox()).height<layerBefore);
+  await grip.press('End');
+  await page.waitForFunction(()=>document.querySelector('#st34Layer>.st-wrap').getBoundingClientRect().top>=document.querySelector('#stTodayFixedHeader').getBoundingClientRect().bottom);
+  await card.locator('.st-wrap').evaluate(el=>el.scrollTop=250);
+  assert.ok(Math.abs((await fixedHeader.boundingBox()).y-topBefore)<1);
+  assert.ok(await card.locator('.st-wrap').evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('#stTodayFixedHeader').getBoundingClientRect().bottom));
+  const gripRect=await grip.boundingBox();await page.mouse.move(gripRect.x+gripRect.width/2,gripRect.y+gripRect.height/2);await page.mouse.down();await page.mouse.move(gripRect.x+gripRect.width/2,gripRect.y+gripRect.height/2+110,{steps:8});await page.mouse.up();
+  assert.ok(Math.abs((await fixedHeader.boundingBox()).y-topBefore)<1);
+  await grip.press('End');await card.locator('.st-wrap').evaluate(el=>el.scrollTop=0);
   await page.getByRole('button',{name:'Информация о вкладке Сегодня'}).click();
   const guide=page.getByRole('dialog',{name:'Информация о вкладке Сегодня'});await guide.waitFor();
   assert.deepEqual(await guide.locator('.st-guide-block h3').allTextContents(),['Календарь','Календарь на весь месяц','Сквиш дня','Начать сессию','Как ты себя сейчас чувствуешь?','Мои состояния','Что было сегодня?','Заметки','Итоги дня','Пульс','Журнал дня','Что ты узнаёшь о себе']);
@@ -56,6 +65,8 @@ try{
   assert.deepEqual(await preview.locator('.st-day-mark-lit').evaluateAll(els=>els.map(e=>e.outerHTML)),originalDots);
   assert.equal(await daySettings.locator('.st-day-frame-preview-cell').count(),7);
   await daySettings.getByRole('button',{name:'Ледяной голубой'}).click();
+  await daySettings.getByRole('slider',{name:'Насыщенность кольца выбранного дня'}).fill('100');
+  for(const name of ['Серебро','Стальной']){const c=await daySettings.getByRole('button',{name,exact:true}).locator('i').evaluate(el=>getComputedStyle(el).borderTopColor);const [r,g,b]=c.match(/\d+/g).map(Number);assert.equal(r,g);assert.equal(g,b)}
   await daySettings.getByRole('slider',{name:'Насыщенность кольца выбранного дня'}).fill('83');
   assert.deepEqual(await preview.locator('.st-footprint-layer').evaluateAll(els=>els.map(e=>e.outerHTML)),originalOrbits);
   await daySettings.getByRole('slider',{name:'Насыщенность цветов сквиша дня'}).fill('37');

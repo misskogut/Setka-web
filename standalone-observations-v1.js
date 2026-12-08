@@ -146,9 +146,16 @@
   function dayFrameDisplayColor(hex,level=50){
     if(!/^#[0-9a-f]{6}$/i.test(hex||''))return hex;
     const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),v=Math.max(0,Math.min(100,Number(level)||0)),hi=Math.max(...rgb),lo=Math.min(...rgb);
-    if(v===50)return hex;
     const gray=rgb.reduce((a,b)=>a+b,0)/3;
-    const out=v<50?rgb.map(x=>gray+(x-gray)*v/50):hi===lo?rgb:rgb.map(x=>x+((x-lo)/(hi-lo)*255-x)*(v-50)/50);
+    // Existing persisted silver/steel codes are retained, but their appearance is
+    // achromatic. A neutral swatch changes luminosity, never becomes a hue.
+    if(hex.toLowerCase()==="#d6e2ed"||hex.toLowerCase()==="#929eaf"){
+      const light=Math.round(Math.min(255,gray*(.70+.60*v/100))),c=light.toString(16).padStart(2,'0');return "#"+c+c+c;
+    }
+    if(v===50||hi===lo)return hex;
+    // Scale chroma about the same gray axis, bounded by RGB gamut. No min/max stretch.
+    const factor=v<=50?v/50:1+(v-50)/50*Math.min(1,(255-gray)/Math.max(1,hi-gray)-1,gray/Math.max(1,gray-lo)-1);
+    const out=rgb.map(x=>Math.max(0,Math.min(255,gray+(x-gray)*factor)));
     return '#'+out.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
   }
   root.SetkaObservationsV1=Object.freeze({dayFrameDisplayColor,dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
