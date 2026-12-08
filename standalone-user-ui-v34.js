@@ -1044,10 +1044,10 @@
   // A sustained plasma arc: replace the irregular channel discretely,
   // never tween it into a slowly moving wave. Endpoints and luminosity
   // remain fixed; only its very narrow interior channel changes shape.
-  function dayZoomArcPath(minute,seed,variant=0,r0=59){
+  function dayZoomArcPath(minute,seed,variant=0,anchor){
     let rng=(Math.imul(seed+1,0x9e3779b1)^Math.imul(variant+1,0x85ebca6b)^Math.floor(minute*60000))>>>0;
     const random=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296};
-    const angle=minute*Math.PI/720,ux=Math.sin(angle),uy=-Math.cos(angle),nx=-uy,ny=ux,length=106-r0;
+    const angle=minute*Math.PI/720,endX=110+106*Math.sin(angle),endY=110-106*Math.cos(angle),dx=endX-anchor.x,dy=endY-anchor.y,length=Math.hypot(dx,dy),ux=dx/Math.max(length,.001),uy=dy/Math.max(length,.001),nx=-uy,ny=ux;
     const segments=Math.max(14,Math.ceil(length/1.5)),phase=random()*Math.PI*2,phase2=random()*Math.PI*2;
     const bend=(random()*2-1)*Math.min(1.65,length*.035),points=[];
     let drift=0;
@@ -1058,7 +1058,7 @@
       drift=drift*.68+(random()*2-1)*.27;
       const envelope=Math.pow(Math.sin(Math.PI*t),.6);
       const side=fixed?0:envelope*(bend*Math.sin(Math.PI*t)+.36*Math.sin(t*Math.PI*3+phase)+.16*Math.sin(t*Math.PI*9+phase2)+drift+(random()-.5)*.13);
-      const r=r0+length*p;points.push([110+r*ux+side*nx,110+r*uy+side*ny])
+      points.push(fixed?(k===0?[anchor.x,anchor.y]:[endX,endY]):[anchor.x+length*p*ux+side*nx,anchor.y+length*p*uy+side*ny])
     }
     const fmt=p=>p.map(v=>v.toFixed(3)).join(" ");let path="M"+fmt(points[0]);
     for(let k=0;k<points.length-1;k++){
@@ -1068,31 +1068,101 @@
     }
     return path
   }
-  function dayZoomDetails(row,mark,reduced){
+  // Sample actual rendered SVG paths once, in each rotating layer's own
+  // coordinate system. Transform only the query point each animation frame.
+  const dayArcXY=(m,x,y)=>({x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f});
+  function dayArcClosestSample(groups,target){
+    let best=null,bestD=Infinity;
+    for(const g of groups){
+      const q=dayArcXY(g.inverse,target.x,target.y),scale=g.matrix.a*g.matrix.a+g.matrix.b*g.matrix.b;
+      for(const shape of g.shapes){
+        const pts=shape.points;
+        for(let i=0;i<pts.length;i+=2){
+          const dx=pts[i]-q.x,dy=pts[i+1]-q.y,d=(dx*dx+dy*dy)*scale;
+          if(d<bestD){bestD=d;best={g,shape,index:i/2,q}}
+        }
+      }
+    }
+    return best
+  }
+  function dayArcGeometry(source){
+    const result=[];
+    for(const layer of source.querySelectorAll(".st-footprint-layer")){
+      const ctm=layer.getScreenCTM?.();if(!ctm)continue;
+      let inv;try{inv=ctm.inverse()}catch(_){continue}
+      const shapes=[];
+      for(const el of layer.querySelectorAll("ellipse,path")){
+        if(el.closest("defs,mask,clipPath"))continue;
+        try{
+          const length=el.getTotalLength(),matrix=inv.multiply(el.getScreenCTM());
+          if(!(length>0)||!Number.isFinite(length))continue;
+          const count=Math.max(8,Math.ceil(length/1.15)),step=length/count,points=new Float32Array((count+1)*2);
+          for(let i=0;i<=count;i++){const p=el.getPointAtLength(i*step),v=dayArcXY(matrix,p.x,p.y);points[i*2]=v.x;points[i*2+1]=v.y}
+          shapes.push({el,length,step,matrix,points})
+        }catch(_){}
+      }
+      if(shapes.length)result.push({layer,shapes})
+    }
+    return result
+  }
+  function dayArcAnchor(best){
+    const {g,shape,index,q}=best;
+    // Refine the winning sample on the exact path, not on a polygonal
+    // approximation, so the luminous tip is always on the stroke.
+    const at=t=>{const p=shape.el.getPointAtLength(t);return dayArcXY(shape.matrix,p.x,p.y)};
+    const dist=t=>{const p=at(t);return (p.x-q.x)**2+(p.y-q.y)**2};
+    let lo=Math.max(0,(index-1)*shape.step),hi=Math.min(shape.length,(index+1)*shape.step);
+    for(let i=0;i<10;i++){const a=lo+(hi-lo)/3,b=hi-(hi-lo)/3;if(dist(a)<dist(b))hi=b;else lo=a}
+    const candidates=[lo,hi,(lo+hi)/2,index*shape.step],t=candidates.reduce((a,b)=>dist(a)<=dist(b)?a:b);
+    const p=at(t);return dayArcXY(g.matrix,p.x,p.y)
+  }
+  function dayZoomDetails(row,mark,reduced,source){
     const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
     svg.setAttribute("viewBox","0 0 220 220");svg.setAttribute("class","st-day-zoom-details");svg.setAttribute("aria-hidden","true");
     const minutes=dayZoomPlayStarts(row,window.SetkaObservationsV1.minuteOfDay);
     // Exact coincident starts share one endpoint; no artificial angle shifts.
-    const unique=[...new Set(minutes)],r0=mark.minutes>60?70:mark.minutes>30?66:mark.minutes>0?58:6,glowId="st-day-plasma-glow-"+(++dayFootprintSvgSerial);
+    const unique=[...new Set(minutes)],glowId="st-day-plasma-glow-"+(++dayFootprintSvgSerial);
     let html='<g class="st-day-zoom-hours">';
     for(let h=0;h<24;h++){
       const a=h*Math.PI/12,ux=Math.sin(a),uy=-Math.cos(a),major=h%6===0;
       html+='<path d="M'+(110+110*ux).toFixed(3)+' '+(110+110*uy).toFixed(3)+' L'+(110+(major?113:111.7)*ux).toFixed(3)+' '+(110+(major?113:111.7)*uy).toFixed(3)+'"/>';
       if(major)html+='<text x="'+(110+120*ux).toFixed(3)+'" y="'+(110+120*uy).toFixed(3)+'">'+String(h).padStart(2,"0")+'</text>';
     }
-    html+='</g><defs><filter id="'+glowId+'" x="-120%" y="-120%" width="340%" height="340%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation=".68"/></filter></defs><g fill="none" stroke-linecap="round" stroke-linejoin="round">';
+    html+='</g><defs><filter id="'+glowId+'" filterUnits="userSpaceOnUse" x="-8" y="-8" width="236" height="236" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation=".68"/></filter></defs><g fill="none" stroke-linecap="round" stroke-linejoin="round">';
     unique.forEach((minute,i)=>{
       const a=minute*Math.PI/720,x=(110+106*Math.sin(a)).toFixed(3),y=(110-106*Math.cos(a)).toFixed(3);
-      const frames=Array.from({length:24},(_,v)=>dayZoomArcPath(minute,i,v,r0)),path=frames[0],id="st-day-arc-"+(++dayFootprintSvgSerial);
-      // A single animated geometry is shared by all three luminous layers,
-      // avoiding mismatched edges or a blank frame between discharges.
-      const duration=(1.05+(i%5)*.035).toFixed(3),delay=(-(i%7)*.073).toFixed(3);
-      const animate=reduced?'':'<animate attributeName="d" values="'+frames.join(";")+'" dur="'+duration+'s" begin="'+delay+'s" repeatCount="indefinite" calcMode="discrete"/>';
-      html+='<defs><path id="'+id+'" d="'+path+'">'+animate+'</path></defs><g class="st-day-play-arc" fill="none">';
+      const id="st-day-arc-"+(++dayFootprintSvgSerial);
+      html+='<defs><path id="'+id+'" data-arc-path="'+i+'"/></defs><g class="st-day-play-arc" data-arc-index="'+i+'" visibility="hidden" fill="none">';
       html+='<use href="#'+id+'" stroke="#477cff" stroke-width="1.12" opacity=".55" filter="url(#'+glowId+')"/><use href="#'+id+'" stroke="#8ec9ff" stroke-width=".54" opacity=".65"/><use href="#'+id+'" stroke="#f2f9ff" stroke-width=".23" opacity=".98"/>';
       html+='<circle cx="'+x+'" cy="'+y+'" r=".85" fill="#88baff" opacity=".55" filter="url(#'+glowId+')"/><circle cx="'+x+'" cy="'+y+'" r=".29" fill="#effaff" opacity=".9"/></g>';
     });
-    svg.innerHTML=html+'</g>';return {svg,count:minutes.length};
+    svg.innerHTML=html+'</g>';
+    const arcs=unique.map((minute,i)=>({minute,i,target:{x:110+106*Math.sin(minute*Math.PI/720),y:110-106*Math.cos(minute*Math.PI/720)},path:svg.querySelector('[data-arc-path="'+i+'"]'),group:svg.querySelector('[data-arc-index="'+i+'"]')}));
+    let frameId=0,stopped=true,geometry=null;
+    const central=source.querySelector('g > circle[r="3"]');
+    function frame(now){
+      frameId=0;if(stopped||!svg.isConnected)return;
+      const screen=svg.getScreenCTM?.();
+      if(screen){
+        try{
+          const inverse=screen.inverse();geometry??=dayArcGeometry(source);
+          const groups=[];
+          for(const g of geometry){const ctm=g.layer.getScreenCTM?.();if(!ctm)continue;const matrix=inverse.multiply(ctm);groups.push({...g,matrix,inverse:matrix.inverse()})}
+          for(const arc of arcs){
+            const best=dayArcClosestSample(groups,arc.target);let anchor=best?dayArcAnchor(best):null;
+            if(!anchor&&central){const ctm=central.getScreenCTM?.();if(ctm)anchor=dayArcXY(inverse.multiply(ctm),Number(central.getAttribute("cx"))||0,Number(central.getAttribute("cy"))||0)}
+            if(!anchor||!Number.isFinite(anchor.x)||!Number.isFinite(anchor.y)){arc.group.setAttribute("visibility","hidden");continue}
+            const variant=reduced?0:Math.floor((now+arc.i*17)/46)%24;
+            arc.path.setAttribute("d",dayZoomArcPath(arc.minute,arc.i,variant,anchor));
+            arc.group.setAttribute("visibility","visible")
+          }
+        }catch(_){for(const arc of arcs)arc.group.setAttribute("visibility","hidden")}
+      }
+      if(!reduced)frameId=requestAnimationFrame(frame);
+    }
+    function start(){if(!arcs.length||!stopped)return;stopped=false;geometry=null;frame(performance.now())}
+    function stop(){stopped=true;cancelAnimationFrame(frameId);frameId=0;geometry=null}
+    return {svg,count:minutes.length,start,stop};
   }
   function openDayZoom(btn,row,mark){
     if(dayZoom||!btn?.isConnected)return;
@@ -1115,11 +1185,11 @@
     const originTransform=rect=>{const target=visual.offsetWidth;return "translate(calc(-50% + "+(rect.left+rect.width/2-window.innerWidth/2)+"px),calc(-50% + "+(rect.top+rect.height/2-window.innerHeight/2)+"px)) scale("+rect.width/Math.max(1,target)+")"};
     const small=originTransform(start);
     const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    const details=dayZoomDetails(row,mark,reduced);visual.append(details.svg);overlay.setAttribute("aria-label","Сквиш дня, "+details.count+" начал игры. Коснись экрана, чтобы закрыть.");
+    const details=dayZoomDetails(row,mark,reduced,svg);visual.append(details.svg);overlay.setAttribute("aria-label","Сквиш дня, "+details.count+" начал игры. Коснись экрана, чтобы закрыть.");
     let motion=null,dim=null,closing=false,finished=false;
     const timing={duration:360,easing:"cubic-bezier(.22,.75,.20,1)",fill:"both"};
     function cleanup(restoreFocus=true){
-      if(finished)return;finished=true;motion?.cancel();dim?.cancel();
+      if(finished)return;finished=true;details.stop();motion?.cancel();dim?.cancel();
       const p=phases();svg.style.filter=originalFilter;
       if(source.isConnected){source.append(svg);source.style.visibility=sourceVisibility;restorePhases(p)}
       overlay.remove();document.removeEventListener("keydown",key,true);window.removeEventListener("resize",resize);if(layer)layer.inert=oldInert;
@@ -1127,7 +1197,7 @@
       if(restoreFocus&&btn.isConnected){const el=previousFocus?.isConnected&&layer?.contains(previousFocus)?previousFocus:btn;el.focus?.({preventScroll:true})}
     }
     function close(){
-      if(closing||finished)return;closing=true;visual.classList.remove("is-detailed");
+      if(closing||finished)return;closing=true;visual.classList.remove("is-detailed");details.stop();
       if(reduced||!visual.animate||!source.isConnected){cleanup();return}
       const from=getComputedStyle(visual).transform,opacity=getComputedStyle(shade).opacity;
       motion?.cancel();dim?.cancel();
@@ -1141,7 +1211,7 @@
     dayZoom={overlay,svg,day:btn.dataset.day,cleanup};
     overlay.addEventListener("click",close);document.addEventListener("keydown",key,true);window.addEventListener("resize",resize);
     overlay.focus({preventScroll:true});
-    if(!reduced&&visual.animate){motion=visual.animate([{transform:small},{transform:full}],timing);dim=shade.animate([{opacity:0},{opacity:1}],timing);motion.finished.then(()=>{if(!closing&&!finished)visual.classList.add("is-detailed")},()=>{})}else visual.classList.add("is-detailed");
+    if(!reduced&&visual.animate){motion=visual.animate([{transform:small},{transform:full}],timing);dim=shade.animate([{opacity:0},{opacity:1}],timing);motion.finished.then(()=>{if(!closing&&!finished){details.start();visual.classList.add("is-detailed")}},()=>{})}else{details.start();visual.classList.add("is-detailed")}
   }
   function dayRefresh(){const wrap=document.querySelector("#st34Layer #stBody")?.parentElement,top=wrap?.scrollTop||0;showToday(true);if(wrap)wrap.scrollTop=top}
   function daySection(parent,title,html=""){const el=document.createElement("section");el.className="st-day-card";el.innerHTML='<h3>'+esc(title)+'</h3>'+html;parent.appendChild(el);return el}
