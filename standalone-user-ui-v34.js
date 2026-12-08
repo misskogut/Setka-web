@@ -215,6 +215,11 @@
     .st-day-guide-demo .st-day-guide-glyph{width:168px}
     .st-day-guide-demo output{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
     .st-day-guide-range{width:100%;margin:0;accent-color:#eee}
+    #stTodayTools{position:fixed;top:calc(max(8px,env(safe-area-inset-top,0px)) + 5px);left:max(18px,calc(50% - 242px));display:flex;gap:6px;align-items:center;z-index:109010}
+    #stTodayTools[hidden]{display:none!important}body:has(#st34InfoOverlay) #stTodayTools{visibility:hidden}
+    .st-today-tool{width:29px;height:29px;border:1px solid #555;border-radius:50%;background:#0a0a0a;color:#ddd;display:grid;place-items:center;font:14px system-ui;padding:0;touch-action:manipulation}
+    .st-today-tool svg{width:17px;height:17px;stroke:currentColor;fill:none}
+    .st-day-color-label{display:grid;gap:7px;font-size:12px}.st-day-color-swatches{display:flex;gap:5px}.st-day-color-swatches i{flex:1;height:14px;border-radius:8px}.st-day-color-edges{display:flex;justify-content:space-between;font-size:11px;color:#aaa}
     .st-day-guide-presets{display:flex;justify-content:space-between;gap:4px}
     .st-day-guide-presets button{background:transparent;border:1px solid #383838;border-radius:12px;padding:5px 8px;font-size:11px;min-width:0}
     .st-day-guide-presets button[aria-pressed=true]{background:#eee;color:#111;border-color:#eee}
@@ -535,6 +540,10 @@
   const dayFootprintStyleKey=()=>window.SetkaDataScopeV1?.key?.("setka:day-footprint-style:v1")||"setka:day-footprint-style:v1";
   function readDayFootprintStyle(){try{const id=localStorage.getItem(dayFootprintStyleKey());if(DAY_FOOTPRINT_STYLES.some(x=>x.id===id))return id}catch(_){}return DAY_FOOTPRINT_DEFAULT}
   function saveDayFootprintStyle(id){if(!DAY_FOOTPRINT_STYLES.some(x=>x.id===id))return false;try{localStorage.setItem(dayFootprintStyleKey(),id);return localStorage.getItem(dayFootprintStyleKey())===id}catch(_){return false}}
+  const dayColorKey=()=>window.SetkaDataScopeV1?.key?.("setka:day-footprint-color:v1")||"setka:day-footprint-color:v1";
+  function readDayColor(){try{const raw=localStorage.getItem(dayColorKey());if(raw!==null&&Number.isFinite(Number(raw)))return Math.max(0,Math.min(100,Number(raw)))}catch(_){}return 50}
+  function saveDayColor(v){try{localStorage.setItem(dayColorKey(),String(v));return localStorage.getItem(dayColorKey())===String(v)}catch(_){return false}}
+  const displayDayColor=(hex,level=readDayColor())=>window.SetkaObservationsV1.dayDisplayColor(hex,level);
   let dayFootprintSvgSerial=0;
   // Six categories, independently of minutes of play. One central and five peripheral positions.
   function dayFootprint(row){
@@ -552,25 +561,31 @@
     return {mood,flags,minutes,played:ms>0,active:ms>0||flags.some(Boolean),timeline,orbitColors};
   }
   function dayElapsed(k,now=new Date()){const today=dayKey(now);return k<today?1440:k>today?0:now.getHours()*60+now.getMinutes()+now.getSeconds()/60}
-  function dayClockArt(mark,elapsed){
-    const end=Math.max(0,Math.min(1440,Number(elapsed)||0)),r=106,polar=(radius,m)=>[(radius*Math.sin(m*Math.PI/720)).toFixed(3),(-radius*Math.cos(m*Math.PI/720)).toFixed(3)].join(" ");
+  function dayClockArt(mark,elapsed,level=readDayColor()){
+    const end=Math.max(0,Math.min(1440,Number(elapsed)||0)),r=106,xy=(radius,m)=>[(radius*Math.sin(m*Math.PI/720)).toFixed(4),(-radius*Math.cos(m*Math.PI/720)).toFixed(4)],polar=(radius,m)=>xy(radius,m).join(" ");
     let svg='<circle r="'+r+'" stroke="#444449" stroke-width="5" fill="none"/>';
-    for(const seg of window.SetkaObservationsV1.dayClockSegments(mark.timeline,end,mark.active,DAY_MOOD_COLORS)){
-      if(seg.end-seg.start>=1440)svg+='<circle r="'+r+'" stroke="'+seg.color+'" stroke-width="5" fill="none"/>';
-      else svg+='<path d="M'+polar(r,seg.start)+' A'+r+' '+r+' 0 '+(seg.end-seg.start>720?1:0)+' 1 '+polar(r,seg.end)+'" stroke="'+seg.color+'" stroke-width="5" fill="none"/>';
-    }
-    for(const {hour,value} of mark.timeline?.hours||[])if(hour*60<=end)svg+='<circle class="st-day-mark-lit" cx="'+(94*Math.sin(hour*Math.PI/12)).toFixed(2)+'" cy="'+(-94*Math.cos(hour*Math.PI/12)).toFixed(2)+'" r="4.5" fill="'+dayMoodColor(value)+'"/>';
+    const serial=++dayFootprintSvgSerial,segments=window.SetkaObservationsV1.dayClockSegments(mark.timeline,end,mark.active,DAY_MOOD_COLORS);
+    // Adjacent sub-arcs share exact endpoint colors. Tiny overlaps prevent antialias gaps.
+    segments.forEach((seg,i)=>{
+      const c=displayDayColor(seg.color,level),d=displayDayColor(seg.colorEnd,level);
+      if(seg.end-seg.start>=1440){svg+='<circle r="'+r+'" stroke="'+c+'" stroke-width="5" fill="none"/>';return}
+      let stroke=c;
+      if(c!==d){const id="st-day-gradient-"+serial+"-"+i,[x1,y1]=xy(r,seg.start),[x2,y2]=xy(r,seg.end);svg+='<defs><linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"><stop offset="0" stop-color="'+c+'"/><stop offset="1" stop-color="'+d+'"/></linearGradient></defs>';stroke='url(#'+id+')'}
+      const start=i===0?seg.start:Math.max(0,seg.start-.16),stop=i===segments.length-1?seg.end:Math.min(end,seg.end+.16);
+      svg+='<path d="M'+polar(r,start)+' A'+r+' '+r+' 0 '+(stop-start>720?1:0)+' 1 '+polar(r,stop)+'" stroke="'+stroke+'" stroke-width="5" fill="none"/>';
+    });
+    for(const {hour,value} of mark.timeline?.hours||[])if(hour*60<=end)svg+='<circle class="st-day-mark-lit" cx="'+(94*Math.sin(hour*Math.PI/12)).toFixed(2)+'" cy="'+(-94*Math.cos(hour*Math.PI/12)).toFixed(2)+'" r="4.5" fill="'+displayDayColor(value===null?"#ffffff":dayMoodColor(value),level)+'"/>';
     return svg;
   }
-  function dayFootprintSvg(mark,styleId=readDayFootprintStyle(),elapsed=1440){
+  function dayFootprintSvg(mark,styleId=readDayFootprintStyle(),elapsed=1440,level=readDayColor()){
     const filled=Math.min(6,mark.flags.filter(Boolean).length),total=Math.max(0,Math.floor(Number(mark.minutes)||0)),n=Math.min(120,total);
     if(!filled&&!n&&!mark.timeline)return "";
     const style=DAY_FOOTPRINT_STYLES.find(x=>x.id===styleId)||DAY_FOOTPRINT_STYLES.find(x=>x.id===DAY_FOOTPRINT_DEFAULT);
-    let svg='<svg viewBox="0 0 220 220" fill="none" aria-hidden="true"><g transform="translate(110 110)">';
+    let svg='<svg viewBox="0 0 220 220" fill="none" aria-hidden="true" style="color:'+displayDayColor(dayMoodColor(mark.mood),level)+'"><g transform="translate(110 110)">';
     const group=(period,direction,attrs="")=>'<g class="st-footprint-layer" style="--footprint-period:'+period+'s;--footprint-direction:'+direction+'" '+attrs+'>';
     svg+=group(32,"normal");
     // An ellipse is invariant under 180 degrees: 180/30 = 6 degrees per minute.
-    for(let i=0;i<Math.min(n,30);i++)svg+='<ellipse rx="'+(24+2.5*Math.sin(i*.073)).toFixed(2)+'" ry="'+(65+3*Math.sin(i*.037)).toFixed(2)+'" transform="rotate('+(i*6-20)+')" stroke="'+(mark.orbitColors?.[i]||"currentColor")+'" stroke-width="1.15" opacity="'+(n>30?.46:.85)+'"/>';
+    for(let i=0;i<Math.min(n,30);i++)svg+='<ellipse rx="'+(24+2.5*Math.sin(i*.073)).toFixed(2)+'" ry="'+(65+3*Math.sin(i*.037)).toFixed(2)+'" transform="rotate('+(i*6-20)+')" stroke="'+(mark.orbitColors?.[i]?displayDayColor(mark.orbitColors[i],level):"currentColor")+'" stroke-width="1.15" opacity="'+(n>30?.46:.85)+'"/>';
     svg+='</g>';
     // Outer ornaments first, central petals second, middle ornaments third.
     const stages=[{path:style.paths[0],start:30,period:43,dir:"reverse",width:1.6,opacity:.95,scale:.96},{path:style.paths[2],start:60,period:23,dir:"reverse",width:1.3,opacity:1,central:true},{path:style.paths[1],start:90,period:54,dir:"normal",width:1.1,opacity:.64}];
@@ -586,14 +601,14 @@
         svg+='<defs><mask id="'+mask+'" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="-32" y="-32" width="64" height="64" style="mask-type:luminance"><rect x="-32" y="-32" width="64" height="64" fill="white" stroke="none"/>'+path(0,'fill="black" stroke="black" stroke-width="1.5"')+path(1,'fill="black" stroke="black" stroke-width="1.5"')+'</mask></defs>';
       }
       for(let i=0;i<count;i++){
-        const attrs=(stage.central?'fill="var(--footprint-bg,#191919)"':'fill="none"')+(mark.orbitColors?.[stage.start+i]?' stroke="'+mark.orbitColors[stage.start+i]+'"':'');
+        const attrs=(stage.central?'fill="var(--footprint-bg,#191919)"':'fill="none"')+(mark.orbitColors?.[stage.start+i]?' stroke="'+displayDayColor(mark.orbitColors[stage.start+i],level)+'"':'');
         svg+=path(i,attrs+(mask&&i>=27?' mask="url(#'+mask+')"':''));
       }
       svg+='</g>';
     }
     // Independent stationary calendar frame. Older saved snapshots keep their original layout.
     if(mark.timeline){
-      svg+='<g class="st-day-clock-frame" data-elapsed="'+elapsed+'">'+dayClockArt(mark,elapsed)+'</g>';
+      svg+='<g class="st-day-clock-frame" data-elapsed="'+elapsed+'">'+dayClockArt(mark,elapsed,level)+'</g>';
       if(filled&&!n)svg+='<circle r="3" fill="'+DAY_NEUTRAL+'"/>';
     }else if(filled){
       svg+=group(58,"reverse");
@@ -773,21 +788,22 @@
   }
   // Information uses the very same SVG renderer as real recorded days.
   // All controls below are a local demonstration, never research events.
-  function showTodayInfo(trigger){
+  function showTodayInfo(trigger,settings=false){
     if(document.getElementById("st34InfoOverlay"))return;
     const overlay=document.createElement("div");overlay.id="st34InfoOverlay";overlay.style.cssText="align-items:center;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none";
-    const sheet=document.createElement("div");sheet.className="st34-sheet";sheet.setAttribute("role","dialog");sheet.setAttribute("aria-modal","true");sheet.setAttribute("aria-label","Информация о вкладке Сегодня");
-    const head=document.createElement("div");head.className="st34-sheet-head";head.innerHTML='<h2>Сегодня</h2><button type="button" class="st34-close" aria-label="Закрыть">×</button>';
+    const sheet=document.createElement("div");sheet.className="st34-sheet";sheet.setAttribute("role","dialog");sheet.setAttribute("aria-modal","true");sheet.setAttribute("aria-label",settings?"Настройки сквиша дня":"Информация о вкладке Сегодня");
+    const head=document.createElement("div");head.className="st34-sheet-head";head.innerHTML='<h2>'+(settings?'Настройки сквиша дня':'Сегодня')+'</h2><button type="button" class="st34-close" aria-label="Закрыть">×</button>';
     const body=document.createElement("div");body.className="st-day-guide";
     const flagsNames=["Настроение","Состояния","События","Заметка","Биосквиш","Сессии"];
     const arts=["M8 14q4 4 8 0 M9 9h.1 M15 9h.1 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0","M2 7q4-5 10 0t10 0 M2 12q4-5 10 0t10 0 M2 17q4-5 10 0t10 0","M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14","M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","M3 12h5l2-5 4 10 2-5h5 M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6z"];
     const empty=[false,false,false,false,false,false];
-    let styleId=readDayFootprintStyle(),savedStyle=styleId,lastPaintedStyle=null;const examples=[];
+    let styleId=readDayFootprintStyle(),savedStyle=styleId,lastPaintedStyle=null,level=readDayColor(),savedLevel=level;const examples=[];
     function mark(minutes=0,mood=null,flags=empty,force=false){return {minutes,mood,flags,played:force||minutes>0,active:force||minutes>0||flags.some(Boolean),timeline:{moods:mood===null?[]:[{minute:480,value:mood}],hours:flags.flatMap((v,i)=>v?[{hour:8+i*2,value:mood}]:[])}}}
-    function glyph(m,example=false){const index=example?examples.push(m)-1:null;return '<span class="st-day-guide-glyph" style="color:'+dayMoodColor(m.mood)+'"'+(example?' data-guide-example="'+index+'"':"")+'>'+dayFootprintSvg(m,styleId)+'</span>'}
+    function glyph(m,example=false){const index=example?examples.push(m)-1:null;return '<span class="st-day-guide-glyph" style="color:'+dayMoodColor(m.mood)+'"'+(example?' data-guide-example="'+index+'"':"")+'>'+dayFootprintSvg(m,styleId,1440,level)+'</span>'}
     function section(title,html=""){body.insertAdjacentHTML("beforeend",'<h3>'+esc(title)+'</h3>'+html)}
     function rule(){body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-rule"></div>')}
     function legend(symbol,title,copy){body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-legend">'+symbol+'<div><b>'+esc(title)+'</b><p>'+esc(copy)+'</p></div></div>')}
+    if(!settings){
     body.innerHTML='<p>Отмечай настроение, ощущения и события, сохраняй мысли или просто играй со сквишами. Так у каждого дня появляется свой рисунок.</p>';
     rule();section("Сквиш-отпечаток дня");
     const series=[["Пусто",mark()],["Отметка",mark(0,null,[false,true,false,false,false])],["1 мин",mark(1)],["10 мин",mark(10,3,[true,true,false,false,false])],["30 мин",mark(30,4,[true,true,true,false,false])],["40 мин",mark(40,5,[true,true,true,true,false])],["120 мин",mark(120,5,[true,true,true,true,true,true])]];
@@ -797,7 +813,14 @@
     legend(glyph(mark(0,5,[true,true,true,true,true,true]),true),"Точки вокруг","По точкам видно, в какие часы ты делала отметки. Несколько отметок за один час оставят одну точку.");
     legend(glyph(mark(30),true),"Время со сквишами","Каждая минута игры добавляет виток к твоему рисунку.");
     legend(glyph(mark(120,5,[true,true,true,true,true,true]),true),"Как растёт рисунок","Чем больше времени ты проводишь со сквишами, тем интереснее становится узор. Через два часа рисунок завершён, но время игры продолжает считаться.");
-    rule();section("Как проходит твой день",'<p>Серый круг — это сутки. Если у дня есть записи или время игры, линия постепенно заполняется по мере того, как проходит день. К полуночи она замыкается. Если день пустой, круг остаётся серым.</p><p>Цвет линии показывает, как менялось твоё настроение. Пока настроение не отмечено, линия остаётся нейтральной.</p>');
+    rule();section("Как проходит твой день",'<p>Серый круг — это сутки. Если у дня есть записи или время игры, линия постепенно заполняется по мере того, как проходит день. К полуночи она замыкается. Если день пустой, круг остаётся серым.</p><p>Цвет линии показывает, как менялось твоё настроение. Пока настроение не отмечено, линия светится белым.</p>');
+    legend('<span class="st-day-guide-symbol">'+dayIcon("M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4")+'</span>',"Твой календарь","Листай даты влево и вправо. Нажми на название месяца, чтобы открыть полный календарь.");
+    legend('<span class="st-day-guide-symbol">'+dayIcon(arts[3])+'</span>',"Журнал дня","Все твои записи за день собраны в одном месте.");
+    sheet.append(head,body);overlay.append(sheet);document.body.append(overlay);
+    const key=e=>{if(e.key==="Escape")close()};function close(){overlay.remove();document.removeEventListener("keydown",key);if(trigger?.isConnected)trigger.focus({preventScroll:true})}
+    head.querySelector("button").onclick=close;overlay.onclick=e=>{if(e.target===overlay)close()};document.addEventListener("keydown",key);head.querySelector("button").focus({preventScroll:true});return;
+    }
+    body.innerHTML='<p>Выбери узор и цвета, которые тебе нравятся. Все примеры ниже — только для предпросмотра.</p>';
     const colors=document.createElement("div");colors.className="st-day-guide-colors";body.append(colors);
     let mood=5,minutes=120,flags=[true,true,false,true,false,false];
     const names=["Очень тяжело","Не очень","Нейтрально","Хорошо","Отлично"];
@@ -813,6 +836,10 @@
       button.onclick=()=>{styleId=style.id;paint()};styles.append(button);
     }
     const demo=document.createElement("div");demo.className="st-day-guide-demo";body.append(demo);
+    const saturationLabel=document.createElement("label");saturationLabel.className="st-day-color-label";saturationLabel.textContent="Насыщенность цветов";
+    const swatches=document.createElement("div");swatches.className="st-day-color-swatches";
+    const saturation=document.createElement("input");saturation.type="range";saturation.className="st-day-guide-range";saturation.min="0";saturation.max="100";saturation.step="1";saturation.value=String(level);saturation.setAttribute("aria-label","Насыщенность цветов сквиша дня");saturation.oninput=()=>{level=Number(saturation.value);paint()};saturationLabel.append(swatches,saturation);
+    const edges=document.createElement("div");edges.className="st-day-color-edges";edges.innerHTML="<span>Пастельные</span><span>Неоновые</span>";saturationLabel.append(edges);body.append(saturationLabel);
     const clockLabel=document.createElement("label");clockLabel.textContent="Время дня в примере";const clockRange=document.createElement("input");clockRange.type="range";clockRange.min="0";clockRange.max="1440";clockRange.step="15";clockRange.value="1080";clockRange.className="st-day-guide-range";clockRange.setAttribute("aria-label","Время дня в примере");clockRange.oninput=()=>paint();clockLabel.append(clockRange);body.append(clockLabel);
     const range=document.createElement("input");range.type="range";range.className="st-day-guide-range";range.min="0";range.max="120";range.step="1";range.value=String(minutes);range.setAttribute("aria-label","Минуты со сквишами в примере");range.oninput=()=>{minutes=Number(range.value);paint()};body.append(range);
     const presets=document.createElement("div");presets.className="st-day-guide-presets";body.append(presets);
@@ -821,29 +848,22 @@
     for(let i=0;i<flagsNames.length;i++){const b=document.createElement("button");b.type="button";b.dataset.flag=String(i);b.innerHTML=dayIcon(arts[i]||"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M10 8l6 4-6 4z")+'<span>'+esc(flagsNames[i])+'</span>';b.onclick=()=>{flags[i]=!flags[i];paint()};toggles.append(b)}
     const saveStyle=document.createElement("button");saveStyle.type="button";saveStyle.className="st-day-guide-save";body.append(saveStyle);
     const savedStatus=document.createElement("div");savedStatus.className="st-day-guide-save-status";savedStatus.setAttribute("role","status");body.append(savedStatus);
-    saveStyle.onclick=()=>{if(!saveDayFootprintStyle(styleId)){savedStatus.textContent="Не удалось сохранить вид в этом браузере.";return}savedStyle=styleId;paint();dayRefresh()};
-    rule();section("Твой календарь",'<div style="display:flex;justify-content:space-between"><b>Декабрь</b><span style="color:#999">2026</span></div>');
-    const cal=document.createElement("div");cal.className="st-day-guide-calendar";body.append(cal);
-    legend('<span class="st-day-guide-symbol">'+dayIcon("M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4")+'</span>',"Перемещайся между днями","Листай даты влево и вправо. Нажми на название месяца, чтобы открыть полный календарь.");
-    rule();section("Наблюдай за собой");
-    legend('<span class="st-day-guide-symbol">'+dayIcon("M3 12h8 M17 12h4 M14 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z")+'</span>',"Состояния","Можно просто отметить состояние или дополнительно указать, насколько сильно оно ощущается, по шкале от 0 до 10.");
-    legend('<span class="st-day-guide-symbol">'+dayIcon(arts[2])+'</span>',"События","Отмечай то, что происходило в течение дня: прогулку, работу, спорт, отдых или свои события.");
-    legend('<span class="st-day-guide-symbol">'+dayIcon(arts[3])+'</span>',"Журнал дня","Все твои записи за день собраны в одном месте — в порядке, в котором они появились.");
-    rule();body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-tip">'+dayIcon("M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6z")+'<div><b>Необязательно отмечать всё.</b><p style="margin-top:4px">Можно просто выбрать настроение, отметить одно состояние или немного поиграть со сквишем. Это твой личный рисунок дня, а не оценка того, насколько хорошо ты его провела.</p></div></div>');
+    saveStyle.onclick=()=>{if(!saveDayFootprintStyle(styleId)||!saveDayColor(level)){savedStatus.textContent="Не удалось сохранить настройки в этом браузере.";return}savedStyle=styleId;savedLevel=level;paint();dayRefresh()};
     function paint(){
-      const selectedMood=flags[0]?mood:null,accent=dayMoodColor(selectedMood),m=mark(minutes,selectedMood,flags);
+      const selectedMood=flags[0]?mood:null,accent=displayDayColor(dayMoodColor(selectedMood),level),m=mark(minutes,selectedMood,flags);
+      if(selectedMood!==null){m.timeline.moods=[{minute:480,value:1},{minute:720,value:4},{minute:960,value:selectedMood}];m.orbitColors=Array.from({length:minutes},(_,i)=>window.SetkaObservationsV1.moodColorAt(m.timeline.moods,480+i/Math.max(1,minutes-1)*480,DAY_MOOD_COLORS,"#ffffff"))}
+      swatches.innerHTML=[1,2,3,4,5].map(v=>'<i style="background:'+displayDayColor(dayMoodColor(v),level)+'"></i>').join("");
       body.style.setProperty("--guide-accent",accent);
-      if(lastPaintedStyle!==styleId){for(const el of body.querySelectorAll("[data-guide-example]"))el.innerHTML=dayFootprintSvg(examples[Number(el.dataset.guideExample)],styleId);lastPaintedStyle=styleId}
+      if(lastPaintedStyle!==styleId+":"+level){for(const el of body.querySelectorAll("[data-guide-example]"))el.innerHTML=dayFootprintSvg(examples[Number(el.dataset.guideExample)],styleId,1440,level);for(const b of styles.children)b.querySelector(".st-day-guide-glyph").innerHTML=dayFootprintSvg(mark(120,5,[true,true,true,true,true,true]),b.dataset.style,1440,level);lastPaintedStyle=styleId+":"+level}
       for(const b of styles.children){b.setAttribute("aria-pressed",String(b.dataset.style===styleId));b.setAttribute("aria-label",DAY_FOOTPRINT_STYLES.find(x=>x.id===b.dataset.style).name+(b.dataset.style===savedStyle?", сохранённый вид":""))}
-      saveStyle.textContent=styleId===savedStyle?"✓ Этот вид выбран":"Сохранить выбранный вид";
-      savedStatus.textContent="Мой вид: "+DAY_FOOTPRINT_STYLES.find(x=>x.id===savedStyle).name+(styleId===savedStyle?" · выбран":" · новый вид пока не сохранён");
+      saveStyle.textContent=styleId===savedStyle&&level===savedLevel?"✓ Настройки сохранены":"Сохранить настройки";
+      savedStatus.textContent=styleId===savedStyle&&level===savedLevel?"Твой вид и цвета сохранены":"Изменения пока только в предпросмотре";
       for(const b of colors.children)b.setAttribute("aria-pressed",String(flags[0]&&Number(b.dataset.value)===mood));
       for(const b of presets.children)b.setAttribute("aria-pressed",String(Number(b.dataset.minutes)===minutes));
       for(const b of toggles.children)b.setAttribute("aria-pressed",String(flags[Number(b.dataset.flag)]));
       const elapsed=Number(clockRange.value),clockText=String(Math.floor(elapsed/60)).padStart(2,"0")+":"+String(elapsed%60).padStart(2,"0");
-      demo.innerHTML='<span class="st-day-guide-glyph" style="color:'+accent+'">'+dayFootprintSvg(m,styleId,elapsed)+'</span><output style="color:'+accent+'">'+minutes+' мин</output><small>'+clockText+'</small>';
-      const days=[mark(),mark(0,2,[true,true,false,false,false]),mark(1),m,mark(15,4,[true,true,true,false,false]),mark(40,5,[true,true,true,true,true,true]),mark(90,3,[true,false,true,true,false,true])];
-      cal.innerHTML=days.map((d,i)=>'<div class="st-day-guide-date'+(i===3?' is-focus':'')+'"><small>'+["Сб","Вс","Пн","Вт","Ср","Чт","Пт"][i]+'</small>'+glyph(d)+'<span>'+(i+5)+'</span></div>').join("");
+      demo.innerHTML='<span class="st-day-guide-glyph" style="color:'+accent+'">'+dayFootprintSvg(m,styleId,elapsed,level)+'</span><output style="color:'+accent+'">'+minutes+' мин</output><small>'+clockText+'</small>';
+
     }
     sheet.append(head,body);overlay.append(sheet);document.body.append(overlay);paint();
     const key=e=>{if(e.key==="Escape")close()};function close(){overlay.remove();document.removeEventListener("keydown",key);if(trigger?.isConnected)trigger.focus({preventScroll:true})}
@@ -851,11 +871,16 @@
   }
   function mountTodayInfo(){
     const top=document.querySelector("#st34Layer");if(!top)return;
-    let b=top.querySelector("[data-today-info]");if(b)return;
-    b=document.createElement("button");b.type="button";b.className="st34-metric-help";b.dataset.todayInfo="1";b.textContent="i";b.setAttribute("aria-label","Информация о вкладке Сегодня");b.style.cssText="position:absolute;top:16px;right:18px;z-index:5";top.append(b);
-    const sync=()=>{const title=top.querySelector(".st-title");b.hidden=title?.textContent?.trim()!=="Сегодня";b.style.display=b.hidden?"none":"grid";if(b.hidden)return;const back=title.closest(".st-head")?.querySelector("button")||top.querySelector(".st-back");const rect=back?.getBoundingClientRect(),base=top.getBoundingClientRect(),size=Math.min(28,rect?.width||28);Object.assign(b.style,{width:size+"px",height:size+"px",fontSize:"14px",fontWeight:"400",top:(rect&&rect.height?rect.top-base.top+(rect.height-size)/2:44)+"px",border:back?getComputedStyle(back).border:"1px solid rgba(255,255,255,.25)",color:back?getComputedStyle(back).color:"#fff"})};
-    let lastTitle=top.querySelector(".st-title");new MutationObserver(()=>{const title=top.querySelector(".st-title");if(title!==lastTitle){lastTitle=title;sync()}}).observe(top,{childList:true,subtree:true});sync();requestAnimationFrame(sync);
-    b.onclick=()=>showTodayInfo(b);
+    let tools=document.getElementById("stTodayTools");if(tools){tools.sync?.();return}
+    tools=document.createElement("div");tools.id="stTodayTools";tools.hidden=true;
+    const info=document.createElement("button"),settings=document.createElement("button");
+    for(const b of [info,settings]){b.type="button";b.className="st-today-tool";tools.append(b)}
+    info.dataset.todayInfo="1";info.textContent="i";info.setAttribute("aria-label","Информация о вкладке Сегодня");
+    settings.dataset.todaySettings="1";settings.setAttribute("aria-label","Настройки сквиша дня");settings.innerHTML=dayIcon("M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2");
+    info.onclick=()=>showTodayInfo(info,false);settings.onclick=()=>showTodayInfo(settings,true);
+    document.body.append(tools);
+    const sync=()=>{const title=top.querySelector(".st-title");tools.hidden=top.classList.contains("hidden")||title?.textContent?.trim()!=="Сегодня"};
+    tools.sync=sync;new MutationObserver(sync).observe(top,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});sync();
   }
   function showToday(refresh=false){
     clearInterval(dayClockTimer);dayClockTimer=0;

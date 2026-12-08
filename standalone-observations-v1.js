@@ -112,16 +112,26 @@
     return "#"+f(5)+f(3)+f(1);
   }
   // Wall-clock progress belongs to the calendar circle, not the rotating ornament.
+  function dayDisplayColor(hex,level=50){
+    if(!/^#[0-9a-f]{6}$/i.test(hex||""))return hex;
+    const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),hi=Math.max(...rgb),lo=Math.min(...rgb),v=Math.max(0,Math.min(100,Number(level)||0));
+    if(hi===lo||v===50)return hex;
+    const adjusted=v<50?rgb.map(x=>x+(255-x)*.62*(50-v)/50):rgb.map(x=>x+((x-lo)/(hi-lo)*255-x)*(v-50)/50);
+    return "#"+adjusted.map(x=>Math.round(x).toString(16).padStart(2,"0")).join("");
+  }
   function dayClockSegments(timeline,elapsed,active,palette){
     const end=Math.max(0,Math.min(1440,Number(elapsed)||0));if(!active||end===0)return [];
     const moods=(timeline?.moods||[]).filter(p=>Number.isFinite(p.minute)&&p.minute>=0&&p.minute<=end&&palette[p.value]).sort((a,b)=>a.minute-b.minute);
-    const bounds=[0,...new Set(moods.map(p=>p.minute).filter(v=>v>0&&v<end)),end],out=[];
+    const first=moods[0]?.minute,fade=first===undefined?0:Math.max(0,first-20);
+    const bounds=[0,...new Set([fade,...moods.map(p=>p.minute)].filter(v=>v>0&&v<end)),end].sort((a,b)=>a-b),out=[];
+    const blend=(a,b,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,"0")).join("");
+    function color(m){if(first===undefined)return "#ffffff";if(m<first)return m<=fade?"#ffffff":blend("#ffffff",palette[moods[0].value],(m-fade)/(first-fade));return moodColorAt(moods,m,palette,"#ffffff")}
     for(let i=0;i<bounds.length-1;i++){
-      const a=bounds[i],b=bounds[i+1],prev=moods.filter(p=>p.minute<=a).at(-1),next=moods.find(p=>p.minute>a);
-      const steps=prev&&next&&prev.value!==next.value?Math.max(1,Math.ceil((b-a)/12)):1;
-      for(let j=0;j<steps;j++){const start=a+(b-a)*j/steps,stop=a+(b-a)*(j+1)/steps;out.push({start,end:stop,color:moodColorAt(moods,start,palette,"#77777d")})}
+      const a=bounds[i],b=bounds[i+1],startColor=color(a),endColor=color(b);
+      const steps=startColor!==endColor?Math.max(1,Math.ceil((b-a)/12)):1;
+      for(let j=0;j<steps;j++){const start=a+(b-a)*j/steps,stop=a+(b-a)*(j+1)/steps;out.push({start,end:stop,color:color(start),colorEnd:color(stop)})}
     }
     return out;
   }
-  root.SetkaObservationsV1=Object.freeze({minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
+  root.SetkaObservationsV1=Object.freeze({minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
 })(globalThis);
