@@ -118,6 +118,20 @@
     return "#"+f(5)+f(3)+f(1);
   }
   // Wall-clock progress belongs to the calendar circle, not the rotating ornament.
+  // Ordered, non-circular mood spectrum. The arithmetic mean is a descriptive
+  // index of recorded ratings, not duration or a diagnosis.
+  function dayMoodSummary(values){
+    const valid=(values||[]).filter(v=>Number.isInteger(v)&&v>=1&&v<=5);
+    return valid.length?valid.reduce((sum,v)=>sum+v,0)/valid.length:null;
+  }
+  function orderedMoodColor(score,palette,neutral="#eeeeee"){
+    if(!Number.isFinite(score)||score<1||score>5)return neutral;
+    if(Number.isInteger(score))return palette[score]||neutral;
+    const anchors=[[351,.99,.63],[383,1,.67],[407,.87,.66],[514,.60,.57],[638,1,.68]],k=Math.min(3,Math.floor(score-1)),t=score-1-k;
+    const [h,s,l]=anchors[k].map((v,i)=>v+(anchors[k+1][i]-v)*t);
+    const a=s*Math.min(l,1-l);
+    return "#"+[0,8,4].map(n=>{const x=(n+(h%360)/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(x-3,9-x,1)))).toString(16).padStart(2,"0")}).join("");
+  }
   function dayDisplayColor(hex,level=50){
     if(!/^#[0-9a-f]{6}$/i.test(hex||""))return hex;
     const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),hi=Math.max(...rgb),lo=Math.min(...rgb),v=Math.max(0,Math.min(100,Number(level)||0));
@@ -164,5 +178,5 @@
     const out=rgb.map(x=>Math.max(0,Math.min(255,gray+(x-gray)*factor)));
     return '#'+out.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
   }
-  root.SetkaObservationsV1=Object.freeze({dayFrameDisplayColor,dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,legacyDayEventObservations,eventObservations});
+  root.SetkaObservationsV1=Object.freeze({dayFrameDisplayColor,dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,dayMoodSummary,orderedMoodColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,legacyDayEventObservations,eventObservations});
 })(globalThis);
