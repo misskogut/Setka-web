@@ -83,8 +83,15 @@
     .st-footprint-layer{transform-origin:0px 0px;transform-box:view-box}
     .st-day-zoom-overlay{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;touch-action:none;overscroll-behavior:contain;outline:none;cursor:zoom-out;-webkit-tap-highlight-color:transparent}
     .st-day-zoom-shade{position:absolute;inset:0;background:rgba(0,0,0,.88);pointer-events:none}
-    .st-day-zoom-visual{position:fixed;left:50%;top:50%;width:min(86vw,76vh,520px);aspect-ratio:1;box-sizing:border-box;border-radius:50%;background:#080808;display:grid;place-items:center;overflow:hidden;transform-origin:center;will-change:transform;pointer-events:none;--footprint-bg:#080808}
+    .st-day-zoom-visual{position:fixed;left:50%;top:50%;width:min(80vw,70vh,520px);aspect-ratio:1;box-sizing:border-box;border-radius:50%;background:#080808;display:grid;place-items:center;overflow:visible;transform-origin:center;will-change:transform;pointer-events:none;--footprint-bg:#080808}
     .st-day-zoom-visual>svg{display:block;width:100%;height:100%;max-width:none;max-height:none}
+    .st-day-zoom-visual>svg.st-day-zoom-details{position:absolute;inset:0;overflow:visible;pointer-events:none;opacity:0;transition:opacity .18s ease-out}
+    .st-day-zoom-visual.is-detailed>svg.st-day-zoom-details{opacity:1}
+    .st-day-zoom-hours text{fill:#b4b4b4;font:400 7.4px -apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif;font-variant-numeric:tabular-nums;text-anchor:middle;dominant-baseline:central}
+    .st-day-zoom-hours path{stroke:#a0a0a0;stroke-width:.55;opacity:.45}
+    .st-day-play-thread{animation:st-day-thread-breathe var(--thread-period,3.8s) ease-in-out infinite;animation-delay:var(--thread-delay,0s)}
+    @keyframes st-day-thread-breathe{0%,100%{opacity:.62}50%{opacity:1}}
+    @media(prefers-reduced-motion:reduce){.st-day-play-thread{animation:none!important}.st-day-zoom-visual>svg.st-day-zoom-details{transition:none}}
     .st-day-zoom-visual svg .st-day-mark-lit{filter:drop-shadow(0 0 1.5px currentColor)}
     .st-day-carousel-lane .center-focus .st-day-orbit{cursor:zoom-in}
     @keyframes st-footprint-turn{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
@@ -898,7 +905,58 @@
   let dayZoom=null;
   // The selected calendar SVG is temporarily reparented, rather than
   // redrawn. Its gradients, paths, data and live rotation remain identical.
-  function openDayZoom(btn){
+  // One actual play start per recorded session on this date. Multiple
+  // pattern exposures belonging to that session are not extra starts.
+  function dayZoomPlayStarts(row,covered,minuteOfDay,sessionPlayMs){
+    const starts=new Map();
+    function add(key,at,offset){
+      const minute=minuteOfDay(at,offset),time=Date.parse(at);
+      if(minute===null||!Number.isFinite(minute)||!Number.isFinite(time)||minute<0||minute>=1440)return;
+      if(!starts.has(key)||time<starts.get(key).time)starts.set(key,{minute,time});
+    }
+    for(const x of row?.ex||[])if(Number(x.durationMs)>0)add(x.sessionId?"s:"+x.sessionId:"e:"+String(x.id||x.startedAt),x.startedAt,x.localOffsetMinutes);
+    for(const x of row?.sessions||[])if(!covered.has(x.id)&&sessionPlayMs(x)>0)add("s:"+x.id,x.startedAt,x.localOffsetMinutes);
+    return [...starts.values()].sort((a,b)=>a.minute-b.minute).map(x=>x.minute);
+  }
+  function dayZoomThreadPath(minute,seed,variant=0,r0=59){
+    const angle=minute*Math.PI/720,ux=Math.sin(angle),uy=-Math.cos(angle),nx=-uy,ny=ux;
+    let out="";
+    // Small, alternating lateral offsets create a hairline electrical
+    // filament. Endpoints remain absolutely fixed at their true clock time.
+    for(let i=0;i<=10;i++){
+      const t=i/10,r=r0+(106-r0)*t;
+      const offset=i===0||i===10?0:Math.sin(i*2.71+seed*.83+variant*.86)*(1.35+.8*Math.sin(i*1.89+seed))*Math.sin(Math.PI*t);
+      out+=(i?" L":"M")+(110+r*ux+offset*nx).toFixed(3)+" "+(110+r*uy+offset*ny).toFixed(3);
+    }
+    return out
+  }
+  function dayZoomDetails(row,mark,reduced){
+    const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
+    svg.setAttribute("viewBox","0 0 220 220");svg.setAttribute("class","st-day-zoom-details");svg.setAttribute("aria-hidden","true");
+    const covered=new Set((C.getData().patternExposures||[]).filter(x=>Number(x.durationMs)>0&&x.startedAt&&x.sessionId).map(x=>x.sessionId));
+    const minutes=dayZoomPlayStarts(row,covered,window.SetkaObservationsV1.minuteOfDay,recordedSessionPlayMs);
+    // Exact coincident starts share one endpoint; no artificial angle shifts.
+    const unique=[...new Set(minutes)],r0=mark.minutes>60?70:mark.minutes>30?66:mark.minutes>0?58:6;
+    let html='<g class="st-day-zoom-hours">';
+    for(let h=0;h<24;h++){
+      const a=h*Math.PI/12,ux=Math.sin(a),uy=-Math.cos(a),major=h%6===0;
+      html+='<path d="M'+(110+110*ux).toFixed(3)+' '+(110+110*uy).toFixed(3)+' L'+(110+(major?113:111.7)*ux).toFixed(3)+' '+(110+(major?113:111.7)*uy).toFixed(3)+'"/>';
+      if(major)html+='<text x="'+(110+120*ux).toFixed(3)+'" y="'+(110+120*uy).toFixed(3)+'">'+String(h).padStart(2,"0")+'</text>';
+    }
+    html+='</g><g fill="none" stroke-linecap="round" stroke-linejoin="round">';
+    unique.forEach((minute,i)=>{
+      const a=minute*Math.PI/720,x=(110+106*Math.sin(a)).toFixed(3),y=(110-106*Math.cos(a)).toFixed(3);
+      const raw=window.SetkaObservationsV1.moodColorAt(mark.timeline?.moods,minute,DAY_MOOD_COLORS,DAY_NEUTRAL),color=displayDayColor(raw);
+      const p=dayZoomThreadPath(minute,i,0,r0),p1=dayZoomThreadPath(minute,i,1,r0),p2=dayZoomThreadPath(minute,i,2,r0);
+      const period=(3.4+(i%5)*.27).toFixed(2),delay=(-(i%7)*.31).toFixed(2);
+      html+='<g class="st-day-play-thread" style="--thread-period:'+period+'s;--thread-delay:'+delay+'s">';
+      const morph=reduced?'':'<animate attributeName="d" values="'+p+';'+p1+';'+p2+';'+p+'" dur="'+period+'s" begin="'+delay+'s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1;.42 0 .58 1"/>';
+      html+='<path d="'+p+'" stroke="'+color+'" stroke-width="2.1" opacity=".12">'+morph+'</path><path d="'+p+'" stroke="'+color+'" stroke-width=".83" opacity=".65">'+morph+'</path><path d="'+p+'" stroke="#f3f3f3" stroke-width=".34" opacity=".90">'+morph+'</path>';
+      html+='<circle cx="'+x+'" cy="'+y+'" r="2.25" fill="'+color+'" opacity=".16"/><circle cx="'+x+'" cy="'+y+'" r=".85" fill="#f3f3f3" opacity=".85"/></g>';
+    });
+    svg.innerHTML=html+'</g>';return {svg,count:minutes.length};
+  }
+  function openDayZoom(btn,row,mark){
     if(dayZoom||!btn?.isConnected)return;
     const source=btn.querySelector(".st-day-orbit"),svg=source?.querySelector("svg");
     if(!source||!svg)return;
@@ -919,6 +977,7 @@
     const originTransform=rect=>{const target=visual.offsetWidth;return "translate(calc(-50% + "+(rect.left+rect.width/2-window.innerWidth/2)+"px),calc(-50% + "+(rect.top+rect.height/2-window.innerHeight/2)+"px)) scale("+rect.width/Math.max(1,target)+")"};
     const small=originTransform(start);
     const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const details=dayZoomDetails(row,mark,reduced);visual.append(details.svg);overlay.setAttribute("aria-label","Сквиш дня, "+details.count+" начал игры. Коснись экрана, чтобы закрыть.");
     let motion=null,dim=null,closing=false,finished=false;
     const timing={duration:360,easing:"cubic-bezier(.22,.75,.20,1)",fill:"both"};
     function cleanup(restoreFocus=true){
@@ -930,7 +989,7 @@
       if(restoreFocus&&btn.isConnected){const el=previousFocus?.isConnected&&layer?.contains(previousFocus)?previousFocus:btn;el.focus?.({preventScroll:true})}
     }
     function close(){
-      if(closing||finished)return;closing=true;
+      if(closing||finished)return;closing=true;visual.classList.remove("is-detailed");
       if(reduced||!visual.animate||!source.isConnected){cleanup();return}
       const from=getComputedStyle(visual).transform,opacity=getComputedStyle(shade).opacity;
       motion?.cancel();dim?.cancel();
@@ -944,7 +1003,7 @@
     dayZoom={overlay,svg,day:btn.dataset.day,cleanup};
     overlay.addEventListener("click",close);document.addEventListener("keydown",key,true);window.addEventListener("resize",resize);
     overlay.focus({preventScroll:true});
-    if(!reduced&&visual.animate){motion=visual.animate([{transform:small},{transform:full}],timing);dim=shade.animate([{opacity:0},{opacity:1}],timing)}
+    if(!reduced&&visual.animate){motion=visual.animate([{transform:small},{transform:full}],timing);dim=shade.animate([{opacity:0},{opacity:1}],timing);motion.finished.then(()=>{if(!closing&&!finished)visual.classList.add("is-detailed")},()=>{})}else visual.classList.add("is-detailed");
   }
   function dayRefresh(){const wrap=document.querySelector("#st34Layer #stBody")?.parentElement,top=wrap?.scrollTop||0;showToday(true);if(wrap)wrap.scrollTop=top}
   function daySection(parent,title,html=""){const el=document.createElement("section");el.className="st-day-card";el.innerHTML='<h3>'+esc(title)+'</h3>'+html;parent.appendChild(el);return el}
@@ -1278,7 +1337,7 @@
       viewport.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.mode&&Math.max(Math.abs(dx),Math.abs(dy))>7){drag.mode=Math.abs(dx)>Math.abs(dy)*1.2?"h":"v";if(drag.mode==="h"){suppress=true;try{viewport.setPointerCapture(e.pointerId)}catch(_){}}}if(drag.mode!=="h")return;if(e.cancelable)e.preventDefault();const delta=e.clientX-drag.lastX,dt=Math.max(1,e.timeStamp-drag.lastT);position-=delta/cell();drag.v=.28*drag.v+.72*(-delta/cell()/dt);drag.lastX=e.clientX;drag.lastT=e.timeStamp;paint()});
       viewport.addEventListener("pointerup",e=>{if(!drag||drag.id!==e.pointerId)return;const g=drag;drag=null;if(g.mode==="h")settle(e.timeStamp-g.lastT<100?g.v:0);else if(g.mode==="v")settle(0)});
       viewport.addEventListener("pointercancel",()=>{drag=null;settle(0)});
-      viewport.addEventListener("click",e=>{if(suppress||mode!=="idle"){e.preventDefault();return}const btn=e.target.closest?.("button[data-day]");if(!btn)return;if(btn.dataset.day===daySelected&&btn.classList.contains("center-focus")&&Math.abs(position)<.002){openDayZoom(btn);return}animateTo(btn.dataset.day)});
+      viewport.addEventListener("click",e=>{if(suppress||mode!=="idle"){e.preventDefault();return}const btn=e.target.closest?.("button[data-day]");if(!btn)return;if(btn.dataset.day===daySelected&&btn.classList.contains("center-focus")&&Math.abs(position)<.002){openDayZoom(btn,all.get(btn.dataset.day),footprint(btn.dataset.day));return}animateTo(btn.dataset.day)});
       viewport.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();go(Math.round(position)+(e.key==="ArrowLeft"?-1:1))}});
       viewport.addEventListener("wheel",e=>{if(Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();go(Math.round(position)+Math.sign(e.deltaX))},{passive:false});
     }
