@@ -30,19 +30,19 @@
 
   function moodObservations(d){
     const out=[];
-    const put=(id,value,observedAt,localOffsetMinutes,source,sourceId,phase)=>{
-      if([1,2,3,4,5].includes(value)&&Number.isFinite(Date.parse(observedAt)))out.push({id,value,observedAt,localOffsetMinutes,source,sourceId,phase})
+    const put=(id,value,observedAt,localOffsetMinutes,source,sourceId,phase,sessionId=null)=>{
+      if([1,2,3,4,5].includes(value)&&Number.isFinite(Date.parse(observedAt)))out.push({id,value,observedAt,localOffsetMinutes,source,sourceId,phase,sessionId})
     };
     for(const s of d.sessions||[]){
       if(s.isExploration||s.sessionType==="exploration"||s.requestKey==="explore")continue;
-      put("session-mood:"+s.id+":pre",s.preState,s.startedAt,s.localOffsetMinutes,"session",s.id,"pre");
-      put("session-mood:"+s.id+":post",s.postState,s.feedbackSubmittedAt||s.endedAt,s.feedbackLocalOffsetMinutes??s.localOffsetMinutes,"session",s.id,"post")
+      put("session-mood:"+s.id+":pre",s.preState,s.startedAt,s.localOffsetMinutes,"session",s.id,"pre",s.id);
+      put("session-mood:"+s.id+":post",s.postState,s.feedbackSubmittedAt||s.endedAt,s.feedbackLocalOffsetMinutes??s.localOffsetMinutes,"session",s.id,"post",s.id)
     }
     for(const n of d.notes||[])if(Object.prototype.hasOwnProperty.call(n,"noteMoodV1"))
-      put("note-mood:"+n.id,n.noteMoodV1,n.noteMoodAtV1||n.observedAt,n.noteMoodOffsetV1??n.localOffsetMinutes,"note",n.id);
+      put("note-mood:"+n.id,n.noteMoodV1,n.noteMoodAtV1||n.observedAt,n.noteMoodOffsetV1??n.localOffsetMinutes,"note",n.id,null,n.sessionId||null);
     for(const e of primaryEventObservations(d))put("event-mood:"+e.id,e.mood,e.observedAt,e.localOffsetMinutes,"event",e.id);
     for(const c of stateObservations(d,{includeDayEvents:false}))
-      if(Object.prototype.hasOwnProperty.call(c,"linkedMoodV1"))put("state-mood:"+c.id,c.linkedMoodV1,c.observedAt,c.localOffsetMinutes,"state",c.id);
+      if(Object.prototype.hasOwnProperty.call(c,"linkedMoodV1"))put("state-mood:"+c.id,c.linkedMoodV1,c.observedAt,c.localOffsetMinutes,"state",c.id,null,c.sessionId||null);
     return [...new Map(out.map(x=>[x.id,x])).values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))
   }
   // A primary event is an occurrence, not a day-wide category toggle. Corrections
@@ -76,5 +76,40 @@
     const rows=[...latest.values()].filter(e=>e.payload.selected===true).map(e=>({id:e.id,key:e.payload.key,label:e.payload.label,source:"day",sourceId:e.id,observedAt:e.wallAt,localOffsetMinutes:e.payload.localOffsetMinutes,day:e.payload.day}));
     return [...rows,...linkedEventObservations(d)].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
   }
-  root.SetkaObservationsV1=Object.freeze({noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
+  // Day geometry is derived from real timestamps, never from a circular average of moods.
+  function minuteOfDay(at,offset){
+    const t=Date.parse(at);if(!Number.isFinite(t))return null;
+    const d=new Date(t+(Number.isFinite(offset)?offset*60000:0));
+    return Number.isFinite(offset)?d.getUTCHours()*60+d.getUTCMinutes()+d.getUTCSeconds()/60:new Date(t).getHours()*60+new Date(t).getMinutes()+new Date(t).getSeconds()/60;
+  }
+  function dayTimeline(row,moods,states){
+    const point=(at,offset,value=null,sessionId=null)=>({minute:minuteOfDay(at,offset),at,offset,value,sessionId});
+    const moodPoints=(moods||[]).map(e=>point(e.wallAt,e.payload?.localOffsetMinutes,e.payload?.value,e.sessionId||e.payload?.sessionId||null)).filter(x=>x.minute!==null&&[1,2,3,4,5].includes(x.value)).sort((a,b)=>a.minute-b.minute||Date.parse(a.at)-Date.parse(b.at));
+    const points=[...moodPoints];
+    for(const n of row?.notes||[])points.push(point(n.observedAt,n.localOffsetMinutes));
+    for(const e of row?.linkedEvents||[])points.push(point(e.observedAt,e.localOffsetMinutes));
+    const tags=new Map();for(const e of row?.marks||[])if(e.type==="day_context_v1")tags.set(e.payload.key,e);
+    for(const e of tags.values())if(e.payload.selected===true)points.push(point(e.wallAt,e.payload.localOffsetMinutes));
+    for(const c of states||[])points.push(point(c.at||c.observedAt,c.localOffsetMinutes??c.event?.payload?.localOffsetMinutes??c.legacy?.localOffsetMinutes));
+    for(const s of row?.sessions||[])if(!s.isExploration&&s.sessionType!=="exploration"&&s.requestKey!=="explore")points.push(point(s.startedAt,s.localOffsetMinutes));
+    for(const at of row?.pulseTimes||[])points.push(point(at.at,at.offset));
+    const hours=new Map();
+    for(const p of points.filter(p=>p.minute!==null).sort((a,b)=>a.minute-b.minute||Date.parse(a.at)-Date.parse(b.at))){
+      const previous=moodPoints.filter(m=>m.minute<=p.minute).at(-1);hours.set(Math.floor(p.minute/60),{hour:Math.floor(p.minute/60),value:previous?.value??null})
+    }
+    return {moods:moodPoints,hours:[...hours.values()]};
+  }
+  function moodColorAt(points,minute,palette,neutral="#eeeeee"){
+    const known=(points||[]).filter(x=>Number.isFinite(x.minute)&&palette[x.value]).sort((a,b)=>a.minute-b.minute);
+    const before=known.filter(x=>x.minute<=minute).at(-1);if(!before)return neutral;
+    const after=known.find(x=>x.minute>minute);if(!after)return palette[before.value];
+    const t=(minute-before.minute)/(after.minute-before.minute),a=palette[before.value],b=palette[after.value];
+    // Interpolate adjacent real observations along hue, with fixed saturation of each endpoint.
+    const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+    const hsv=c=>{const [r,g,b]=rgb(c).map(v=>v/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=!d?0:mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return [h*60,mx?d/mx:0,mx]};
+    const x=hsv(a),y=hsv(b),h=(x[0]+(((y[0]-x[0]+540)%360)-180)*t+360)%360,s=x[1]+(y[1]-x[1])*t,v=x[2]+(y[2]-x[2])*t;
+    const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,"0")};
+    return "#"+f(5)+f(3)+f(1);
+  }
+  root.SetkaObservationsV1=Object.freeze({minuteOfDay,dayTimeline,moodColorAt,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
 })(globalThis);

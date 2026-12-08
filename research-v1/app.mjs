@@ -1,4 +1,4 @@
-import "../standalone-observations-v1.js?v=20261208-trigger-links-1";
+import "../standalone-observations-v1.js?v=20261208-day-chronology-2";
 import {decodePolarFrame} from './polar-h10.mjs?v=2';
 import {mountPolarAdmin} from './polar-admin-v1.mjs?v=1';
 import {renderCycle} from './cycle-ui-v1.mjs?v=1';
