@@ -114,7 +114,7 @@ function update(nextRoot,value,options={}){
   if(!setup())return;
   for(const b of buttons){const fallback=b.querySelector(".st-day-native-face");const canvas=b.querySelector("canvas.st-day-squish-face")||makeCanvas();canvas.className="st-day-squish-face";canvas.setAttribute("aria-hidden","true");b.append(canvas);if(fallback)fallback.hidden=true;draw(b)}
   if(typeof IntersectionObserver==="function"){observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))wake();else stop()});observer.observe(root)}
- }else if(changed){for(const b of buttons)draw(b)}
+ }else if(changed&&!options.freezePrevious){for(const b of buttons)draw(b)}
  selected=nextSelected;activeId=nextId;liveKey=key;
  if(changed&&key)resetSimulation();
  if(rootChanged&&!changed&&key&&movers&&lastMesh)draw(activeButton(),true);
