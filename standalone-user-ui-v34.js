@@ -242,6 +242,32 @@
     .st-day-moods button .st-day-native-face[hidden]{display:none}
     .st-day-moods button canvas.st-day-squish-face{display:block;width:88%;height:88%;object-fit:contain;pointer-events:none}
     .st-day-moods button:not(.chosen){transition:filter .2s,opacity .2s,border-color .2s}
+
+    /* Mood history: equal-sized side faces, one centered live observation. */
+    .st-day-mood-row{--mood-small:44px;--mood-large:70px;--mood-cell:72px;display:grid;grid-template-columns:var(--mood-small) minmax(0,1fr) var(--mood-small);align-items:start;gap:0;min-width:0}
+    .st-day-mood-row.readonly{grid-template-columns:0 minmax(0,1fr) 0}
+    .st-day-page .st-day-moods.st-day-mood-track{display:flex;gap:0;align-items:start;min-width:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;cursor:grab;min-height:91px}
+    .st-day-mood-track::-webkit-scrollbar{display:none}
+    .st-day-mood-track.dragging{scroll-snap-type:none;cursor:grabbing;user-select:none}
+    .st-day-mood-track:before,.st-day-mood-track:after{content:"";flex:0 0 max(0px,calc((100% - var(--mood-cell))/2))}
+    .st-day-mood-cell{flex:0 0 var(--mood-cell);min-width:0;display:grid;justify-items:center;grid-template-rows:var(--mood-large) 17px;align-items:center;scroll-snap-align:center;gap:3px}
+    .st-day-page .st-day-mood-track .st-day-mood-cell button{width:var(--mood-small);height:var(--mood-small);min-height:0;aspect-ratio:1;box-sizing:border-box;filter:none;opacity:1;background:transparent;border-color:transparent;box-shadow:none;font-size:29px;transition:width .18s,height .18s,font-size .18s;touch-action:pan-x pan-y}
+    .st-day-page .st-day-mood-track .st-day-mood-cell button.chosen{width:var(--mood-large);height:var(--mood-large);font-size:43px;background:transparent;border-color:transparent;box-shadow:none}
+    .st-day-page .st-day-mood-track .st-day-mood-cell canvas.st-day-squish-face{width:100%;height:100%}
+    .st-day-mood-cell time{font-size:10px;line-height:1;color:#aaa;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .st-day-mood-cell:has(button.chosen) time{color:#eee}
+    .st-day-mood-row .st-day-mood-add{grid-column:3;width:var(--mood-small);height:var(--mood-small);margin-top:calc((var(--mood-large) - var(--mood-small))/2);font-size:24px;display:grid;place-items:center;padding:0}
+    .st-day-mood-empty{grid-column:2;min-height:91px;display:grid;place-items:center;text-align:center;color:#aaa;font-size:11px}
+    .st-day-mood-picker[hidden]{display:none!important}
+    .st-day-mood-picker{margin-top:6px;padding-top:9px;border-top:1px solid #292929}
+    .st-day-page .st-day-mood-picker .st-note-mood-picker{display:flex;gap:5px;justify-content:space-between;margin:0}
+    .st-day-page .st-day-mood-picker .st-note-mood-picker button{width:min(100%,44px);height:auto;aspect-ratio:1;min-height:0;flex:0 1 44px;display:grid;place-items:center;font-size:25px;padding:0}
+    .st-day-guide-color .st-day-guide-face{display:grid;place-items:center;width:min(100%,48px);aspect-ratio:1;font-size:28px}
+    .st-day-guide-face canvas{width:100%;height:100%}
+    .st-day-guide-color .st-day-guide-swatch{width:9px;height:9px;border-radius:50%;background:var(--mood-choice);font-size:0}
+    .st-day-guide-color[aria-pressed=true] .st-day-guide-swatch{outline:1px solid var(--mood-choice);outline-offset:3px}
+    @media(prefers-reduced-motion:reduce){.st-day-page .st-day-mood-track .st-day-mood-cell button{transition:none}}
+
     .st34-user-insight{border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:17px;margin:10px 0;background:#090909}
     .st34-user-insight h3{font-size:15px;margin:0 0 8px}.st34-user-insight p{font-size:12px;line-height:1.5;color:rgba(255,255,255,.58);margin:0}
     .st34-user-pattern{display:flex;align-items:center;gap:12px}.st34-user-preview{width:72px;height:72px;border-radius:18px;border:1px solid rgba(255,255,255,.14);background:#000;flex:none}
@@ -461,6 +487,7 @@
     return [...stateMap].filter(([,x])=>x.selected===true).map(([id,x])=>({id,name:byId.get(id)?.name||x.label||"Состояние"}));
   }
   let daySelected=null,dayMonth=null,dayFull=false,dayStatePicker=false,dayTagPicker=false,dayStateEdit=null,dayMoodDraft=null,journalFilter='all',journalLimit=30;
+  let dayMoodFocus=null;
   const dayKey=v=>{const d=new Date(v);return Number.isFinite(+d)?d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"):""};
   const localDay=(v,offset)=>{const t=Date.parse(v);return Number.isFinite(t)&&Number.isFinite(offset)?new Date(t+offset*60000).toISOString().slice(0,10):dayKey(v)};
   const dayDate=k=>new Date(k+"T12:00:00");
@@ -720,12 +747,12 @@
     legend(glyph(mark(0,5,[true,true,true,true,true,true]),true),"Точки вокруг","Каждая следующая категория отметок добавляет точку. Всего шесть: настроение, состояния, события, заметки, сессии и биосквиш (подключение датчика). Точки показывают количество отмеченных категорий, а не их тип.");
     legend(glyph(mark(30),true),"Орбиты сквиша","Одна полная минута игры — один элемент узора. Если ты только играешь, без отметок, рисуются только орбиты. Учитывается и свободная игра, и время со сквишами в сессии. Свободная игра не увеличивает число исследовательских сессий.");
     legend(glyph(mark(120,5,[true,true,true,true,true,true]),true),"Развитие отпечатка","Первые 30 минут формируют равномерный круг орбит. Следующие 30 минут добавляют внешний узор, с 61-й по 90-ю минуту — центральные лепестки, с 91-й по 120-ю — средний узор. В центральном кольце календаря отпечаток плавно оживает. После двух часов узор остаётся завершённым, а точное время продолжает учитываться.");
-    rule();section("Цвет твоего дня",'<p>Цвет отпечатка зависит от выбранного настроения. Если настроение не отмечено, рисунок остаётся белым.</p>');
+    rule();section("Эмодзи-сквиш",'<p>Выбирай эмодзи-сквиш, который отражает твоё настроение. У каждого настроения свой цвет, который отражается на сквише дня.</p><p>Нажми «+», чтобы добавить настроение. Листай отметки: центральный эмодзи оживает, а время каждой отметки остаётся под ним.</p>');
     const colors=document.createElement("div");colors.className="st-day-guide-colors";body.append(colors);
     let mood=5,minutes=120,flags=[true,true,false,true,false,false];
     const names=["Очень тяжело","Не очень","Нейтрально","Хорошо","Отлично"];
     for(let v=1;v<=5;v++){
-      const b=document.createElement("button");b.type="button";b.className="st-day-guide-color";b.dataset.value=String(v);b.setAttribute("aria-label",names[v-1]);b.innerHTML=glyph(mark(12,v,[true,true,true,false,false]),true)+'<span>'+esc(["😣","😔","😐","🙂","😄"][v-1])+'</span>';b.onclick=()=>{mood=v;flags[0]=true;paint()};colors.append(b)
+      const b=document.createElement("button");b.type="button";b.className="st-day-guide-color";b.dataset.value=String(v);b.setAttribute("aria-label",names[v-1]);const f=document.createElement("span");f.className="st-day-guide-face";paintNoteMood(f,v);const dot=document.createElement("span");dot.className="st-day-guide-swatch";dot.style.setProperty("--mood-choice",dayMoodColor(v));b.append(f,dot);b.onclick=()=>{mood=v;flags[0]=true;paint()};colors.append(b)
     }
     rule();section("Попробуй создать отпечаток");
     body.insertAdjacentHTML("beforeend",'<b>Выбери вид отпечатка</b><p>У каждого вида свой узор. Попробуй разные варианты и сохрани тот, который тебе нравится.</p>');
@@ -785,7 +812,7 @@
     const footprintStyle=readDayFootprintStyle(),all=dayRows(d),r=all.get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[],ms:0,played:false},isToday=daySelected===today;applyDayMoodTheme(b,lastDayMood(r));
     const calendar=document.createElement("section");calendar.className="st-day-calendar";calendar.innerHTML='<div class="st-day-month"><span>'+esc(dayDate(daySelected).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"}))+'</span><button type="button" class="st-day-toggle" aria-expanded="'+dayFull+'">'+esc(dayMonth.toLocaleDateString("ru-RU",{month:"long"}))+' '+(dayFull?"⌃":"⌄")+'</button></div>';b.append(calendar);
     const toggle=calendar.querySelector(".st-day-toggle");toggle.onclick=()=>{dayFull=!dayFull;const date=dayDate(daySelected);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);dayRefresh()};
-    function selectDate(k,closeMonth=false){daySelected=k;const date=dayDate(k);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);if(closeMonth)dayFull=false;dayStateEdit=null;dayMoodDraft=null;dayStatePicker=false;dayTagPicker=false;dayRefresh()}
+    function selectDate(k,closeMonth=false){daySelected=k;const date=dayDate(k);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);if(closeMonth)dayFull=false;dayStateEdit=null;dayMoodDraft=null;dayMoodFocus=null;dayStatePicker=false;dayTagPicker=false;dayRefresh()}
     const footprintCache=new Map();
     function footprint(k){if(!footprintCache.has(k)){const mark=dayFootprint(all.get(k));footprintCache.set(k,{...mark,svg:dayFootprintSvg(mark,footprintStyle)})}return footprintCache.get(k)}
     function dateButton(k,withWeekday=false){
@@ -874,15 +901,67 @@
     }else{
       const btn=dayButton(b,"Вернуться к сегодня","Ты смотришь записи выбранного дня",()=>{if(animateTo&&Math.abs(dayDistance(daySelected,today))<=3)animateTo(today);else selectDate(today,true)},"primary");btn.classList.add("st-day-return-primary");btn.querySelector(".st-day-play").innerHTML=dayIcon("M4 12a8 8 0 1 1 2.4 5.7 M4 5v7h7");
     }
-    const moods=visibleDayMoods(r),lastMood=lastDayMood(r),lastMoodEvent=moods.at(-1);
-    const mood=daySection(b,isToday?"Как ты себя сейчас чувствуешь?":daySelected>today?"Настроение":"Как ты себя чувствовал?",'<div class="st-day-moods"></div>');const faces=mood.querySelector(".st-day-moods");if(!isToday){faces.classList.add("st-day-moods-history");mood.classList.add("st-day-history-mood")}
-    const moodActions=document.createElement("div");moodActions.className="st-day-mood-actions";mood.append(moodActions);
-    const status=document.createElement("span");status.className="st-day-small";moodActions.append(status);
-    const confirm=document.createElement("button");confirm.type="button";confirm.className="st-day-chip st-day-mood-save";confirm.textContent="Отметить";moodActions.append(confirm);if(!isToday){confirm.style.visibility="hidden";confirm.tabIndex=-1}
-    function paintMood(){const pending=isToday&&dayMoodDraft?.day===daySelected,shown=pending?dayMoodDraft.value:lastMood;applyDayMoodTheme(b,shown);for(const btn of faces.children){const chosen=Number(btn.dataset.value)===shown;btn.classList.toggle("chosen",chosen);btn.setAttribute("aria-pressed",String(chosen))}window.SETKA_MOOD_SQUISH?.update(faces,shown,{live:daySelected<=today&&shown!==null,day:daySelected});confirm.disabled=!pending||shown===lastMood;confirm.textContent=pending&&shown===null?"Снять отметку":"Отметить";status.textContent=lastMoodEvent?"Последняя отметка · "+face(lastMoodEvent.payload.value)+" · "+new Date(lastMoodEvent.wallAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):"Настроение не отмечено"}
-    for(const [v,f] of C.FACES.slice().sort((a,b)=>a[0]-b[0])){if(!isToday&&v!==lastMood)continue;const btn=document.createElement("button");btn.type="button";const native=document.createElement("span");native.className="st-day-native-face";native.textContent=f;btn.append(native);btn.dataset.value=String(v);btn.disabled=!isToday;btn.setAttribute("aria-label",["Очень тяжело","Не очень","Нейтрально","Хорошо","Отлично"][v-1]);btn.onclick=()=>{const shown=dayMoodDraft?.day===daySelected?dayMoodDraft.value:lastMood;if(shown===v&&lastMoodEvent?.projection==="session")return;dayMoodDraft={day:daySelected,value:shown===v?null:v};paintMood()};faces.append(btn)}
-    confirm.onclick=()=>{if(confirm.disabled||dayMoodDraft?.day!==daySelected)return;const value=dayMoodDraft.value;dayMoodDraft=null;confirm.disabled=true;if(value===null&&lastMoodEvent?.projection==="note"){void deleteJournalItem({kind:"mood",ids:[lastMoodEvent.id]},mood,daySelected).then(ok=>{if(ok)dayRefresh()});return}if(value===null&&lastMoodEvent?.projection==="session"){dayRefresh();return}dayRecord("day_mood_v1",value===null?{value:null,confirmed:true,selected:false,replacesEventId:lastMoodEvent?.id||null}:{value,confirmed:true,selected:true});dayRefresh()};
-    paintMood();
+    const moods=visibleDayMoods(r),lastMoodEvent=moods.at(-1),moodDay=daySelected;
+    const mood=daySection(b,isToday?"Как ты себя сейчас чувствуешь?":daySelected>today?"Настроение":"Как ты себя чувствовал?");
+    const row=document.createElement("div");row.className="st-day-mood-row"+(isToday?"":" readonly");mood.append(row);
+    const left=document.createElement("span");left.setAttribute("aria-hidden","true");row.append(left);
+    const faces=document.createElement("div");faces.className="st-day-moods st-day-mood-track";faces.setAttribute("aria-label","Отметки настроения за день");
+    const names=["Очень тяжело","Не очень","Нейтрально","Хорошо","Отлично"];
+    const timeOf=e=>new Date(e.wallAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+    const cells=[],buttons=[];
+    const previous=dayMoodFocus?.day===moodDay?dayMoodFocus:null;
+    const latestId=lastMoodEvent?.id??null;
+    const newMark=!!previous&&previous.lastId!==latestId&&moods.some(e=>e.id===previous.lastId)&&!!latestId;
+    let focused=moods.findIndex(e=>e.id===(newMark?previous.lastId:previous?.id));
+    if(focused<0)focused=moods.length-1;
+    function activate(index){
+      if(index<0||index>=moods.length)return;
+      focused=index;const e=moods[index];
+      dayMoodFocus={day:moodDay,id:e.id,lastId:latestId};
+      buttons.forEach((btn,i)=>{btn.classList.toggle("chosen",i===index);btn.setAttribute("aria-pressed",String(i===index))});
+      window.SETKA_MOOD_SQUISH?.update(faces,e.payload.value,{live:true,day:moodDay,activeId:e.id});
+    }
+    const scrollToMood=(index,smooth=false)=>{
+      if(index<0||index>=cells.length||!faces.isConnected)return;
+      const x=index*cells[index].offsetWidth;
+      faces.scrollTo({left:x,behavior:smooth&&!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches?"smooth":"instant"});
+      if(!smooth||Math.abs(faces.scrollLeft-x)<1)activate(index);
+    };
+    let drag=null,blockClick=false;
+    for(const [i,e] of moods.entries()){
+      const v=e.payload.value,cell=document.createElement("div");cell.className="st-day-mood-cell";
+      const btn=document.createElement("button");btn.type="button";btn.dataset.value=String(v);btn.dataset.moodId=String(e.id);btn.setAttribute("aria-label",names[v-1]+", "+timeOf(e));
+      const native=document.createElement("span");native.className="st-day-native-face";native.textContent=face(v);btn.append(native);
+      const time=document.createElement("time");time.dateTime=e.wallAt;time.textContent=timeOf(e);cell.append(btn,time);faces.append(cell);cells.push(cell);buttons.push(btn);
+      btn.onclick=()=>{if(!blockClick)scrollToMood(i,true)};
+      btn.onkeydown=ev=>{if(!["ArrowLeft","ArrowRight"].includes(ev.key))return;ev.preventDefault();const n=Math.max(0,Math.min(cells.length-1,i+(ev.key==="ArrowRight"?1:-1)));buttons[n].focus({preventScroll:true});scrollToMood(n,true)};
+    }
+    if(moods.length){
+      row.append(faces);scrollToMood(focused);
+      faces.addEventListener("scroll",()=>{if(!faces.isConnected||!cells[0].offsetWidth)return;const i=Math.max(0,Math.min(moods.length-1,Math.round(faces.scrollLeft/cells[0].offsetWidth)));if(i!==focused)activate(i)},{passive:true});
+      faces.addEventListener("pointerdown",ev=>{if(ev.pointerType!=="mouse"||ev.button!==0)return;blockClick=false;drag={x:ev.clientX,left:faces.scrollLeft,id:ev.pointerId,moved:false}});
+      faces.addEventListener("pointermove",ev=>{if(!drag||drag.id!==ev.pointerId)return;const dx=ev.clientX-drag.x;if(!drag.moved&&Math.abs(dx)<5)return;if(!drag.moved){drag.moved=true;blockClick=true;faces.classList.add("dragging");faces.setPointerCapture(ev.pointerId)}faces.scrollLeft=drag.left-dx;ev.preventDefault()});
+      const endDrag=ev=>{if(!drag||drag.id!==ev.pointerId)return;const moved=drag.moved;drag=null;faces.classList.remove("dragging");if(moved){scrollToMood(Math.round(faces.scrollLeft/cells[0].offsetWidth),true);setTimeout(()=>{blockClick=false},0)}};
+      faces.addEventListener("pointerup",endDrag);faces.addEventListener("pointercancel",endDrag);faces.addEventListener("lostpointercapture",endDrag);faces.addEventListener("pointerleave",ev=>{if(drag&&!drag.moved)endDrag(ev)});
+      if(newMark)requestAnimationFrame(()=>scrollToMood(moods.length-1,true));
+    }else{
+      const empty=document.createElement("div");empty.className="st-day-mood-empty";empty.textContent="Настроение не отмечено";row.append(empty);dayMoodFocus={day:moodDay,id:null,lastId:null};
+    }
+    if(isToday){
+      const add=document.createElement("button");add.type="button";add.className="st-day-plus st-day-mood-add";add.textContent="+";add.setAttribute("aria-label","Добавить настроение");row.append(add);
+      const picker=document.createElement("div");picker.className="st-day-mood-picker";picker.hidden=dayMoodDraft?.day!==moodDay;mood.append(picker);
+      const choices=document.createElement("div");choices.className="st-note-mood-picker";picker.append(choices);
+      const actions=document.createElement("div");actions.className="st-day-mood-actions";picker.append(actions);
+      const cancel=document.createElement("button");cancel.type="button";cancel.className="st-day-chip";cancel.textContent="Отмена";actions.append(cancel);
+      const confirm=document.createElement("button");confirm.type="button";confirm.className="st-day-chip st-day-mood-save";confirm.textContent="Отметить";actions.append(confirm);
+      const paintPicker=()=>{add.setAttribute("aria-expanded",String(!picker.hidden));for(const btn of choices.children)btn.setAttribute("aria-pressed",String(Number(btn.dataset.value)===dayMoodDraft?.value));confirm.disabled=![1,2,3,4,5].includes(dayMoodDraft?.value)};
+      const closePicker=()=>{dayMoodDraft=null;picker.hidden=true;paintPicker()};
+      for(const [v] of C.FACES.slice().sort((a,b)=>a[0]-b[0])){const btn=document.createElement("button");btn.type="button";btn.className="st-note-mood";btn.dataset.value=String(v);btn.style.setProperty("--mood-choice",dayMoodColor(v));btn.setAttribute("aria-label",names[v-1]);paintNoteMood(btn,v);btn.onclick=()=>{dayMoodDraft={day:moodDay,value:v};paintPicker()};choices.append(btn)}
+      add.onclick=()=>{if(!picker.hidden){closePicker();return}dayMoodDraft={day:moodDay,value:null};picker.hidden=false;paintPicker()};
+      cancel.onclick=closePicker;
+      confirm.onclick=()=>{if(confirm.disabled||dayMoodDraft?.day!==moodDay||daySelected!==moodDay)return;const value=dayMoodDraft.value;dayMoodDraft=null;confirm.disabled=true;dayRecord("day_mood_v1",{value,confirmed:true,selected:true});dayRefresh()};
+      paintPicker();
+    }
     const stateMap=activeDayStates(r),states=isToday?(d.symptoms||[]).filter(x=>x.active!==false):historicalDayStates(d.symptoms,stateMap),stateBox=daySection(b,"Мои состояния");stateBox.classList.add("st-day-state-card");
     function plus(box,open,toggle,label){const btn=document.createElement("button");btn.type="button";btn.className="st-day-plus";btn.textContent=open?"−":"+";btn.setAttribute("aria-label",label);btn.setAttribute("aria-expanded",String(open));btn.onclick=toggle;box.querySelector("h3").append(btn)}
     function chip(parent,label,onClick,cls=""){const btn=document.createElement("button");btn.type="button";btn.className="st-day-chip "+cls;btn.textContent=label;btn.onclick=onClick;parent.append(btn);return btn}
