@@ -111,5 +111,17 @@
     const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,"0")};
     return "#"+f(5)+f(3)+f(1);
   }
-  root.SetkaObservationsV1=Object.freeze({minuteOfDay,dayTimeline,moodColorAt,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
+  // Wall-clock progress belongs to the calendar circle, not the rotating ornament.
+  function dayClockSegments(timeline,elapsed,active,palette){
+    const end=Math.max(0,Math.min(1440,Number(elapsed)||0));if(!active||end===0)return [];
+    const moods=(timeline?.moods||[]).filter(p=>Number.isFinite(p.minute)&&p.minute>=0&&p.minute<=end&&palette[p.value]).sort((a,b)=>a.minute-b.minute);
+    const bounds=[0,...new Set(moods.map(p=>p.minute).filter(v=>v>0&&v<end)),end],out=[];
+    for(let i=0;i<bounds.length-1;i++){
+      const a=bounds[i],b=bounds[i+1],prev=moods.filter(p=>p.minute<=a).at(-1),next=moods.find(p=>p.minute>a);
+      const steps=prev&&next&&prev.value!==next.value?Math.max(1,Math.ceil((b-a)/12)):1;
+      for(let j=0;j<steps;j++){const start=a+(b-a)*j/steps,stop=a+(b-a)*(j+1)/steps;out.push({start,end:stop,color:moodColorAt(moods,start,palette,"#77777d")})}
+    }
+    return out;
+  }
+  root.SetkaObservationsV1=Object.freeze({minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,eventObservations});
 })(globalThis);
