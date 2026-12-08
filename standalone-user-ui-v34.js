@@ -320,8 +320,8 @@
     .st-day-history-time{background:#151515;border:1px solid #444;color:#eee;border-radius:10px;min-height:30px;min-width:0;max-width:90px;box-sizing:border-box;padding:4px 7px;font:inherit;color-scheme:dark}.st-day-page>.st-day-history-scope{justify-content:center;gap:5px;margin:0;min-width:0;width:100%;box-sizing:border-box;padding:0 2px;align-items:center}.st-day-history-scope button{white-space:nowrap;min-height:30px;padding:5px 8px}.st-day-history-scope>span{white-space:nowrap}
     .st-day-launch-host{--day-launch-width:82%;--day-launch-gap:6px;position:relative;display:grid;gap:7px;min-width:0;width:100%;justify-items:center}
     .st-day-launch-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--day-launch-gap);width:var(--day-launch-width);box-sizing:border-box;min-width:0;margin-top:3px}
-    .st-day-page .st-day-launch-pair button{width:100%;height:52px;box-sizing:border-box;min-width:0;display:flex;justify-content:center;align-items:center;gap:4px;border:0;border-radius:999px;background:#303030;color:#e4e4e4;padding:5px 7px;font:inherit;font-size:clamp(10px,2.65vw,12px);line-height:1.16;font-weight:600;text-align:center;white-space:normal;overflow:hidden}
-    .st-day-launch-pair button svg{width:14px;height:14px;flex:none}.st-day-launch-pair button span{min-width:0;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center}
+    .st-day-page .st-day-launch-pair button{width:100%;height:52px;box-sizing:border-box;min-width:0;display:flex;justify-content:center;align-items:center;gap:0;border:0;border-radius:999px;background:#303030;color:#e4e4e4;padding:5px 12px;font:inherit;font-size:clamp(9.5px,2.7vw,11.5px);line-height:1.2;font-weight:600;text-align:center;white-space:normal;overflow:hidden}
+    .st-day-launch-pair button .st-day-launch-content{display:flex;flex:0 1 auto;min-width:0;max-width:100%;align-items:center;justify-content:center;gap:6px}.st-day-launch-pair button .st-day-launch-content svg{width:13px;height:13px;flex:none;opacity:.86}.st-day-launch-pair button .st-day-launch-label{min-width:0;display:grid;gap:0;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center}.st-day-launch-pair button .st-day-launch-label>span{display:block;white-space:nowrap;line-height:1.2}@media(max-width:340px){.st-day-page .st-day-launch-pair button{padding-inline:8px;font-size:9.5px}.st-day-launch-pair button .st-day-launch-content{gap:4px}.st-day-launch-pair button .st-day-launch-content svg{width:11px;height:11px}}
     .st-day-page .st-day-launch-pair button[aria-pressed=true]{background:#eaeaea;color:#161616}
     .st-day-launch-morph{position:absolute;top:3px;left:50%;transform:translateX(-50%);width:var(--day-launch-width);height:52px;pointer-events:none;z-index:3;overflow:visible}
     .st-day-launch-host.is-morphing .st-day-launch-pair,.st-day-launch-host.is-morphing>.st-day-action{opacity:0;pointer-events:none}
@@ -1046,42 +1046,49 @@
     let rng=(Math.imul(seed+1,0x9e3779b1)^Math.imul(variant+1,0x85ebca6b)^Math.floor(minute*60000))>>>0;
     const random=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296};
     const angle=minute*Math.PI/720,ux=Math.sin(angle),uy=-Math.cos(angle),nx=-uy,ny=ux,length=106-r0;
-    const segments=Math.max(8,Math.ceil(length/2.6)),amp=Math.min(2.75,length*.09);
-    let out="",last=0;
+    const segments=Math.max(14,Math.ceil(length/1.5)),phase=random()*Math.PI*2,phase2=random()*Math.PI*2;
+    const bend=(random()*2-1)*Math.min(1.65,length*.035),points=[];
+    let drift=0;
     for(let k=0;k<=segments;k++){
-      const t=k/segments,fixed=k===0||k===segments;
-      const p=fixed?t:t+(random()-.5)*.62/segments;
-      // Independent sharp kinks at two spatial scales, with a taper at both electrodes.
-      const wave=(random()*2-1)*amp*.78+(random()*2-1)*amp*.36;
-      const side=fixed?0:(wave-last*.27)*Math.pow(Math.sin(Math.PI*t),.48);last=side;
-      const radius=r0+length*p;
-      out+=(k?" L":"M")+(110+radius*ux+side*nx).toFixed(3)+" "+(110+radius*uy+side*ny).toFixed(3)
+      const t=k/segments,fixed=k===0||k===segments,p=fixed?t:t+(random()-.5)*.42/segments;
+      // Correlated small deviations and irregular, much finer plasma turbulence,
+      // instead of a chain of alternating sawtooth corners.
+      drift=drift*.68+(random()*2-1)*.27;
+      const envelope=Math.pow(Math.sin(Math.PI*t),.6);
+      const side=fixed?0:envelope*(bend*Math.sin(Math.PI*t)+.36*Math.sin(t*Math.PI*3+phase)+.16*Math.sin(t*Math.PI*9+phase2)+drift+(random()-.5)*.13);
+      const r=r0+length*p;points.push([110+r*ux+side*nx,110+r*uy+side*ny])
     }
-    return out
+    const fmt=p=>p.map(v=>v.toFixed(3)).join(" ");let path="M"+fmt(points[0]);
+    for(let k=0;k<points.length-1;k++){
+      const p=points[k],q=points[k+1],prev=points[Math.max(0,k-1)],next=points[Math.min(points.length-1,k+2)],tension=.135;
+      const c1=p.map((v,j)=>v+(q[j]-prev[j])*tension),c2=q.map((v,j)=>v-(next[j]-p[j])*tension);
+      path+=" C"+fmt(c1)+" "+fmt(c2)+" "+fmt(q)
+    }
+    return path
   }
   function dayZoomDetails(row,mark,reduced){
     const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
     svg.setAttribute("viewBox","0 0 220 220");svg.setAttribute("class","st-day-zoom-details");svg.setAttribute("aria-hidden","true");
     const minutes=dayZoomPlayStarts(row,window.SetkaObservationsV1.minuteOfDay);
     // Exact coincident starts share one endpoint; no artificial angle shifts.
-    const unique=[...new Set(minutes)],r0=mark.minutes>60?70:mark.minutes>30?66:mark.minutes>0?58:6;
+    const unique=[...new Set(minutes)],r0=mark.minutes>60?70:mark.minutes>30?66:mark.minutes>0?58:6,glowId="st-day-plasma-glow-"+(++dayFootprintSvgSerial);
     let html='<g class="st-day-zoom-hours">';
     for(let h=0;h<24;h++){
       const a=h*Math.PI/12,ux=Math.sin(a),uy=-Math.cos(a),major=h%6===0;
       html+='<path d="M'+(110+110*ux).toFixed(3)+' '+(110+110*uy).toFixed(3)+' L'+(110+(major?113:111.7)*ux).toFixed(3)+' '+(110+(major?113:111.7)*uy).toFixed(3)+'"/>';
       if(major)html+='<text x="'+(110+120*ux).toFixed(3)+'" y="'+(110+120*uy).toFixed(3)+'">'+String(h).padStart(2,"0")+'</text>';
     }
-    html+='</g><g fill="none" stroke-linecap="round" stroke-linejoin="round">';
+    html+='</g><defs><filter id="'+glowId+'" x="-120%" y="-120%" width="340%" height="340%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation=".68"/></filter></defs><g fill="none" stroke-linecap="round" stroke-linejoin="round">';
     unique.forEach((minute,i)=>{
       const a=minute*Math.PI/720,x=(110+106*Math.sin(a)).toFixed(3),y=(110-106*Math.cos(a)).toFixed(3);
-      const frames=Array.from({length:16},(_,v)=>dayZoomArcPath(minute,i,v,r0)),path=frames[0],id="st-day-arc-"+(++dayFootprintSvgSerial);
+      const frames=Array.from({length:24},(_,v)=>dayZoomArcPath(minute,i,v,r0)),path=frames[0],id="st-day-arc-"+(++dayFootprintSvgSerial);
       // A single animated geometry is shared by all three luminous layers,
       // avoiding mismatched edges or a blank frame between discharges.
-      const duration=(.96+(i%5)*.04).toFixed(2),delay=(-(i%7)*.073).toFixed(3);
+      const duration=(1.05+(i%5)*.035).toFixed(3),delay=(-(i%7)*.073).toFixed(3);
       const animate=reduced?'':'<animate attributeName="d" values="'+frames.join(";")+'" dur="'+duration+'s" begin="'+delay+'s" repeatCount="indefinite" calcMode="discrete"/>';
       html+='<defs><path id="'+id+'" d="'+path+'">'+animate+'</path></defs><g class="st-day-play-arc" fill="none">';
-      html+='<use href="#'+id+'" stroke="#184bff" stroke-width="3.3" opacity=".19"/><use href="#'+id+'" stroke="#3c8dff" stroke-width="1.65" opacity=".44"/><use href="#'+id+'" stroke="#81d9ff" stroke-width=".83" opacity=".95"/><use href="#'+id+'" stroke="#effaff" stroke-width=".35" opacity=".94"/>';
-      html+='<circle cx="'+x+'" cy="'+y+'" r="2.1" fill="#438dff" opacity=".22"/><circle cx="'+x+'" cy="'+y+'" r=".75" fill="#e0f9ff" opacity=".9"/></g>';
+      html+='<use href="#'+id+'" stroke="#477cff" stroke-width="1.12" opacity=".55" filter="url(#'+glowId+')"/><use href="#'+id+'" stroke="#8ec9ff" stroke-width=".54" opacity=".65"/><use href="#'+id+'" stroke="#f2f9ff" stroke-width=".23" opacity=".98"/>';
+      html+='<circle cx="'+x+'" cy="'+y+'" r=".85" fill="#88baff" opacity=".55" filter="url(#'+glowId+')"/><circle cx="'+x+'" cy="'+y+'" r=".29" fill="#effaff" opacity=".9"/></g>';
     });
     svg.innerHTML=html+'</g>';return {svg,count:minutes.length};
   }
@@ -1505,8 +1512,8 @@
       else dayButton(launch,"Начать сессию","",()=>C.preSurvey(),"primary");
     }else if(daySelected<today){
       const pair=document.createElement("div");pair.className="st-day-launch-pair";launch.append(pair);
-      const back=document.createElement("button");back.type="button";back.innerHTML=dayIcon("M4 12a8 8 0 1 1 2.4 5.7 M4 5v7h7")+"<span>Вернуться к сегодня</span>";back.onclick=returnToday;
-      const edit=document.createElement("button");edit.type="button";edit.innerHTML=dayIcon("M4 20l4-.8L20 7l-4-4L4.8 15.8 4 20Z M13 6l5 5")+"<span>Редактировать день</span>";edit.setAttribute("aria-pressed",String(editingPast));
+      const back=document.createElement("button");back.type="button";back.setAttribute("aria-label","Вернуться к сегодня");back.innerHTML='<span class="st-day-launch-content">'+dayIcon("M4 12a8 8 0 1 1 2.4 5.7 M4 5v7h7")+'<span class="st-day-launch-label"><span>Вернуться</span><span>к сегодня</span></span></span>';back.onclick=returnToday;
+      const edit=document.createElement("button");edit.type="button";edit.setAttribute("aria-label","Редактировать день");edit.innerHTML='<span class="st-day-launch-content">'+dayIcon("M4 20l4-.8L20 7l-4-4L4.8 15.8 4 20Z M13 6l5 5")+'<span class="st-day-launch-label"><span>Редактировать</span><span>день</span></span></span>';edit.setAttribute("aria-pressed",String(editingPast));
       edit.onclick=()=>{const pending=b.querySelector(".st-day-note-panel form")?.dataset.pendingNoteId;if(pending)return;dayEditDate=editingPast?null:daySelected;if(!editingPast){dayScopeModes.set(scopeKey(),"day");dayEditTimes.delete(scopeKey())}dayPeriodView=null;dayMoodFocus=null;dayMoodDraft=null;dayStateEdit=null;dayStatePicker=false;dayTagPicker=false;dayRefresh()};
       pair.append(back,edit);
     }else{
