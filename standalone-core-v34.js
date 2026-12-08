@@ -227,7 +227,7 @@ function filterDeletedNotes(notes,deleted){
   // Every entry point uses the same note record, ID and tombstone-aware store.
   function createNoteRecord(fields={}){
     const now=new Date().toISOString(),observedAt=fields.observedAt||now;
-    const offset=fields.localOffsetMinutes??localOffset(),cycle=window.SETKA_ALMA_CYCLE_LINK_V1?.noteLotus?.(observedAt,offset);
+    const offset=fields.localOffsetMinutes??localOffset(),cycle=globalThis.SETKA_ALMA_CYCLE_LINK_V1?.noteLotus?.(observedAt,offset);
     return {id:id("note"),noteType:"text",text:"",observedAt,updatedAt:now,localOffsetMinutes:offset,...(cycle?{cycleContextV1:cycle}:{}),phase:"standalone",sessionId:null,sessionElapsedMs:null,requestKey:null,patternId:null,patternVersion:null,sourceType:"personal_note",sourceId:null,communityId:null,configHash:null,config:null,frame:null,state:null,...fields,observedAt}
   }
   function storeNoteRecord(n){

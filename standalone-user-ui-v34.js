@@ -426,7 +426,7 @@
     const date=document.createElement("time");date.className="st34-note-date";
     const observed=n.observedAt||n.createdAt;date.textContent=observed?dt(observed):"";
     if(observed&&Number.isFinite(Date.parse(observed)))date.dateTime=new Date(observed).toISOString();
-    header.appendChild(date);const moodSlot=document.createElement("button");moodSlot.type="button";moodSlot.className="st-note-mood";header.append(moodSlot);card.appendChild(header);
+    header.appendChild(date);card.appendChild(header);const moodSlot=document.createElement("button");moodSlot.type="button";moodSlot.className="st-note-mood";header.append(moodSlot);
     const head=document.createElement("div");
     head.innerHTML=`<div class="st34-note-text">${esc(n.text)}</div>`;
     noteActions(card,head,n);
