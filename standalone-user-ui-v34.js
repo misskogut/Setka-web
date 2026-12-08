@@ -1381,7 +1381,7 @@
       btn.onclick=()=>{if(dayTagPicker)return;dayRecord("day_context_v1",{key,label,occurrenceId:C.id("dayevent"),quick:true,selected:true,observedAt:new Date().toISOString()});dayRefresh()};
       if(isToday&&dayTagPicker){const wrap=document.createElement("div");wrap.className="st-day-tag-edit-wrap";const hide=document.createElement("button");hide.type="button";hide.className="st-day-tag-hide";hide.textContent="×";hide.setAttribute("aria-label","Скрыть с дашборда: "+label);hide.onclick=()=>setEventDashboardVisibility(key,label,true);wrap.append(btn,hide);tagGrid.append(wrap)}else tagGrid.append(btn)
     }
-    const unlisted=observations.filter(e=>hidden.has(e.key)||LEGACY_STATE_EVENT_KEYS.has(e.key));
+    const unlisted=observations.filter(e=>!hidden.has(e.key)&&LEGACY_STATE_EVENT_KEYS.has(e.key));
     if(isToday&&!dayTagPicker&&unlisted.length){const linked=document.createElement("p");linked.className="st-day-small";linked.textContent="Другие отмеченные события: "+[...new Set(unlisted.map(x=>x.label))].join(", ");tagBox.append(linked)}
     if(isToday&&!dayTagPicker){const latest=observations.findLast(e=>e.quick);if(latest){const bar=document.createElement("div");bar.className="st-day-state-undo";const label=document.createElement("span");label.textContent="Последняя отметка: "+latest.label;const undo=chip(bar,"Отменить",async()=>{undo.disabled=true;const saved=await deleteJournalItem({kind:"event",key:latest.key,label:latest.label,eventId:latest.id},tagBox,moodDay);if(saved&&daySelected===moodDay)dayRefresh();else undo.disabled=false});bar.prepend(label);tagBox.append(bar)}}
     if(!isToday&&!observations.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="События не отмечены.";tagBox.append(p)}
