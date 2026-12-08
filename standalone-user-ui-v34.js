@@ -314,6 +314,9 @@
     .st-day-launch-morph{position:absolute;inset:3px 0 auto;width:100%;height:52px;pointer-events:none;z-index:3;overflow:visible}
     .st-day-launch-host.is-morphing .st-day-launch-pair,.st-day-launch-host.is-morphing>.st-day-action{opacity:0;pointer-events:none}
     .st-day-launch-host.is-morphing .st-day-launch-hint{opacity:0}
+    .st-day-note-saved .st-day-past-note-edit{justify-self:end;background:none;border:0;color:#aaa;padding:3px 6px;font:inherit;font-size:11px}
+    .st-day-note-saved .st-day-past-note-edit svg{width:16px;height:16px}
+    .st-day-note-saved .st-day-past-note-edit-field{width:100%;box-sizing:border-box;min-height:80px}
     .st-day-mood-track.dragging{scroll-snap-type:none;cursor:grabbing;user-select:none}
     .st-day-mood-track:before,.st-day-mood-track:after{content:"";flex:0 0 max(0px,calc((100% - var(--mood-cell))/2))}
     .st-day-mood-track.has-add:after{flex-basis:max(0px,calc((100% - var(--mood-cell))/2 - var(--mood-cell)))}
@@ -1085,10 +1088,12 @@
     const outline=document.createElementNS(ns,"path");svg.append(outline);host.append(svg);host.classList.add("is-morphing");
     const t0=performance.now(),ease=t=>t*t*(3-2*t);
     function draw(t){
-      const u=toPair?t:1-t,k=ease(u),left=29*(1-k),right=320-left,neck=26*(1-ease(Math.min(1,u/.88))),top=26-neck,bottom=26+neck;
-      if(u>=.88){const g=4*ease((u-.88)/.12),x=160-g,y=160+g;
-        outline.setAttribute("d","M26 0 H"+(x-26)+" Q"+x+" 0 "+x+" 26 Q"+x+" 52 "+(x-26)+" 52 H26 Q0 52 0 26 Q0 0 26 0 Z M"+(y+26)+" 0 H294 Q320 0 320 26 Q320 52 294 52 H"+(y+26)+" Q"+y+" 52 "+y+" 26 Q"+y+" 0 "+(y+26)+" 0 Z");
-      }else{outline.setAttribute("d","M"+(left+26)+" 0 H134 Q149 0 160 "+top+" Q171 0 186 0 H"+(right-26)+" Q"+right+" 0 "+right+" 26 Q"+right+" 52 "+(right-26)+" 52 H186 Q171 52 160 "+bottom+" Q149 52 134 52 H"+(left+26)+" Q"+left+" 52 "+left+" 26 Q"+left+" 0 "+(left+26)+" 0 Z")}
+      const u=toPair?t:1-t,k=ease(u),left=28.8*(1-k),right=320-left;
+      const g=4*ease(Math.max(0,(u-.76)/.24)),bend=26*ease(Math.min(1,u/.76)),x=160-g,y=160+g;
+      // At u=0 the two halves meet along a straight edge: one capsule.
+      // The inner corners bend continuously until the halves touch only
+      // at the midline, then the gap opens.
+      outline.setAttribute("d","M"+(left+26)+" 0 H"+(x-bend)+" Q"+x+" 0 "+x+" "+bend+" V"+(52-bend)+" Q"+x+" 52 "+(x-bend)+" 52 H"+(left+26)+" Q"+left+" 52 "+left+" 26 Q"+left+" 0 "+(left+26)+" 0 Z M"+(y+bend)+" 0 H"+(right-26)+" Q"+right+" 0 "+right+" 26 Q"+right+" 52 "+(right-26)+" 52 H"+(y+bend)+" Q"+y+" 52 "+y+" "+(52-bend)+" V"+bend+" Q"+y+" 0 "+(y+bend)+" 0 Z");
       const v=Math.round(250+(48-250)*k);outline.setAttribute("fill","rgb("+v+","+v+","+v+")");
     }
     function frame(now){if(!host.isConnected)return;const t=Math.min(1,(now-t0)/340);draw(t);if(t<1)requestAnimationFrame(frame);else{host.classList.remove("is-morphing");svg.remove();const content=host.querySelector(".st-day-launch-pair")||host.querySelector(".st-day-action");content?.animate?.([{opacity:.65},{opacity:1}],{duration:100,easing:"ease-out"})}}
@@ -1798,7 +1803,16 @@
     return form;
   }
   function dayNoteCard(n,row=dayRows(C.getData()).get(observationDayOf(n))){
-    const card=document.createElement("article");card.className="st-day-note-saved";card.dataset.noteId=String(n.id);card.style.setProperty("--observation-accent",observationColor(row,n,"note"));const time=document.createElement("time");time.dateTime=n.observedAt||"";const date=dayDate(observationDayOf(n));time.textContent=date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+(scopeOf(n)==="day"?"За весь день":new Date(n.observedAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}));const p=document.createElement("p");p.textContent=n.text||(n.noteType==="voice"?"Голосовая запись":"");card.append(time,p);return card
+    const card=document.createElement("article");card.className="st-day-note-saved";card.dataset.noteId=String(n.id);card.style.setProperty("--observation-accent",observationColor(row,n,"note"));const time=document.createElement("time");time.dateTime=n.observedAt||"";const date=dayDate(observationDayOf(n));time.textContent=date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+(scopeOf(n)==="day"?"За весь день":new Date(n.observedAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}));const p=document.createElement("p");p.textContent=n.text||(n.noteType==="voice"?"Голосовая запись":"");card.append(time,p);
+    if(dayEditDate===observationDayOf(n)&&daySelected===dayEditDate){
+      const edit=document.createElement("button");edit.type="button";edit.className="st-day-past-note-edit";edit.innerHTML=dayIcon("M4 20l4-.8L20 7l-4-4L4.8 15.8 4 20Z M13 6l5 5");edit.setAttribute("aria-label","Редактировать заметку");
+      edit.onclick=()=>{const x=C.getData().notes.find(v=>String(v.id)===String(n.id));if(!x||x.publicPublished||["pending","published"].includes(x.publicModerationStatus)){C.inlineStatus(card,"Опубликованную заметку сначала нужно снять с публикации.","error");return}if(card.querySelector("textarea"))return;
+        const field=document.createElement("textarea");field.className="st-textarea st-day-past-note-edit-field";field.value=x.text||"";field.maxLength=5000;field.setAttribute("aria-label","Текст заметки");p.replaceWith(field);field.focus({preventScroll:true});
+        function persist(){const value=field.value.trim(),record=C.getData().notes.find(v=>String(v.id)===String(n.id));if(!value||!record||record.publicPublished||["pending","published"].includes(record.publicModerationStatus)||value===record.text)return;record.text=value;record.updatedAt=new Date(Math.max(Date.now(),(Date.parse(record.updatedAt)||0)+1)).toISOString();C.save();window.dispatchEvent(new Event("setka:v34-sync-request"))}
+        field.addEventListener("input",persist);field.addEventListener("blur",()=>{persist();p.textContent=C.getData().notes.find(v=>String(v.id)===String(n.id))?.text||n.text;field.replaceWith(p)},{once:true});
+      };card.append(edit)
+    }
+    return card
   }
   function mountDayNoteCards(parent,notes,pendingId,row){
     const list=document.createElement("div");list.className="st-day-note-cards";parent.append(list);
