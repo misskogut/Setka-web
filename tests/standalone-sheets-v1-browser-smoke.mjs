@@ -124,7 +124,7 @@ try{
 
   // Real UI start, pattern, draft note, final feedback. Every record stays local.
   await tab('today').click();
-  const moodCard=card.locator('.st-day-card').filter({has:card.locator('.st-day-mood-chronology')});
+  const moodCard=card.locator('.st-day-card').filter({has:page.locator('.st-day-mood-chronology')});
   await moodCard.getByRole('button',{name:'Хорошо',exact:true}).click();await moodCard.locator('.st-day-mood-cell').first().waitFor();await moodCard.getByRole('button',{name:'Добавить настроение'}).click();await moodCard.getByRole('button',{name:'Хорошо',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('.st-day-mood-cell').length>=2);
   await page.getByRole('button',{name:/^Начать сессию/}).click();
   await page.getByRole('button',{name:'Расслабиться',exact:true}).click();
