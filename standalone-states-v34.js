@@ -130,7 +130,7 @@
   }
   C.linkedNoteStates=n=>linkedStateRows(data(),n);
   C.attachStateToNote=(n,choice)=>attachStateToNote(data(),n,choice,new Date(Math.max(Date.now(),(Date.parse(n.updatedAt)||0)+1)).toISOString(),C.id,C.localOffset());
-  C.noteStatePicker=(parent,onChoose,excluded=()=>[])=>{
+  C.noteStatePicker=(parent,onChoose,excluded=()=>[],{allowUnrated=false}={})=>{
     const root=document.createElement("div");root.className="st34-note-state-picker";
     const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add";toggle.textContent="+ Добавить состояние";toggle.setAttribute("aria-expanded","false");
     const panel=document.createElement("div");panel.className="st34-note-state-panel";panel.hidden=true;
@@ -149,9 +149,9 @@
     function setOpen(open){root.classList.toggle("open",open);panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));if(open)renderChoices()}
     toggle.onclick=()=>setOpen(panel.hidden);
     add.onclick=async()=>{if(!selected||add.disabled)return;add.disabled=true;try{if(await onChoose({...selected,intensity:Number(slider.value)})!==false)setOpen(false)}finally{add.disabled=false}};
-    intensity.append(value,slider,add);panel.append(caption,choices,intensity);root.append(toggle,panel);parent.appendChild(root);return root;
+    intensity.append(value,slider,add);if(allowUnrated){const without=document.createElement("button");without.type="button";without.className="st34-note-state-apply";without.textContent="Без оценки";without.onclick=async()=>{if(!selected||add.disabled||without.disabled)return;without.disabled=add.disabled=true;try{if(await onChoose({...selected,intensity:null})!==false)setOpen(false)}finally{without.disabled=add.disabled=false}};intensity.append(without)}panel.append(caption,choices,intensity);root.append(toggle,panel);parent.appendChild(root);return root;
   };
-  C.noteStateChip=(name,v)=>{const chip=document.createElement("span");chip.className="st34-note-state-chip";chip.textContent=name+" · "+v+"/10";return chip};
+  C.noteStateChip=(name,v)=>{const chip=document.createElement("span");chip.className="st34-note-state-chip";chip.textContent=name+(v==null?"":" · "+v+"/10");return chip};
   function linkedNoteBlock(parent,rows,limit=Infinity){
     if(!rows.length)return;
     const box=document.createElement("div");box.className="st34-linked-notes";

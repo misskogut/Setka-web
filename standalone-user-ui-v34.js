@@ -252,6 +252,7 @@
     .st-note-context .st34-note-actions button{width:30px;height:30px;background:transparent;border:0;color:#888}
     .st-note-context .st34-note-text{font-size:14px;line-height:1.5;margin:0;color:#fff}
     .st-note-mood{flex:none;width:42px;height:42px;display:grid;place-items:center;border:0;background:none;padding:0;color:#eee;font-size:27px;cursor:pointer}
+    .st-note-mood[hidden],.st-note-context-tools[hidden]{display:none!important}
     .st-note-mood canvas{width:100%;height:100%;display:block}
     .st-note-mood-picker{display:flex;gap:5px;justify-content:space-between;margin:8px 0}
     .st-note-mood-picker[hidden]{display:none!important}
@@ -374,7 +375,8 @@
       const row=document.createElement("div");row.className="st-row";
       const cancel=document.createElement("button"),save=document.createElement("button");cancel.type="button";cancel.className="st-secondary";cancel.textContent="Отмена";save.type="submit";save.className="st-primary";save.textContent="Сохранить";
       row.append(cancel,save);form.append(ta,row);head.hidden=true;controls.hidden=true;head.after(form);ta.focus({preventScroll:true});
-      cancel.onclick=()=>{form.remove();head.hidden=false;controls.hidden=false;refresh()};
+      const contextTools=card.querySelector(".st-note-context-tools");if(contextTools)contextTools.hidden=false;
+      cancel.onclick=()=>{form.remove();head.hidden=false;controls.hidden=false;if(contextTools)contextTools.hidden=true;refresh()};
       form.onsubmit=async e=>{e.preventDefault();if(save.disabled||!allowed())return;const text=ta.value.trim();if(!text){C.inlineStatus(form,"Напиши текст заметки.");return}
         save.disabled=cancel.disabled=true;const x=current();if(!x)return;
         // Preserve original date, session, pattern and exact replay snapshot.
@@ -398,7 +400,7 @@
     const replay=window.__SETKA_NOTE_REPLAY_V34__?.replayOf(n);
     const card=document.createElement("article");card.className="st34-note-card";card.dataset.noteId=String(n.id);
     card.classList.add("st-note-context");
-    const snapshot=n.noteContextV1||{},mood=noteMood(n);
+    const mood=noteMood(n);
     function theme(value){card.style.setProperty("--note-accent",value==null?"#555":dayMoodColor(value));card.style.setProperty("--note-icon",value==null?"#bbb":dayMoodColor(value))}
     theme(mood);
     const header=document.createElement("div");header.className="st34-note-header";
@@ -432,10 +434,10 @@
     const markArea=document.createElement("div");card.append(markArea);
     const redrawMarks=()=>{markArea.replaceChildren();renderNoteMarks(markArea,row())};
     redrawMarks();
-    const tools=document.createElement("div");tools.className="st-note-context-tools";card.append(tools);
+    const tools=document.createElement("div");tools.className="st-note-context-tools";tools.hidden=true;card.append(tools);
     if(n.id&&!locked(row())){
       const moodAdd=document.createElement("button");moodAdd.type="button";moodAdd.className="st34-note-state-add";moodAdd.textContent="+ Настроение";moodAdd.onclick=()=>picker.toggle();tools.append(moodAdd);
-      if(C.noteStatePicker)C.noteStatePicker(tools,async choice=>{const x=row();if(locked(x)||!C.attachStateToNote(x,choice))return false;C.save();if(C.whenSaved&&!await C.whenSaved())return false;redrawMarks();window.dispatchEvent(new Event("setka:v34-sync-request"));return true},()=>noteMarks(row()).states.map(x=>x.name));
+      if(C.noteStatePicker)C.noteStatePicker(tools,async choice=>{const x=row();if(locked(x)||!attachNoteMark(x,choice))return false;C.save();if(C.whenSaved&&!await C.whenSaved())return false;redrawMarks();window.dispatchEvent(new Event("setka:v34-sync-request"));return true},()=>noteMarks(row()).states.map(x=>x.name),{allowUnrated:true});
     }
     parent.appendChild(card);return card;
   }
@@ -953,9 +955,16 @@
     for(const e of r.marks)if(e.type==="day_context_v1")events.set(e.payload.key,e.payload);
     return {version:1,kind:"day",day:key,mood:mark.mood,footprint:{...mark,styleId:readDayFootprintStyle()},states:[...activeDayStates(r)].filter(([,x])=>x.selected).map(([id,x])=>({id,name:(d.symptoms||[]).find(s=>s.id===id)?.name||x.label||"Состояние",intensity:x.intensity??null})),events:[...events.values()].filter(x=>x.selected).map(x=>({key:x.key,label:x.label}))}
   }
+  function attachNoteMark(n,choice){
+    if(choice.intensity!==null)return C.attachStateToNote?.(n,choice);
+    const name=String(choice.name||"").trim();if(!name)return false;
+    if(!Array.isArray(n.noteUnratedStatesV1))n.noteUnratedStatesV1=[];
+    if(!n.noteUnratedStatesV1.some(x=>x.name.toLowerCase()===name.toLowerCase()))n.noteUnratedStatesV1.push({id:choice.stateId||null,name,intensity:null});
+    n.updatedAt=new Date(Math.max(Date.now(),(Date.parse(n.updatedAt)||0)+1)).toISOString();return true
+  }
   function noteMarks(n){
     const context=n.noteContextV1||{},states=new Map();
-    for(const x of Array.isArray(context.states)?context.states:[])if(x?.name)states.set(x.name.toLowerCase(),x);
+    for(const x of [...(Array.isArray(context.states)?context.states:[]),...(Array.isArray(n.noteUnratedStatesV1)?n.noteUnratedStatesV1:[])])if(x?.name)states.set(x.name.toLowerCase(),x);
     for(const {state,check} of C.linkedNoteStates?.(n)||[])states.set(state.name.toLowerCase(),{id:state.id,name:state.name,intensity:check.intensity});
     return {states:[...states.values()],events:Array.isArray(context.events)?context.events:[]}
   }
@@ -1011,7 +1020,7 @@
     const drawDraft=()=>{draftChips.replaceChildren();for(const [key,choice] of draftStates){const chip=C.noteStateChip(choice.name,choice.intensity),remove=document.createElement("button");remove.type="button";remove.setAttribute("aria-label","Убрать "+choice.name);remove.textContent="×";remove.onclick=()=>{if(note)return;draftStates.delete(key);drawDraft()};chip.appendChild(remove);draftChips.appendChild(chip)}};
     const actions=form.querySelector(".st-row");let draftMood=null;const moodButton=document.createElement("button");moodButton.type="button";moodButton.className="st34-note-state-add";moodButton.textContent="+ Настроение";if(allowStates){form.insertBefore(moodButton,actions);const moodPicker=noteMoodPicker(form,()=>draftMood,value=>{if(note)return false;draftMood=value;moodButton.textContent=value===null?"+ Настроение":face(value)+" Настроение";return true});form.insertBefore(moodPicker.root,actions);moodButton.onclick=()=>moodPicker.toggle()}
     if(allowStates){form.insertBefore(draftChips,actions);
-      if(C.noteStatePicker){const picker=C.noteStatePicker(form,choice=>{draftStates.set(choice.name.toLowerCase(),choice);drawDraft();return true},()=>[...draftStates.values()].map(x=>x.name));form.insertBefore(picker,actions)}
+      if(C.noteStatePicker){const picker=C.noteStatePicker(form,choice=>{draftStates.set(choice.name.toLowerCase(),choice);drawDraft();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true});form.insertBefore(picker,actions)}
     }
     // No autofocus on opening: the full feed remains visible, keyboard only on tap.
     form.onsubmit=async e=>{
@@ -1020,7 +1029,7 @@
       const d=C.getData();
       if(!note){const now=new Date().toISOString();note={id:C.id("note"),noteType:"text",text,observedAt:now,updatedAt:now,localOffsetMinutes:C.localOffset(),phase:"standalone",sessionId:null,sessionElapsedMs:null,requestKey:null,patternId:null,patternVersion:null,sourceType:"personal_note",sourceId:null,communityId:null,configHash:null,config:null,frame:null,state:null};if(origin==="day")note.noteContextV1=captureDayNoteContext(d,note);else if(getContext)note.noteContextV1=getContext();if(allowStates&&draftMood!==null)note.noteMoodV1=draftMood;d.notes.push(note)}
       else{note.text=text;note.updatedAt=new Date().toISOString();const row=d.notes.find(n=>n.id===note.id);if(row)Object.assign(row,note);else d.notes.push(note)}
-      if(allowStates)for(const choice of draftStates.values())C.attachStateToNote?.(note,choice);
+      if(allowStates)for(const choice of draftStates.values())attachNoteMark(note,choice);
       form.dataset.pendingNoteId=String(note.id);
       C.save();C.inlineStatus(form,"Сохраняем заметку…");
       const saved=C.whenSaved?await C.whenSaved():true;window.dispatchEvent(new CustomEvent("setka:v34-sync-request"));
