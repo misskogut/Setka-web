@@ -382,13 +382,15 @@
     return {mood,flags,minutes,played:ms>0,active:ms>0||flags.some(Boolean)};
   }
   function dayFootprintSvg(mark){
-    if(!mark.active)return "";
-    const filled=mark.flags.filter(Boolean).length+(mark.played?1:0);
+    const filled=mark.flags.filter(Boolean).length;
+    if(!filled&&!mark.minutes)return "";
     const n=mark.minutes,stroke=n>90?.52:n>40?.75:1.15,alpha=n>90?Math.max(.045,.38*Math.sqrt(90/n)):n>40?.55:.85;
     let svg='<svg viewBox="0 0 220 220" fill="none" aria-hidden="true"><g transform="translate(110 110)">';
     for(let i=0;i<n;i++)svg+='<ellipse rx="'+(24+2.5*Math.sin(i*.073)).toFixed(2)+'" ry="'+(65+3*Math.sin(i*.037)).toFixed(2)+'" transform="rotate('+((i*5.7-20)%360).toFixed(2)+')" stroke="currentColor" stroke-width="'+stroke+'" style="--orbit-alpha:'+alpha.toFixed(3)+'" opacity="'+alpha.toFixed(3)+'"/>';
-    for(let i=0;i<5;i++){const lit=i<filled-1;svg+='<circle class="'+(lit?"st-day-mark-lit":"")+'" cx="'+(86*Math.sin(i*Math.PI*2/5)).toFixed(2)+'" cy="'+(-86*Math.cos(i*Math.PI*2/5)).toFixed(2)+'" r="4.5" fill="'+(lit?"currentColor":"#353535")+'"/>'}
-    return svg+'<circle class="st-day-mark-lit" r="5" fill="currentColor"/></g></svg>';
+    // Dots are recorded categories only. Play is encoded exclusively by orbits.
+    for(let i=0;i<filled-1;i++)svg+='<circle class="st-day-mark-lit" cx="'+(86*Math.sin(i*Math.PI/2)).toFixed(2)+'" cy="'+(-86*Math.cos(i*Math.PI/2)).toFixed(2)+'" r="4.5" fill="currentColor"/>';
+    if(filled)svg+='<circle class="st-day-mark-lit" r="5" fill="currentColor"/>';
+    return svg+'</g></svg>';
   }
   function isFreeExploration(s){return !!(s.isExploration||s.sessionType==="exploration"||s.requestKey==="explore")}
   function recordedSessionPlayMs(s){
@@ -531,12 +533,12 @@
     function legend(symbol,title,copy){body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-legend">'+symbol+'<div><b>'+esc(title)+'</b><p>'+esc(copy)+'</p></div></div>')}
     body.innerHTML='<p>Здесь можно наблюдать за собой: отмечать настроение, исследовать свои состояния, сохранять события и моменты дня.</p><p>Каждая отметка становится частью твоего индивидуального отпечатка.</p>';
     rule();section("Сквиш-отпечаток дня");
-    const series=[["Пусто",mark()],["Отметка",mark(0,null,[false,true,false,false,false])],["1 мин",mark(1,2,[true,false,false,false,false])],["10 мин",mark(10,3,[true,true,false,false,false])],["30 мин",mark(30,4,[true,true,true,false,false])],["40 мин",mark(40,5,[true,true,true,true,false])],["120 мин",mark(120,5,[true,true,true,true,true])]];
+    const series=[["Пусто",mark()],["Отметка",mark(0,null,[false,true,false,false,false])],["1 мин",mark(1)],["10 мин",mark(10,3,[true,true,false,false,false])],["30 мин",mark(30,4,[true,true,true,false,false])],["40 мин",mark(40,5,[true,true,true,true,false])],["120 мин",mark(120,5,[true,true,true,true,true])]];
     body.insertAdjacentHTML("beforeend",'<div class="st-day-guide-series">'+series.map(([label,m])=>'<div class="st-day-guide-example">'+glyph(m)+'<span>'+esc(label)+'</span></div>').join("")+'</div>');
     legend(glyph(mark()),"Пустой день","В этот день ещё ничего не отмечено.");
-    legend(glyph(mark(0,null,[false,true,false,false,false])),"Центральная точка","Первая заполненная категория зажигает центральную точку. Одна категория — одна точка.");
-    legend(glyph(mark(1,5,[true,true,true,true,true])),"Точки вокруг","Каждая следующая заполненная категория зажигает ещё одну точку. Всего шесть: настроение, состояния, события, заметки, игра со сквишем и биосквиш. Точки показывают количество категорий, а не их тип.");
-    legend(glyph(mark(30,5,[true,true,false,false,false])),"Орбиты сквиша","Одна полная минута игры — одна орбита. Учитывается и свободная игра, и время со сквишами в сессии. Свободная игра не увеличивает число исследовательских сессий.");
+    legend(glyph(mark(0,null,[false,true,false,false,false])),"Центральная точка","Первая категория отметок зажигает центральную точку. Одна категория отметок — одна точка. Сама игра точек не добавляет.");
+    legend(glyph(mark(0,5,[true,true,true,true,true])),"Точки вокруг","Каждая следующая категория отметок добавляет точку. До пяти точек: настроение, состояния, события, заметки и биосквиш. Точки показывают количество отмеченных категорий, а не их тип.");
+    legend(glyph(mark(30)),"Орбиты сквиша","Одна полная минута игры — одна орбита. Если ты только играешь, без отметок, рисуются только орбиты. Учитывается и свободная игра, и время со сквишами в сессии. Свободная игра не увеличивает число исследовательских сессий.");
     rule();section("Цвет твоего дня",'<p>Цвет отпечатка зависит от выбранного настроения. Если настроение не отмечено, рисунок остаётся белым.</p>');
     const colors=document.createElement("div");colors.className="st-day-guide-colors";body.append(colors);
     let mood=5,minutes=30,flags=[true,true,false,true,false];
