@@ -105,9 +105,9 @@ try{
   await page.waitForFunction(()=>document.getElementById('stPlainNoteText').value===''&&document.querySelector('#stNotesFeed .st34-note-text')?.textContent==='Черновик простой заметки');
   assert.equal(await feed.locator('[data-note-id]').count(),4);
   await tab('pulse').click();assert.match(await card.innerText(),/Пульс/);
-  const bluetooth=await page.evaluate(()=>!!navigator.bluetooth);
-  assert.equal(await page.getByRole('button',{name:/Подключить пульсометр/}).count(),bluetooth?1:0);
-  if(!bluetooth)assert.match(await card.innerText(),/Этот браузер не поддерживает/);
+  const bluetooth=await page.evaluate(()=>typeof navigator.bluetooth?.requestDevice==='function'&&window.isSecureContext);
+  const connect=card.locator('[data-connect]');await connect.waitFor();assert.match(await connect.innerText(),/Подключить устройство/);
+  if(!bluetooth){await connect.click();await card.getByRole('link',{name:'Открыть Bluefy'}).waitFor();}
   await tab('symptoms').click();
   await card.locator('.st34-add-state').click();await page.getByRole('button',{name:'Усталость',exact:true}).click();
   await card.locator('.st34-mark-btn').first().click();
