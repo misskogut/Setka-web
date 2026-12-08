@@ -1,5 +1,5 @@
 import './setka-cycle-contract-v1.js';
-import '../standalone-observations-v1.js?v=20261209-electric-arc-58';
+import '../standalone-observations-v1.js?v=20261209-play-periods-60';
 const cycleContract=globalThis.SETKA_ALMA_CYCLE_CONTRACT_V1;
 import {isRealPhysio,physioKind} from './physiology.mjs';
 // Shared, pure data contract. The server supplies rows; this module never makes up rows.
@@ -38,7 +38,7 @@ function exposureRow(x, participantId, source, deviceId=null) {
   const pid=x.pattern_id || x.patternId || x.config?.patternId;
   if (!xid || !pid) return null;
   const sid=x.session_id || x.sessionId;
-  return { id:`${participantId}::${xid}`, originalId:String(xid), participantId,deviceId,source,visitId:x.visit_id||x.visitId||null,patternVersion:x.pattern_version??x.patternVersion??null,
+  return { id:`${participantId}::${xid}`, originalId:String(xid), participantId,deviceId,source,visitId:x.visit_id||x.visitId||null,playPeriodIdV1:x.playPeriodIdV1||null,closeReason:x.closeReason||null,localOffsetMinutes:x.localOffsetMinutes,patternVersion:x.pattern_version??x.patternVersion??null,
     current:source==='account'||source==='account-archive',sessionId:sid ? `${participantId}::${sid}` : null, patternId:pid,
     configKey:x.config_key || x.configKey || null,config:x.config || null,
     startedAt:x.started_at || x.startedAt || null,endedAt:x.ended_at || x.endedAt || null,
@@ -120,7 +120,7 @@ export function buildData(raw, sources=[], now=new Date().toISOString()) {
   const canonicalAccounts=new Set(ARRAY(raw.accountExposures).map(x=>`account:${x.tester_id}`));
   const kept=exposures.filter(x=>!canonicalAccounts.has(x.participantId));exposures.length=0;exposures.push(...kept);
   for(const x of ARRAY(raw.deviceExposures)){const id=participantForDevice(x.device_id);if(canonicalAccounts.has(id))continue;const e=exposureRow(x,id,'legacy-device',x.device_id);if(e)exposures.push(e);}
-  for(const x of ARRAY(raw.accountExposures)){const e=exposureRow(x,`account:${x.tester_id}`,'account');if(e){const meta=exposureMetadata.get(e.id);exposures.push({...meta,...e,config:meta?.config||null,phase:meta?.phase||null,visitId:meta?.visitId||e.visitId,patternVersion:meta?.patternVersion??e.patternVersion});}}
+  for(const x of ARRAY(raw.accountExposures)){const e=exposureRow(x,`account:${x.tester_id}`,'account');if(e){const meta=exposureMetadata.get(e.id);exposures.push({...meta,...e,config:meta?.config||null,phase:meta?.phase||null,visitId:meta?.visitId||e.visitId,playPeriodIdV1:meta?.playPeriodIdV1||e.playPeriodIdV1,closeReason:meta?.closeReason||e.closeReason,localOffsetMinutes:meta?.localOffsetMinutes??e.localOffsetMinutes,patternVersion:meta?.patternVersion??e.patternVersion});}}
   for(const x of ARRAY(raw.legacyUsage)){const sid=`legacy:${x.participant_id}::${x.session_id}`;exposures.push({id:`legacy-usage:${x.id}`,participantId:`legacy:${x.participant_id}`,sessionId:sid,source:'legacy-usage',current:false,patternId:x.pattern_id,configKey:x.config_hash,config:x.config||null,durationMs:num(x.duration_ms),startedAt:sessions.find(s=>s.id===sid)?.startedAt||null,phase:null});}
   const canonicalFavoriteAccounts=new Set((sources.some(s=>s.key==='accountFavorites'&&s.ok&&!s.truncated)?ARRAY(raw.accounts):ARRAY(raw.accountFavorites)).map(x=>`account:${x.tester_id}`));
   const favKept=favorites.filter(x=>!canonicalFavoriteAccounts.has(x.participantId));favorites.length=0;favorites.push(...favKept);

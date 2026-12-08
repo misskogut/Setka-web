@@ -190,5 +190,31 @@
     const out=rgb.map(x=>Math.max(0,Math.min(255,gray+(x-gray)*factor)));
     return '#'+out.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
   }
-  root.SetkaObservationsV1=Object.freeze({observationDay,observationScope,moodPeriodFor,dayFrameDisplayColor,dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,dayMoodSummary,orderedMoodColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,legacyDayEventObservations,eventObservations});
+  const FREE_PLAY_GAP_MS=120000,MIN_VISIBLE_PLAY_MS=60000;
+  function freePlayPeriods(exposures){
+    const seen=new Set(),rows=[];
+    for(const x of exposures||[]){
+      const ms=Number(x?.durationMs),start=Date.parse(x?.startedAt),id=x?.exposureId||x?.originalId||x?.id;
+      if(!(ms>0)||!Number.isFinite(start))continue;
+      if(id){const key=String(id);if(seen.has(key))continue;seen.add(key)}
+      const end=Date.parse(x.endedAt);rows.push({x,ms,start,end:Number.isFinite(end)&&end>=start?end:start+ms});
+    }
+    rows.sort((a,b)=>a.start-b.start||a.end-b.end);
+    const groups=[],explicit=new Map(),legacy=new Map();
+    for(const r of rows){
+      const x=r.x,visit=String(x.visitId||""),namespace=String(x.participantId||"")+"|"+String(x.deviceId||"")+"|",vk=namespace+visit;
+      if(x.sessionId){legacy.delete(vk);continue}
+      const key=x.playPeriodIdV1?namespace+String(x.playPeriodIdV1):null;
+      let g=key?explicit.get(key):visit?legacy.get(vk):null;
+      if(!key&&g&&(r.start-g.endMs>FREE_PLAY_GAP_MS||["hidden","pagehide","session_end","synthetic-demo"].includes(g.exposures.at(-1)?.closeReason)))g=null;
+      if(!g){
+        g={id:String(x.playPeriodIdV1||"legacy-play:"+(x.exposureId||x.originalId||x.id||x.startedAt)),startedAt:x.startedAt,localOffsetMinutes:x.localOffsetMinutes,endedAt:x.endedAt||new Date(r.end).toISOString(),endMs:r.end,durationMs:0,exposures:[],sessionId:null};
+        groups.push(g);if(key)explicit.set(key,g);else if(visit)legacy.set(vk,g)
+      }
+      g.exposures.push(x);g.durationMs+=r.ms;if(r.end>=g.endMs){g.endMs=r.end;g.endedAt=x.endedAt||new Date(r.end).toISOString()}
+    }
+    return groups.sort((a,b)=>Date.parse(a.startedAt)-Date.parse(b.startedAt));
+  }
+  function visiblePlayPeriods(groups){return (groups||[]).filter(g=>g.durationMs>=MIN_VISIBLE_PLAY_MS)}
+  root.SetkaObservationsV1=Object.freeze({FREE_PLAY_GAP_MS,MIN_VISIBLE_PLAY_MS,freePlayPeriods,visiblePlayPeriods,observationDay,observationScope,moodPeriodFor,dayFrameDisplayColor,dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,dayMoodSummary,orderedMoodColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,legacyDayEventObservations,eventObservations});
 })(globalThis);

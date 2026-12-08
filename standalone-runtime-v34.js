@@ -32,7 +32,9 @@
   const makeId=(p="exposure")=>`${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,9)}`;
   let visitId="";
   try{visitId=sessionStorage.getItem("setka-v35:visit-id")||makeId("visit");sessionStorage.setItem("setka-v35:visit-id",visitId)}catch(_){visitId=makeId("visit")}
-  let current=null;
+  let current=null,freePlay=null;
+  const gapLimit=()=>window.SetkaObservationsV1?.FREE_PLAY_GAP_MS??120000;
+  function freePeriodId(now,sessionId){if(sessionId){freePlay=null;return null}if(!freePlay||now-freePlay.lastAt>gapLimit())freePlay={id:makeId("play"),lastAt:now};freePlay.lastAt=now;return freePlay.id}
   const ensureExposures=()=>{const d=C.getData();if(!Array.isArray(d.patternExposures))d.patternExposures=[];return d.patternExposures};
   const activeSession=()=>C.getActiveSession?.()||null;
   const contextOf=s=>{
@@ -59,6 +61,8 @@
     if(!current)return null;
     const end=Date.now(),durationMs=Math.max(0,end-current.startedMs),exposure={...current,endedAt:new Date(end).toISOString(),durationMs,closeReason:reason};
     current=null;
+    if(freePlay&&exposure.playPeriodIdV1===freePlay.id)freePlay.lastAt=end;
+    if(["hidden","pagehide","session_end","synthetic-demo"].includes(reason))freePlay=null;
     if(durationMs<150)return null;
     const list=ensureExposures();list.push(exposure);if(list.length>3000)list.splice(0,list.length-3000);
     mirrorSessionUsage(exposure.sessionId);
@@ -71,7 +75,7 @@
     const s=activeSession(),sessionId=s?.id||null,context=contextOf(s),requestKey=s?.requestKey||null,sessionType=s?(context==="exploration"?"exploration":"outcome"):null;
     if(current&&current.configKey===st.configKey&&current.sessionId===sessionId&&current.context===context)return;
     closeExposure(reason);
-    const now=Date.now();current={exposureId:makeId(),visitId,sessionId,sessionType,context,requestKey,...st,entryReason:reason,startedAt:new Date(now).toISOString(),startedMs:now,saved:!!state?.favoriteId};
+    const now=Date.now();current={exposureId:makeId(),visitId,playPeriodIdV1:freePeriodId(now,sessionId),sessionId,sessionType,context,requestKey,...st,entryReason:reason,startedAt:new Date(now).toISOString(),localOffsetMinutes:-new Date(now).getTimezoneOffset(),startedMs:now,saved:!!state?.favoriteId};
   }
   function restartIfChanged(reason="config-change"){
     const st=canonicalState();if(!st||document.hidden||!document.getElementById("st34Layer")?.classList.contains("hidden")){closeExposure(reason);return}
@@ -94,11 +98,11 @@
   window.addEventListener("setka:pattern-special",()=>setTimeout(()=>restartIfChanged("pattern-special"),0));
   window.addEventListener("setka:favorite-saved",()=>{if(current){current.saved=true;C.save()}});
   window.addEventListener("setka:view",e=>{if(e.detail?.view==="library")closeExposure("leave-game");else if(e.detail?.view==="game")setTimeout(()=>openExposure("enter-game",Setka.getState?.()),0)});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)closeExposure("hidden");else if(Setka.getState?.()?.view==="game")setTimeout(()=>openExposure("visible",Setka.getState?.()),0)});
-  window.addEventListener("pagehide",()=>{closeExposure("pagehide");clearTimeout(physioSaveTimer);C.save()});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){closeExposure("hidden");freePlay=null}else if(Setka.getState?.()?.view==="game")setTimeout(()=>openExposure("visible",Setka.getState?.()),0)});
+  window.addEventListener("pagehide",()=>{closeExposure("pagehide");freePlay=null;clearTimeout(physioSaveTimer);C.save()});
   window.addEventListener("setka:standalone-event",e=>{
     const ev=e.detail;
-    if(ev?.type==="feedback_prompt"||ev?.type==="session_end")closeExposure(ev.type);
+    if(ev?.type==="feedback_prompt"||ev?.type==="session_end"){closeExposure(ev.type);freePlay=null}
     if(ev?.type==="continuation_start")setTimeout(()=>openExposure("continuation",Setka.getState?.()),0);
     if(ev?.type==="exploration_start")setTimeout(()=>restartIfChanged("exploration-start"),0);
 

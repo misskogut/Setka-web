@@ -771,7 +771,7 @@
     const uniformMood=summary&&!moods.some(e=>scopeOf(e)==="moment"&&e.projection!=="session")?summary.payload.value:null;
     const timeline=window.SetkaObservationsV1.dayTimeline(row,moods,states);
     if(uniformMood!==null)timeline.uniformMood=uniformMood;
-    const orbitColors=[],blocks=[...(row?.ex||[]).map(x=>({at:x.startedAt,offset:x.localOffsetMinutes,ms:Number(x.durationMs)||0,sessionId:x.sessionId})),...(row?.sessions||[]).filter(s=>!(row?.ex||[]).some(e=>e.sessionId===s.id)).map(s=>({at:s.startedAt,offset:s.localOffsetMinutes,ms:recordedSessionPlayMs(s),sessionId:s.id}))].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+    const orbitColors=[],blocks=[...(row?.ex||[]).map(x=>({at:x.startedAt,offset:x.localOffsetMinutes,ms:Number(x.durationMs)||0,sessionId:x.sessionId})),...(row?.fallbackSessions||((row?.sessions||[]).filter(s=>!(row?.ex||[]).some(e=>e.sessionId===s.id)))).map(s=>({at:s.startedAt,offset:s.localOffsetMinutes,ms:recordedSessionPlayMs(s),sessionId:s.id}))].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
     let cumulative=0;for(const block of blocks){const start=cumulative;cumulative+=block.ms;const minute=window.SetkaObservationsV1.minuteOfDay(block.at,block.offset);const points=timeline.moods.filter(p=>block.sessionId&&p.sessionId===block.sessionId);
       for(let i=Math.floor(start/60000);i<Math.min(120,Math.floor(cumulative/60000));i++){const t=minute===null?null:minute+Math.max(0,(i*60000-start)/60000);orbitColors[i]=uniformMood!==null?rawDayMoodColor(uniformMood):t===null?DAY_NEUTRAL:window.SetkaObservationsV1.moodColorAt(points,t,DAY_MOOD_COLORS,DAY_NEUTRAL)}
     }
@@ -860,7 +860,22 @@
       const k=localDay(sample.observedAt,sample.localOffsetMinutes??sample.payload?.localOffsetMinutes??sessionOffsets.get(sample.sessionId));
       if(k){const r=at(k);r.pulse=true;const id=sample.payload?.connectionId||sample.sessionId||sample.sourceId||sample.id;let g=r.pulseGroups.get(id);if(!g){g={id,samples:[]};r.pulseGroups.set(id,g)}g.samples.push(sample)}
     }
-    for(const r of map.values()){r.marks.sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt));r.ms=r.ex.reduce((n,x)=>n+Number(x.durationMs),0)+r.sessions.filter(s=>!covered.has(s.id)).reduce((n,s)=>n+recordedSessionPlayMs(s),0);r.played=r.ms>0}
+    const allFree=window.SetkaObservationsV1.freePlayPeriods(d.patternExposures||[]);
+    for(const g of allFree){
+      // Keep a single period even if it crosses midnight, but allocate its
+      // exposure duration to the corresponding calendar day.
+      const byDay=new Map();for(const x of g.exposures){const k=localDay(x.startedAt,x.localOffsetMinutes);if(!k)continue;if(!byDay.has(k))byDay.set(k,[]);byDay.get(k).push(x)}
+      const startDay=localDay(g.startedAt,g.localOffsetMinutes);
+      for(const [k,exposures] of byDay){const first=exposures[0];(at(k).freePeriods??=[]).push({...g,day:k,startsHere:k===startDay,dayStartedAt:first.startedAt,dayOffset:first.localOffsetMinutes,dayDurationMs:exposures.reduce((sum,x)=>sum+Number(x.durationMs),0)})}
+    }
+    for(const r of map.values()){
+      r.marks.sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt));
+      r.freePeriods??=[];r.fallbackSessions=r.sessions.filter(s=>!covered.has(s.id));
+      const grouped=new Map();
+      for(const x of r.ex){if(!x.sessionId)continue;const id=String(x.sessionId);let g=grouped.get(id);if(!g){g={id,sessionId:x.sessionId,startedAt:x.startedAt,localOffsetMinutes:x.localOffsetMinutes,durationMs:0,exposures:[]};grouped.set(id,g)}if(Date.parse(x.startedAt)<Date.parse(g.startedAt)){g.startedAt=x.startedAt;g.localOffsetMinutes=x.localOffsetMinutes}g.durationMs+=Number(x.durationMs);g.exposures.push(x)}
+      r.playPeriods=[...grouped.values(),...r.fallbackSessions.map(s=>({id:s.id,sessionId:s.id,startedAt:s.startedAt,localOffsetMinutes:s.localOffsetMinutes,durationMs:recordedSessionPlayMs(s),exposures:[]})),...r.freePeriods.filter(g=>g.startsHere)].filter(g=>g.durationMs>0);
+      r.ms=r.ex.reduce((n,x)=>n+Number(x.durationMs),0)+r.fallbackSessions.reduce((n,s)=>n+recordedSessionPlayMs(s),0);r.played=r.ms>0
+    }
     return map
   }
   // ALMA cycle palette: red, green and purple reused verbatim.
@@ -939,7 +954,7 @@
     }
     for(const e of dayEventObservations(r))items.push({kind:"event",at:e.observedAt,title:e.label,sub:e.quick?"Событие дня":e.source==="note"?"К заметке":e.source==="state"?"К состоянию":"Событие",fn:e.quick?undefined:e.source==="note"?()=>showNotes():e.source==="state"?()=>C.showSymptoms():()=>showEvents(),deleteSpec:e.quick?{kind:"event",key:e.key,label:e.label,eventId:e.id}:null});
     for(const x of r.sessions)items.push({kind:"session",at:x.startedAt,title:isFreeExploration(x)?"Свободная игра со сквишами":intentLabel(x.requestKey),sub:isFreeExploration(x)?fmt(recordedSessionPlayMs(x)):fmt(sessionDuration(x))+" · "+face(x.preState)+" → "+face(x.postState),fn:()=>showSessionDetail(x.id)});
-    for(const x of r.ex.filter(x=>!x.sessionId))items.push({kind:"session",at:x.startedAt,title:"Свободная игра со сквишами",sub:fmt(x.durationMs)});
+    for(const x of window.SetkaObservationsV1.visiblePlayPeriods(r.freePeriods).filter(g=>g.startsHere))items.push({kind:"session",at:x.startedAt,title:"Свободная игра со сквишами",sub:fmt(x.durationMs),fn:()=>showFreePlayDetail(x,()=>showDayJournal(false))});
     for(const g of r.pulseGroups?.values()||[]){const ss=g.samples.slice().sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)),first=ss[0],last=ss.at(-1);if(!first||!last)continue;items.push({kind:"pulse",at:last.observedAt,title:"Биосквиш · "+Math.round(first.value)+(ss.length>1?" → "+Math.round(last.value):"")+" BPM",sub:fmt(Math.max(0,Date.parse(last.observedAt)-Date.parse(first.observedAt))),fn:()=>{showPulse();if(first.payload?.connectionId||first.sessionId)C.pulse?.openMoment?.({type:"physio_connection",id:first.payload?.connectionId||first.sessionId,observedAt:last.observedAt})}})}
     for(const x of r.notes)items.push({kind:"note",at:x.observedAt,title:x.noteType==="voice"?"Голосовая заметка":"Заметка",sub:"Личная заметка",noteText:String(x.text||""),deleteSpec:{kind:"note",id:x.id}});
     for(const x of dayStateObservations(r)){
@@ -1021,16 +1036,8 @@
   // redrawn. Its gradients, paths, data and live rotation remain identical.
   // One actual play start per recorded session on this date. Multiple
   // pattern exposures belonging to that session are not extra starts.
-  function dayZoomPlayStarts(row,covered,minuteOfDay,sessionPlayMs){
-    const starts=new Map();
-    function add(key,at,offset){
-      const minute=minuteOfDay(at,offset),time=Date.parse(at);
-      if(minute===null||!Number.isFinite(minute)||!Number.isFinite(time)||minute<0||minute>=1440)return;
-      if(!starts.has(key)||time<starts.get(key).time)starts.set(key,{minute,time});
-    }
-    for(const x of row?.ex||[])if(Number(x.durationMs)>0)add(x.sessionId?"s:"+x.sessionId:"e:"+String(x.id||x.startedAt),x.startedAt,x.localOffsetMinutes);
-    for(const x of row?.sessions||[])if(!covered.has(x.id)&&sessionPlayMs(x)>0)add("s:"+x.id,x.startedAt,x.localOffsetMinutes);
-    return [...starts.values()].sort((a,b)=>a.minute-b.minute).map(x=>x.minute);
+  function dayZoomPlayStarts(row,minuteOfDay){
+    return window.SetkaObservationsV1.visiblePlayPeriods(row?.playPeriods).map(g=>minuteOfDay(g.startedAt,g.localOffsetMinutes)).filter(m=>Number.isFinite(m)&&m>=0&&m<1440).sort((a,b)=>a-b)
   }
   // A sustained plasma arc: replace the irregular channel discretely,
   // never tween it into a slowly moving wave. Endpoints and luminosity
@@ -1055,8 +1062,7 @@
   function dayZoomDetails(row,mark,reduced){
     const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
     svg.setAttribute("viewBox","0 0 220 220");svg.setAttribute("class","st-day-zoom-details");svg.setAttribute("aria-hidden","true");
-    const covered=new Set((C.getData().patternExposures||[]).filter(x=>Number(x.durationMs)>0&&x.startedAt&&x.sessionId).map(x=>x.sessionId));
-    const minutes=dayZoomPlayStarts(row,covered,window.SetkaObservationsV1.minuteOfDay,recordedSessionPlayMs);
+    const minutes=dayZoomPlayStarts(row,window.SetkaObservationsV1.minuteOfDay);
     // Exact coincident starts share one endpoint; no artificial angle shifts.
     const unique=[...new Set(minutes)],r0=mark.minutes>60?70:mark.minutes>30?66:mark.minutes>0?58:6;
     let html='<g class="st-day-zoom-hours">';
@@ -1248,7 +1254,7 @@
     const tags=DAY_TAGS.slice(0,6);
     block("Что было сегодня?",'<div class="st-day-tags">'+tags.map((t,k)=>'<span class="'+(k===0||k===2?'chosen':'')+'">'+dayStateOrbit(t[2],k===0?3:k===2?1:0)+esc(t[1])+'</span>').join("")+'</div><div class="st-guide-filters"><span>Отменить</span><span>+ Своё событие</span></div>','<p>Отмечай события дня: работу, прогулку, отдых, занятия и другие дела. Каждое касание записывает отдельное событие. Каждая точка вокруг значка — одна отметка за день; после шести точки уплотняются. Последнюю быструю отметку можно отменить. Через «+» настрой дашборд: крестик скрывает кнопку, а «+» рядом с названием в списке возвращает её. Отметки сохраняются. Нажми «−» или «Готово», чтобы завершить.</p>');
     block("Заметки",'<div class="st-guide-pill muted">+ Добавить заметку</div><div class="st-guide-input">Что хочется записать?</div><div class="st-guide-filters"><span>☺</span><span>◇</span><span>▣</span><span>♩</span></div><div class="st-guide-pill">Сохранить заметку</div>','<p>Открой поле заметки, запиши мысль или воспользуйся голосовым вводом, если он доступен. По желанию добавь настроение, состояние или событие. Сохранённые заметки появляются в этом дне и в общей истории заметок; повторно вводить их не нужно.</p>');
-    block("Итоги дня",'<div class="st-day-counter">'+[["2","Сессии"],["18 мин","Со сквишами"],["5","Отметки"]].map(([v,t])=>'<div class="st-day-counter-cell"><b>'+v+'</b><span>'+t+'</span></div>').join("")+'</div>','<p>Счётчики показывают количество сессий, время игры со сквишами и количество отметок настроения, состояний и событий за выбранный день. Свободная игра входит во время, но не увеличивает число сессий.</p>');
+    block("Итоги дня",'<div class="st-day-counter">'+[["2","Сессии"],["18 мин","Со сквишами"],["5","Отметки"]].map(([v,t])=>'<div class="st-day-counter-cell"><b>'+v+'</b><span>'+t+'</span></div>').join("")+'</div>','<p>Счётчики показывают количество сессий, время игры со сквишами и количество отметок настроения, состояний и событий за выбранный день. Свободная игра входит во время, но не увеличивает число исследовательских сессий. В журнале и разрядах отдельная игровая активность показывается после одной полной минуты, а переключения сквишей объединяются.</p>');
     block("Пульс",'<div class="st-guide-pill muted">'+dayIcon(arts[4])+'Пульс · 78 → 68 BPM</div>','<p>Если в сессии записывался пульс с совместимого датчика, здесь может появиться переход к её подробностям. Нажми, чтобы посмотреть запись пульса и биосквиш. Без данных датчика этот элемент не отображается.</p>');
     const journalRows=[["17:15","mood","Настроение","Отлично"],["15:20","event","Прогулка","Событие"],["12:45","note","Заметка","Сегодня удалось отдохнуть"]];
     block("Журнал дня",journalRows.map(([time,kind,title,sub])=>'<div class="st-journal-entry"><time>'+time+'</time><span class="st-journal-icon">'+dayIcon(journalArt[kind])+'</span><div><b>'+title+'</b><p>'+sub+'</p></div></div>').join("")+'<div class="st-guide-pill muted">Открыть журнал дня</div><div class="st-guide-filters">'+["Всё","Настроение","Состояния","События","Сессии","Пульс","Заметки"].map(t=>'<span>'+t+'</span>').join("")+'</div>','<p>Здесь собираются записи дня из разных разделов. На главной карточке видны последние записи, а в полном журнале — вся история с временем. Фильтры помогают найти нужный тип записи. Доступные для удаления отметки можно убрать, после чего рисунок дня пересчитается.</p>');
@@ -1974,15 +1980,27 @@
   }
 
   function showSessions(){
-    C.setNav("me");const sessions=usableSessions().slice().reverse();
+    C.setNav("me");const sessions=usableSessions().map(session=>({session,startedAt:session.startedAt})),free=window.SetkaObservationsV1.visiblePlayPeriods(window.SetkaObservationsV1.freePlayPeriods(C.getData().patternExposures||[])).map(period=>({period,startedAt:period.startedAt}));
     const b=C.screen("История сессий","Твоя история использования SETKA — без технических данных.","МОЯ ИСТОРИЯ",showMe);
-    if(!sessions.length){b.innerHTML='<div class="st-empty">Сессий пока нет.</div>';return}
-    for(const s of sessions){
-      const mood=(s.preState||s.postState)?`${face(s.preState)} → ${face(s.postState)}`:"без оценки";
-      action(b,intentLabel(s.requestKey),`${dt(s.startedAt)} · ${mood} · ${fmt(sessionDuration(s))}`,()=>showSessionDetail(s.id));
+    const history=[...sessions,...free].sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt));
+    if(!history.length){b.innerHTML='<div class="st-empty">Сессий пока нет.</div>';return}
+    for(const item of history){
+      if(item.period){const g=item.period;action(b,"Свободная игра со сквишами",dt(g.startedAt)+" · "+fmt(g.durationMs),()=>showFreePlayDetail(g,showSessions));continue}
+      const s=item.session,mood=(s.preState||s.postState)?face(s.preState)+" → "+face(s.postState):"без оценки";
+      action(b,isFreeExploration(s)?"Свободная игра со сквишами":intentLabel(s.requestKey),dt(s.startedAt)+" · "+mood+" · "+fmt(recordedSessionPlayMs(s)),()=>showSessionDetail(s.id));
     }
   }
 
+  function showFreePlayDetail(period,back=showSessions){
+    C.setNav("me");const b=C.screen("Свободная игра со сквишами",dt(period.startedAt),"ИСТОРИЯ ИГРЫ",back);
+    const usage=new Map();for(const x of period.exposures||[]){const key=x.configKey||x.patternId||x.exposureId;let u=usage.get(key);if(!u){u={...x,durationMs:0,count:0};usage.set(key,u)}u.durationMs+=Number(x.durationMs)||0;u.count++}
+    simpleCard(b,"Время со сквишами",fmt(period.durationMs)+" · "+new Set((period.exposures||[]).map(x=>x.patternId).filter(Boolean)).size+" сквишей");
+    const title=document.createElement("h3");title.textContent="Сквиши и конфигурации";b.append(title);
+    for(const [index,u] of [...usage.values()].sort((a,b)=>b.durationMs-a.durationMs).entries()){
+      const name=Setka.getPatternTitle?.(u.patternId)||u.patternId||"Сквиш",sub=fmt(u.durationMs)+" · просмотров: "+u.count;
+      if(u.config)action(b,name,sub,()=>{C.hideLayer();Setka.openConfig?.(clone(u.config),{type:"history",id:period.id+"-"+index,patternId:u.patternId})});else simpleCard(b,name,sub)
+    }
+  }
   function sessionUsage(s){
     const map=new Map();
     for(const u of s.usage||[]){

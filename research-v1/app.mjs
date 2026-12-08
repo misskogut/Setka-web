@@ -1,4 +1,4 @@
-import "../standalone-observations-v1.js?v=20261209-electric-arc-58";
+import "../standalone-observations-v1.js?v=20261209-play-periods-60";
 import {decodePolarFrame} from './polar-h10.mjs?v=2';
 import {mountPolarAdmin} from './polar-admin-v1.mjs?v=1';
 import {renderCycle} from './cycle-ui-v1.mjs?v=1';
@@ -10,7 +10,7 @@ import {pulseHtml,behaviorHtml} from './pulse-ui.mjs?v=1.4.0';
 import {accessLink,accessStorage,accessError} from './access.mjs?v=1.4.9';
 import {inviteState} from './invites.mjs?v=1.4.0';
 import {resolveRecipe} from './recipe.mjs?v=1.1.2';
-import {sliceData,median,num,time,exactSnapshot,VERSION} from './model.mjs?v=20261209-electric-arc-58';
+import {sliceData,median,num,time,exactSnapshot,VERSION} from './model.mjs?v=20261209-play-periods-60';
 import {patterns,draw,exactPattern,rendererVersion,configKey} from './renderer.mjs?v=1.2.0-spiral-snakes-20261021';
 import {mountReplay,patternName,setPatternNames,eventName,parameterName,COVERAGE,clock} from './replay.mjs?v=1.4.0';
 
