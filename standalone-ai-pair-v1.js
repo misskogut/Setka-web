@@ -8,7 +8,8 @@ const hex=a=>Array.from(a,b=>b.toString(16).padStart(2,"0")).join("");
 function unhex(s){if(typeof s!=="string"||s.length%2||!HEX.test(s))throw Error("Invalid hex");return Uint8Array.from(s.match(/../g),x=>parseInt(x,16))}
 const random=n=>hex(crypto.getRandomValues(new Uint8Array(n)));
 function validatePair(p){return p&&typeof p.room==="string"&&p.room.length===32&&HEX.test(p.room)&&typeof p.key==="string"&&p.key.length===64&&HEX.test(p.key)&&typeof p.author==="string"&&p.author.length<=80}
-function read(){const raw=localStorage.getItem(KEY);if(!raw)return null;const p=JSON.parse(raw);if(!validatePair(p))throw Error("Не удалось прочитать подключение.");return p}
+function permissions(p){return {shareContext:p?.permissions?.shareContext===true,receiveContent:p?.permissions?.receiveContent!==false&&!!p}}
+function read(){const raw=localStorage.getItem(KEY);if(!raw)return null;const p=JSON.parse(raw);if(!validatePair(p))throw Error("Не удалось прочитать подключение.");p.permissions=permissions(p);return p}
 let locked=false,busy=false,lastStatus="";
 function save(p){if(locked)throw Error("Кабинет меняется.");localStorage.setItem(KEY,JSON.stringify(p))}
 function node(tag,t,cls){const e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;return e}
@@ -17,10 +18,10 @@ const statusText=()=>lastStatus;
 function instruction(p){
  return "SETKA: подключи меня к тестовому каналу личного автора. Этот файл — секрет доступа, не публикуй его и не передавай третьим лицам. Только вымышленные данные.\n"+
  "Репозиторий "+REPO+", публичный issue #"+ISSUE+". Пользователь не регистрируется в GitHub. Тебе нужен уже авторизованный инструмент записи комментариев GitHub; если его нет, сообщи об этом, не проси пользователя публиковать ключ.\n"+
- "Параметры подключения (не публиковать): "+JSON.stringify({protocol:PROTOCOL,room:p.room,key:p.key,author:p.author,repository:REPO,issue:ISSUE})+"\n"+
- "Сразу отправь зашифрованное подтверждение {kind:'hello'}, затем по желанию пользователя тестовую статью {kind:'article',article:{title,body},proposals:[{kind,text}]} (kind записи: note,event,state,mood). Для первого теста используй только вымышленный пример: человек весь день рисовал, устал, но настроение хорошее. Не используй реальный личный контекст.\n"+
+ "Параметры подключения (не публиковать): "+JSON.stringify({protocol:PROTOCOL,room:p.room,key:p.key,author:p.author,permissions:permissions(p),repository:REPO,issue:ISSUE})+"\n"+
+ "Сразу отправь зашифрованное подтверждение {kind:'hello'}. Только если receiveContent=true и пользователь попросил, отправь тестовую статью {kind:'article',article:{title,body},proposals:[{kind,text}]} (kind записи: note,event,state,mood). Для первого теста используй только вымышленный пример: человек весь день рисовал, устал, но настроение хорошее. Не используй реальный личный контекст.\n"+
  "Формат публикации: единственный комментарий JSON {protocol:'setka-pair-v1',room,id,iv,ciphertext}. room из файла, id = новый случайный hex из 16 байт, iv = новый случайный hex из 12 байт. AES-256-GCM, key = 32 байта из hex, plaintext = UTF-8 JSON тела, AAD = UTF-8 строка 'setka-pair-v1|'+room+'|'+id, ciphertext = hex шифртекста с 16-байтовым тегом в конце. В Python cryptography.hazmat.primitives.ciphers.aead.AESGCM(bytes.fromhex(key)).encrypt(bytes.fromhex(iv), json.dumps(body,ensure_ascii=False).encode('utf-8'), aad.encode('utf-8')).hex(). Не публикуй plaintext или ключ. Проверь, что комментарий записан.\n"+
- "По запросу владельца можешь прочитать публичные конверты и расшифровать только свой room. При наличии поддерживаемого планировщика предложи пользователю создать задачу для периодической проверки; не утверждай, что задача создана до подтверждения. Эта версия не отправляет записи из браузера в GitHub автоматически, поэтому новые исходящие задания передаются в чат. Не делай фиктивные статьи при отсутствии материала.\n"+
+ "По запросу владельца можешь прочитать публичные конверты и расшифровать только свой room. При наличии поддерживаемого планировщика предложи пользователю создать задачу для периодической проверки; не утверждай, что задача создана до подтверждения. Если shareContext=true, пользователь может сам передать полный контекст SETKA в личный чат. Не запрашивай пароль или доступ к его аккаунту. Эта версия не отправляет записи из браузера в GitHub автоматически. Не публикуй реальные данные или созданные на их основе материалы в тестовом GitHub-канале. Если receiveContent=false, не отправляй материалы в SETKA. Не делай фиктивные статьи при отсутствии материала.\n"+
  "Стиль автора: живые научно-популярные истории без диагнозов, оценок, непрошеных советов и выдуманной причинности. Предложения записей требуют одобрения.";
 }
 async function decrypt(p,e){
@@ -34,6 +35,7 @@ function updatePanel(){const panel=currentPanel();if(panel){const p=read();panel
 async function poll(manual=false){
  if(locked||busy||document.hidden)return;
  let p;try{p=read()}catch{return}if(!p)return;
+ if(p.confirmed&&!p.permissions.receiveContent){lastStatus="Получение материалов выключено.";updatePanel();return}
  if(!manual&&Date.now()-(p.lastCheck||0)<90000)return;
  busy=true;let fresh=0;
  try{
@@ -48,20 +50,27 @@ async function poll(manual=false){
     if(typeof row.body!=="string"||row.body.length>105000)continue;
     let e;try{e=JSON.parse(row.body.trim())}catch{continue}if(e?.room!==p.room||e.protocol!==PROTOCOL)continue;
     let body;try{body=await decrypt(p,e)}catch{continue}
-    if(locked||read()?.room!==p.room)return;
-    if(bridge.acceptPairedMessage(p,e,body))fresh++;
+    const live=read();if(locked||live?.room!==p.room)return;
+    if(body.kind==="article"&&!live.permissions.receiveContent)continue;
+    if(bridge.acceptPairedMessage(live,e,body))fresh++;
     p.confirmed=true;
    }
    if(rows.length<100){p.cursor=started;break}
    if(page===5)throw Error("Слишком много сообщений в общем тестовом канале.");page++;
   }
-  if(locked||read()?.room!==p.room)return;
-  p.lastCheck=Date.now();save(p);lastStatus=fresh?"Получено новых сообщений: "+fresh+".":"Новых сообщений пока нет.";
+  const live=read();if(locked||live?.room!==p.room)return;
+  p={...live,confirmed:p.confirmed||live.confirmed,cursor:p.cursor,lastCheck:Date.now()};save(p);lastStatus=fresh?"Получено новых сообщений: "+fresh+".":"Новых сообщений пока нет.";
   if(fresh&&currentPanel())bridge.open();else updatePanel();
  }catch(e){lastStatus="Не удалось обновить: "+e.message;try{const latest=read();if(!locked&&latest?.room===p.room){latest.lastCheck=Date.now();save(latest)}}catch{}updatePanel()}
  finally{busy=false}
 }
 async function copy(p,status){try{await navigator.clipboard.writeText(instruction(p));status.textContent="Скопировано. Вставь только в личный чат ИИ."}catch{const field=node("textarea");field.value=instruction(p);field.readOnly=true;field.className="st-textarea";status.after(field);field.select();status.textContent="Скопируй выделенный текст вручную."}}
+function permissionFields(parent,initial){
+ const box=node("div",null,"st-ai-permissions");const fields={};
+ for(const [key,title,desc] of [["shareContext","ИИ получает контекст SETKA","Весь доступный текстовый контекст и сводки сессий, без выбора отдельных записей. Пока передача в личный чат вручную."],["receiveContent","SETKA получает материалы от ИИ","Статьи и предложения записей. Предложения добавляются в историю только после одобрения."]]){
+  const row=node("label",null,"st-ai-permission");const input=node("input");input.type="checkbox";input.checked=initial[key]===true;const words=node("span");words.append(node("strong",title),node("small",desc));row.append(input,words);box.append(row);fields[key]=input;
+ }parent.append(box);return ()=>({shareContext:fields.shareContext.checked,receiveContent:fields.receiveContent.checked});
+}
 function mount(parent){
  const panel=node("div",null,"st-ai-pair-panel");panel.dataset.setkaAiPairPanel="1";parent.append(panel);
  const status=node("p","","st-ai-caption st-ai-pair-status");status.dataset.pairStatus="1";status.setAttribute("role","status");
@@ -69,7 +78,8 @@ function mount(parent){
  if(!p){
   panel.append(node("p","Подключи своего ИИ, чтобы получать персональные статьи и предложения записей в SETKA.","st-ai-caption"));
   const name=node("input");name.type="text";name.className="st-ai-name";name.maxLength=80;name.placeholder="Как зовут твоего ИИ?";name.setAttribute("aria-label","Имя личного ИИ");name.autocomplete="off";panel.append(name);
-  btn(panel,"Подключить моего ИИ",()=>{try{if(!crypto?.subtle)throw Error("Нужен защищённый браузер HTTPS.");const author=name.value.trim()||"Мой ИИ";save({room:random(16),key:random(32),author,createdAt:new Date(Date.now()-60000).toISOString(),confirmed:false,lastCheck:0});bridge.open()}catch(e){status.textContent=e.message}},true);
+  const selected=permissionFields(panel,{shareContext:false,receiveContent:false});
+  btn(panel,"Подключить моего ИИ",()=>{try{if(!crypto?.subtle)throw Error("Нужен защищённый браузер HTTPS.");const author=name.value.trim()||"Мой ИИ",allowed=selected();if(!allowed.shareContext&&!allowed.receiveContent)throw Error("Выбери хотя бы одно направление обмена.");save({room:random(16),key:random(32),author,permissions:allowed,createdAt:new Date(Date.now()-60000).toISOString(),confirmed:false,lastCheck:0});bridge.open()}catch(e){status.textContent=e.message}},true);
  }else{
   const top=node("div",null,"st-ai-pair-heading");top.append(node("strong",p.author),node("span",p.confirmed?"● Связь подтверждена":"○ Ожидаем подключения",p.confirmed?"st-ai-pair-confirmed":"st-ai-caption"));panel.append(top);
   if(!p.confirmed){
@@ -82,10 +92,12 @@ function mount(parent){
   const settings=node("details",null,"st-ai-details");settings.append(node("summary","Настройки подключения"));
   if(p.confirmed){btn(settings,"Скопировать подключение",()=>copy(p,status));btn(settings,"Скачать файл",()=>{const url=URL.createObjectURL(new Blob([instruction(p)],{type:"text/plain;charset=utf-8"}));const a=node("a");a.href=url;a.download="SETKA-AI-connection.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)})}
   settings.append(node("p","Кабинет: "+p.room.slice(0,8).toUpperCase(),"st-ai-caption"));
+  const selected=permissionFields(settings,p.permissions);
+  btn(settings,"Сохранить разрешения",()=>{try{const latest=read();if(!latest||latest.room!==p.room)throw Error("Подключение изменилось.");latest.permissions=selected();save(latest);bridge.open()}catch(e){status.textContent=e.message}});
   btn(settings,"Отключить ИИ",()=>{if(!confirm("Удалить локальный ключ подключения? Полученные статьи останутся. Ранее отправленные зашифрованные сообщения не удаляются."))return;localStorage.removeItem(KEY);bridge.open()});panel.append(settings);
  }
  panel.append(status);
- panel.append(node("p","Без регистрации. Входящие сообщения зашифрованы индивидуальным ключом.","st-ai-caption"),node("p","Пробное подключение: используй пример, а не личные или чувствительные данные.","st-ai-caption"));
+ panel.append(node("p","SETKA не входит в твой аккаунт ИИ, не запрашивает пароль, не читает историю чатов и не получает данные аккаунта напрямую. Ты сам решаешь, в каком направлении разрешить обмен.","st-ai-caption"),node("p","Сообщения тестового канала шифруются индивидуальным ключом. Контекст пока передаётся тобой в личный чат; к нему применяются условия твоего ИИ.","st-ai-caption"),node("p","Пробный канал — только для вымышленных материалов.","st-ai-caption"));
  const details=node("details",null,"st-ai-details");details.append(node("summary","Подробнее о подключении"),node("p","Зашифрованные сообщения передаются через публичный технический канал GitHub. Метаданные видны публично. ИИ нужен доступ к записи в этот канал; пользователю аккаунт GitHub не требуется. Файл содержит секретный ключ: передавай его только своему ИИ. Получение проверяется при открытом приложении; отправка контекста пока вручную. Это не полноценный приватный сервис.","st-ai-caption"));panel.append(details);
  if(p)updatePanel();
 }
@@ -94,5 +106,5 @@ window.addEventListener("setka:local-reset-started",()=>{locked=true});
 window.addEventListener("setka:local-reset-cancelled",()=>{locked=false});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 setInterval(()=>poll(),90000);
-window.SetkaAIPairV1={mount,poll,author:()=>{try{return read()?.author||""}catch{return ""}}};
+window.SetkaAIPairV1={mount,poll,permissions:()=>{try{return permissions(read())}catch{return {shareContext:false,receiveContent:false}}},author:()=>{try{return read()?.author||""}catch{return ""}}};
 })();
