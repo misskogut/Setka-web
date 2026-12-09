@@ -66,8 +66,8 @@ async function poll(manual=false){
 }
 async function copy(p,status){try{await navigator.clipboard.writeText(instruction(p));status.textContent="Скопировано. Вставь только в личный чат ИИ."}catch{const field=node("textarea");field.value=instruction(p);field.readOnly=true;field.className="st-textarea";status.after(field);field.select();status.textContent="Скопируй выделенный текст вручную."}}
 function permissionFields(parent,initial){
- const box=node("div",null,"st-ai-permissions");const fields={};
- for(const [key,title,desc] of [["shareContext","ИИ получает контекст SETKA","Весь доступный текстовый контекст и сводки сессий, без выбора отдельных записей. Пока передача в личный чат вручную."],["receiveContent","SETKA получает материалы от ИИ","Статьи и предложения записей. Предложения добавляются в историю только после одобрения."]]){
+ const box=node("div",null,"st-ai-permissions");box.append(node("strong","Разрешения на обмен","st-ai-permissions-heading"));const fields={};
+ for(const [key,title,desc] of [["shareContext","ИИ получает контекст SETKA","Твои заметки, события, состояния, настроение и сводки сессий помогают ИИ лучше понимать твой опыт."],["receiveContent","SETKA получает материалы от ИИ","Персональные статьи, интересные наблюдения и предложения записей для твоего журнала."]]){
   const row=node("label",null,"st-ai-permission");const input=node("input");input.type="checkbox";input.checked=initial[key]===true;const words=node("span");words.append(node("strong",title),node("small",desc));row.append(input,words);box.append(row);fields[key]=input;
  }parent.append(box);return ()=>({shareContext:fields.shareContext.checked,receiveContent:fields.receiveContent.checked});
 }
@@ -76,7 +76,7 @@ function mount(parent){
  const status=node("p","","st-ai-caption st-ai-pair-status");status.dataset.pairStatus="1";status.setAttribute("role","status");
  let p;try{p=read()}catch(e){panel.append(node("p",e.message));return}
  if(!p){
-  panel.append(node("p","Подключи своего ИИ, чтобы получать персональные статьи и предложения записей в SETKA.","st-ai-caption"));
+  panel.append(node("p","Познавай себя вместе со своим личным ИИ.","st-ai-caption"));
   const name=node("input");name.type="text";name.className="st-ai-name";name.maxLength=80;name.placeholder="Как зовут твоего ИИ?";name.setAttribute("aria-label","Имя личного ИИ");name.autocomplete="off";panel.append(name);
   const selected=permissionFields(panel,{shareContext:false,receiveContent:false});
   btn(panel,"Подключить моего ИИ",()=>{try{if(!crypto?.subtle)throw Error("Нужен защищённый браузер HTTPS.");const author=name.value.trim()||"Мой ИИ",allowed=selected();if(!allowed.shareContext&&!allowed.receiveContent)throw Error("Выбери хотя бы одно направление обмена.");save({room:random(16),key:random(32),author,permissions:allowed,createdAt:new Date(Date.now()-60000).toISOString(),confirmed:false,lastCheck:0});bridge.open()}catch(e){status.textContent=e.message}},true);
@@ -97,8 +97,8 @@ function mount(parent){
   btn(settings,"Отключить ИИ",()=>{if(!confirm("Удалить локальный ключ подключения? Полученные статьи останутся. Ранее отправленные зашифрованные сообщения не удаляются."))return;localStorage.removeItem(KEY);bridge.open()});panel.append(settings);
  }
  panel.append(status);
- panel.append(node("p","SETKA не входит в твой аккаунт ИИ, не запрашивает пароль, не читает историю чатов и не получает данные аккаунта напрямую. Ты сам решаешь, в каком направлении разрешить обмен.","st-ai-caption"),node("p","Сообщения тестового канала шифруются индивидуальным ключом. Контекст пока передаётся тобой в личный чат; к нему применяются условия твоего ИИ.","st-ai-caption"),node("p","Пробный канал — только для вымышленных материалов.","st-ai-caption"));
- const details=node("details",null,"st-ai-details");details.append(node("summary","Подробнее о подключении"),node("p","Зашифрованные сообщения передаются через публичный технический канал GitHub. Метаданные видны публично. ИИ нужен доступ к записи в этот канал; пользователю аккаунт GitHub не требуется. Файл содержит секретный ключ: передавай его только своему ИИ. Получение проверяется при открытом приложении; отправка контекста пока вручную. Это не полноценный приватный сервис.","st-ai-caption"));panel.append(details);
+ const privacy=node("div",null,"st-ai-privacy");privacy.append(node("strong","Твой аккаунт остаётся твоим"),node("p","SETKA не получает доступ к аккаунту твоего ИИ, не запрашивает пароль и не читает историю твоих разговоров напрямую.","st-ai-caption"),node("p","Входящие сообщения зашифрованы. Ты управляешь разрешениями на обмен.","st-ai-caption"));panel.append(privacy);panel.append(node("p","Пробный режим: только вымышленные примеры.","st-ai-caption"));
+ const details=node("details",null,"st-ai-details");details.append(node("summary","Как работает обмен"),node("p","Контекст ты передаёшь в личный чат самостоятельно. ИИ может присылать материалы в журнал в соответствии с разрешениями. Предложения записей требуют твоего решения. Уже переданные материалы нельзя отозвать из чата.","st-ai-caption"),node("p","Пока подключение пробное: используй вымышленные примеры. Зашифрованные сообщения хранятся в открытом канале GitHub, где видны служебные сведения об обмене. ИИ должен иметь доступ на запись; файл подключения содержит личный ключ. Передавай его только своему ИИ.","st-ai-caption"));panel.append(details);
  if(p)updatePanel();
 }
 window.addEventListener("setka:account-switch-start",()=>{locked=true});
