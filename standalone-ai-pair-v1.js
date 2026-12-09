@@ -1,7 +1,7 @@
 (()=>{"use strict";
-const scope=window.SetkaDataScopeV1,bridge=window.SetkaAIBridgeV1;
-if(!scope?.key||!bridge||window.SetkaAIPairV1)return;
-const KEY=scope.key("setka:ai-pair:v1"),PROTOCOL="setka-pair-v1",ISSUE=145,REPO="misskogut/Setka-web";
+const scope=window.SetkaDataScopeV1,bridge=window.SetkaAIBridgeV1,store=window.SetkaAIStorageV1;
+if(!scope?.key||!bridge||!store||window.SetkaAIPairV1)return;
+const KEY="setka:ai-pair:v1",PROTOCOL="setka-pair-v1",ISSUE=145,REPO="misskogut/Setka-web";
 const API="https://api.github.com/repos/"+REPO+"/issues/"+ISSUE+"/comments";
 const HEX=/^[0-9a-f]+$/;const enc=new TextEncoder(),dec=new TextDecoder("utf-8",{fatal:true});
 const hex=a=>Array.from(a,b=>b.toString(16).padStart(2,"0")).join("");
@@ -9,9 +9,9 @@ function unhex(s){if(typeof s!=="string"||s.length%2||!HEX.test(s))throw Error("
 const random=n=>hex(crypto.getRandomValues(new Uint8Array(n)));
 function validatePair(p){return p&&typeof p.room==="string"&&p.room.length===32&&HEX.test(p.room)&&typeof p.key==="string"&&p.key.length===64&&HEX.test(p.key)&&typeof p.author==="string"&&p.author.length<=80}
 function permissions(p){return {shareContext:p?.permissions?.shareContext===true,receiveContent:p?.permissions?.receiveContent!==false&&!!p,retrospective:!!p&&p?.permissions?.receiveContent!==false&&p?.permissions?.retrospective===true,cycleContext:p?.permissions?.shareContext===true&&p?.permissions?.cycleContext===true}}
-function read(){const raw=localStorage.getItem(KEY);if(!raw)return null;const p=JSON.parse(raw);if(!validatePair(p))throw Error("Не удалось прочитать подключение.");p.permissions=permissions(p);return p}
+function read(){const raw=store.read(KEY);if(!raw)return null;const p=JSON.parse(raw);if(!validatePair(p))throw Error("Не удалось прочитать подключение.");p.permissions=permissions(p);return p}
 let locked=false,busy=false,lastStatus="";
-function save(p){if(locked)throw Error("Кабинет меняется.");localStorage.setItem(KEY,JSON.stringify(p))}
+async function save(p){if(locked)throw Error("Кабинет меняется.");await store.write(KEY,JSON.stringify(p))}
 function node(tag,t,cls){const e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;return e}
 function btn(p,t,fn,primary=false){const e=node("button",t,primary?"st-primary":"st-action st-ai-button");e.type="button";e.onclick=fn;p.append(e);return e}
 const statusText=()=>lastStatus;
@@ -37,7 +37,7 @@ function currentPanel(){return document.querySelector("[data-setka-ai-pair-panel
 function updatePanel(){const panel=currentPanel();if(panel){const p=read();panel.querySelector("[data-pair-status]").textContent=(p?.confirmed?"Ответ ИИ получен. ":"Ожидаем зашифрованное подтверждение. ")+statusText();}}
 async function poll(manual=false){
  if(locked||busy||document.hidden)return;
- let p;try{p=read()}catch{return}if(!p)return;
+ let p;try{await store.ready();if(locked||busy)return;p=read()}catch{return}if(!p)return;
  if(p.confirmed&&!p.permissions.receiveContent){lastStatus="Получение материалов выключено.";updatePanel();return}
  if(!manual&&Date.now()-(p.lastCheck||0)<90000)return;
  busy=true;let fresh=0;
@@ -55,16 +55,16 @@ async function poll(manual=false){
     let body;try{body=await decrypt(p,e)}catch{continue}
     const live=read();if(locked||live?.room!==p.room)return;
     if(body.kind==="article"&&!live.permissions.receiveContent)continue;
-    if(bridge.acceptPairedMessage(live,e,body))fresh++;
+    if(await bridge.acceptPairedMessage(live,e,body))fresh++;
     p.confirmed=true;
    }
    if(rows.length<100){p.cursor=started;break}
    if(page===5)throw Error("Слишком много сообщений в общем тестовом канале.");page++;
   }
   const live=read();if(locked||live?.room!==p.room)return;
-  p={...live,confirmed:p.confirmed||live.confirmed,cursor:p.cursor,lastCheck:Date.now()};save(p);lastStatus=fresh?"Получено новых сообщений: "+fresh+".":"Новых сообщений пока нет.";
+  p={...live,confirmed:p.confirmed||live.confirmed,cursor:p.cursor,lastCheck:Date.now()};await save(p);lastStatus=fresh?"Получено новых сообщений: "+fresh+".":"Новых сообщений пока нет.";
   if(fresh&&currentPanel())bridge.open();else updatePanel();
- }catch(e){lastStatus="Не удалось обновить: "+e.message;try{const latest=read();if(!locked&&latest?.room===p.room){latest.lastCheck=Date.now();save(latest)}}catch{}updatePanel()}
+ }catch(e){lastStatus="Не удалось обновить: "+e.message;try{const latest=read();if(!locked&&latest?.room===p.room){latest.lastCheck=Date.now();await save(latest)}}catch{}updatePanel()}
  finally{busy=false}
 }
 async function copy(p,status){try{await navigator.clipboard.writeText(instruction(p));status.textContent="Скопировано. Вставь только в личный чат ИИ."}catch{const field=node("textarea");field.value=instruction(p);field.readOnly=true;field.className="st-textarea";status.after(field);field.select();status.textContent="Скопируй выделенный текст вручную."}}
@@ -82,7 +82,7 @@ function mount(parent){
   panel.append(node("p","Познавай себя вместе со своим личным ИИ.","st-ai-caption"));
   const name=node("input");name.type="text";name.className="st-ai-name";name.maxLength=80;name.placeholder="Как зовут твоего ИИ?";name.setAttribute("aria-label","Имя личного ИИ");name.autocomplete="off";panel.append(name);
   const selected=permissionFields(panel,{shareContext:false,receiveContent:false});
-  btn(panel,"Подключить моего ИИ",()=>{try{if(!crypto?.subtle)throw Error("Нужен защищённый браузер HTTPS.");const author=name.value.trim()||"Мой ИИ",allowed=selected();if(!allowed.shareContext&&!allowed.receiveContent)throw Error("Выбери хотя бы одно направление обмена.");save({room:random(16),key:random(32),author,permissions:allowed,createdAt:new Date(Date.now()-60000).toISOString(),confirmed:false,lastCheck:0});bridge.open()}catch(e){status.textContent=e.message}},true);
+  btn(panel,"Подключить моего ИИ",async()=>{try{if(read())throw Error("Подключение уже создано.");if(!crypto?.subtle)throw Error("Нужен защищённый браузер HTTPS.");const author=name.value.trim()||"Мой ИИ",allowed=selected();if(!allowed.shareContext&&!allowed.receiveContent)throw Error("Выбери хотя бы одно направление обмена.");await save({room:random(16),key:random(32),author,permissions:allowed,createdAt:new Date(Date.now()-60000).toISOString(),confirmed:false,lastCheck:0});bridge.open()}catch(e){status.textContent=e.message}},true);
  }else{
   const top=node("div",null,"st-ai-pair-heading");top.append(node("strong",p.author),node("span",p.confirmed?"● Связь подтверждена":"○ Ожидаем подключения",p.confirmed?"st-ai-pair-confirmed":"st-ai-caption"));panel.append(top);
   if(!p.confirmed){
@@ -96,8 +96,8 @@ function mount(parent){
   if(p.confirmed){btn(settings,"Скопировать подключение",()=>copy(p,status));btn(settings,"Скачать файл",()=>{const url=URL.createObjectURL(new Blob([instruction(p)],{type:"text/plain;charset=utf-8"}));const a=node("a");a.href=url;a.download="SETKA-AI-connection.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)})}
   settings.append(node("p","Кабинет: "+p.room.slice(0,8).toUpperCase(),"st-ai-caption"));
   const selected=permissionFields(settings,p.permissions);
-  btn(settings,"Сохранить разрешения",()=>{try{const latest=read();if(!latest||latest.room!==p.room)throw Error("Подключение изменилось.");latest.permissions=selected();save(latest);bridge.open()}catch(e){status.textContent=e.message}});
-  btn(settings,"Отключить ИИ",()=>{if(!confirm("Удалить локальный ключ подключения? Полученные статьи останутся. Ранее отправленные зашифрованные сообщения не удаляются."))return;localStorage.removeItem(KEY);bridge.open()});panel.append(settings);
+  btn(settings,"Сохранить разрешения",async()=>{try{const latest=read();if(!latest||latest.room!==p.room)throw Error("Подключение изменилось.");latest.permissions=selected();await save(latest);bridge.open()}catch(e){status.textContent=e.message}});
+  btn(settings,"Отключить ИИ",async()=>{if(!confirm("Удалить локальный ключ подключения? Полученные статьи останутся. Ранее отправленные зашифрованные сообщения не удаляются."))return;try{await store.write(KEY,null);try{localStorage.removeItem(scope.key(KEY))}catch{}bridge.open()}catch(e){status.textContent=e.message}});panel.append(settings);
  }
  panel.append(status);
  const privacy=node("div",null,"st-ai-privacy");privacy.append(node("strong","Твой аккаунт остаётся твоим"),node("p","SETKA не получает доступ к аккаунту твоего ИИ, не запрашивает пароль и не читает историю твоих разговоров напрямую.","st-ai-caption"),node("p","Входящие сообщения зашифрованы. Ты управляешь разрешениями на обмен.","st-ai-caption"));panel.append(privacy);panel.append(node("p","Пробный режим: только вымышленные примеры.","st-ai-caption"));

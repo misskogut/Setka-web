@@ -117,7 +117,7 @@ function filterDeletedNotes(notes,deleted){
 
   async function clearLocalHistory(){
     await localReady;const previous=storageState;++saveGeneration;storageState={...previous,resetting:true};window.dispatchEvent(new Event('setka:local-reset-started'));
-    try{await persisting;await personalStore?.clear();localStorage.removeItem(KEY);localStorage.removeItem(ACTIVE_KEY);data=blank();activeSession=null;return true}
+    try{await persisting;await window.SetkaAIStorageV1?.clear();await personalStore?.clear();localStorage.removeItem(KEY);localStorage.removeItem(ACTIVE_KEY);data=blank();activeSession=null;return true}
     catch(_){storageState=previous;window.dispatchEvent(new Event('setka:local-reset-cancelled'));return false}
   }
 
