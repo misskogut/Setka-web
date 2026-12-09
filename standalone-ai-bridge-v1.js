@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const C=window.SetkaStandaloneV34,scope=window.SetkaDataScopeV1;
 if(!C||!scope?.key||window.SetkaAIBridgeV1)return;
-const KEY=scope.key("setka:ai-bridge:v1"),names={note:"Заметки",event:"События",state:"Состояния",mood:"Настроение"};
+const KEY=scope.key("setka:ai-bridge:v1"), PAIRKEY=scope.key("setka:ai-pair:v1"),names={note:"Заметки",event:"События",state:"Состояния",mood:"Настроение"};
 const publicExample={"id":7554825192,"body":"## Наука о тебе · тестовый материал от Джарвиса\n\n**Задание:** [тестовая запись №7554802607](https://github.com/misskogut/Setka-web/issues/144#issuecomment-7554802607)\n\n# Усталость с хорошим послевкусием\n\nВесь день ты занималась творчеством, а к его концу обнаружила любопытное сочетание: сил стало меньше, но настроение осталось прекрасным. На первый взгляд кажется, что эти ощущения должны противоречить друг другу. Однако наша психика устроена интереснее.\n\nПредставь, как человек заканчивает рисовать картину, сочиняет мелодию или наконец находит форму для идеи, которую долго не мог выразить. Работа может потребовать немало внимания и усилий, а удовольствие от самого процесса или результата при этом никуда не исчезает.\n\nВ психологии мотивации существует понятие «парадокс усилия». Обычно мы стараемся избегать лишних усилий, но иногда именно деятельность, требующая от нас вложений, приобретает особую ценность. Исследователи показывают, что усилие может быть одновременно затратным и субъективно значимым. Это один из возможных ракурсов, через которые интересно рассмотреть твой творческий день.\n\nЕсть и другая сторона. Настроение не является простым индикатором оставшихся сил. В психологии эмоций различают приятность переживания и уровень активации. Усталость не сводится к низкой активации, но это различие помогает понять, почему ощущение усталости не обязано перечёркивать положительный эмоциональный фон.\n\nЛюбопытно, что один день можно переживать сразу в нескольких измерениях: насколько утомительной была деятельность, насколько она увлекала и насколько приятно вспоминать о ней. Эти измерения не обязательно совпадают. Из одной записи нельзя установить, какой именно механизм объясняет твоё состояние, но можно увидеть, что усталость и радость вполне способны сосуществовать.\n\n**Иногда усталость рассказывает о затраченных усилиях, а настроение — о том, как мы воспринимаем прожитый день. Это две разные части одной истории.**\n\n### Научная основа\n- Inzlicht, Shenhav & Olivola (2018). [The Effort Paradox: Effort Is Both Costly and Valued](https://pubmed.ncbi.nlm.nih.gov/29477776/).\n- Posner, Russell & Peterson (2005). [The circumplex model of affect](https://pmc.ncbi.nlm.nih.gov/articles/PMC2367156/).\n\n---\nСтатус: обработано. Источник: личный ИИ (ChatGPT). Синтетический тест, не медицинское заключение. Только предоставленная тестовая запись; другой личный контекст не использован.","url":"https://github.com/misskogut/Setka-web/issues/144#issuecomment-7554825192"};
 function parseReply(raw,requests){
  if(typeof raw!=="string"||raw.length>100000)throw Error("Ответ слишком большой.");
@@ -40,7 +40,7 @@ async function approve(p,editor,status,btn){
  try{
   const s=read(),r=s.proposals.find(x=>x.id===p.id);if(!r||r.decision)return;
   const value=editor.value.trim();if(!value||value.length>(r.kind==="note"?5000:100))throw Error("Проверь текст.");
-  if(r.kind==="note"){
+  if(r.kind==="note"&&!r.synthetic){
    await C.ready;if(locked)throw Error("Кабинет меняется.");
    const id="note-ai-"+r.id,existing=C.getData().notes.find(n=>n.id===id);
    if(!existing){const now=new Date().toISOString();const note=C.createNoteRecord({id,text:value,observedAt:now,updatedAt:now,timeScopeV1:"moment",noteOriginV1:"plain",aiOriginV1:{kind:"personal_ai",author:r.author,proposalId:r.id,approvedAt:now}});if(!C.storeNoteRecord(note))throw Error("Запись удалена или уже изменена.");}
@@ -52,12 +52,27 @@ async function approve(p,editor,status,btn){
   open();
  }catch(e){status.textContent=e.message}finally{busy=false;btn.disabled=false}
 }
-function showArticle(a){const b=C.screen(a.title,"","НАУКА О ТЕБЕ",open);const n=card(b,"");n.querySelector("h3").remove();caption(n,"Автор: "+a.author+" · личный ИИ");n.append(node("div",a.body,"st-ai-article"));button(n,"Удалить статью",async()=>{if(!await C.inlineConfirm?.(n,{title:"Удалить статью?",body:"Исходные записи сохранятся.",accept:"Удалить"}))return;const s=read();s.articles=s.articles.filter(x=>x.id!==a.id);write(s);open()})}
+function acceptPairedMessage(pair,envelope,body){
+ const s=read();
+ s.pairedSeenV1=s.pairedSeenV1||[];
+ const mid=pair.room+":"+envelope.id;
+ if(s.pairedSeenV1.includes(mid))return false;
+ if(s.pairedSeenV1.length>=2000)throw Error("Достигнут предел пилота.");
+ if(!body||!["hello","article"].includes(body.kind))throw Error("Неизвестный тип сообщения.");
+ if(body.kind==="article"){
+  const checked=parseReply(JSON.stringify({protocol:"setka-bridge-v1",request_id:envelope.id,article:body.article,proposals:body.proposals??[]}),[{id:envelope.id,author:pair.author,done:false}]);
+  checked.article.id=mid;checked.article.pairRoom=pair.room;checked.article.synthetic=true;
+  for(const p of checked.proposals){p.id=pair.room+":"+p.id;p.synthetic=true;}
+  s.articles.unshift(checked.article);s.proposals.unshift(...checked.proposals);
+ }
+ s.pairedSeenV1.push(mid);write(s);return true;
+}
+function showArticle(a){const b=C.screen(a.title,"","НАУКА О ТЕБЕ",open);const n=card(b,"");n.querySelector("h3").remove();caption(n,"Автор: "+a.author+" · личный ИИ"+(a.synthetic?" · вымышленный тест":""));n.append(node("div",a.body,"st-ai-article"));button(n,"Удалить статью",async()=>{if(!await C.inlineConfirm?.(n,{title:"Удалить статью?",body:"Исходные записи сохранятся.",accept:"Удалить"}))return;const s=read();s.articles=s.articles.filter(x=>x.id!==a.id);write(s);open()})}
 function open(){
  const b=C.screen("Наука о тебе","Личное пространство познания. Никаких обязательных отметок.","МОЙ ИИ",()=>C.showMe());let s;
  try{s=read()}catch(e){caption(b,e.message);return}
  const status=node("p","","st-ai-caption");status.setAttribute("role","status");
- const setup=card(b,"Мой ИИ");
+ const setup=card(b,"Мой ИИ");window.SetkaAIPairV1?.mount(setup);
  caption(setup,"Подключение в этой версии — ручная передача выбранных данных. Мы не получаем доступ к аккаунту ИИ и ничего не отправляем автоматически.");
  const author=node("input");author.className="st-textarea";author.maxLength=80;author.placeholder="Имя твоего ИИ, например Джарвис";author.value=s.author;setup.append(author);
  button(setup,s.author?"Сохранить имя автора":"Выбрать личного автора",()=>{try{const v=read();const name=author.value.trim();if(!name)throw Error("Введи имя автора.");v.author=name;write(v);open()}catch(e){status.textContent=e.message}},true);
@@ -78,7 +93,7 @@ function open(){
  button(incoming,"Принять ответ",()=>{try{const v=read(),r=parseReply(input.value,v.requests);r.request.done=true;v.articles.unshift(r.article);v.proposals.unshift(...r.proposals);write(v);open()}catch(e){status.textContent=e.message}},true);
  const props=card(b,"Записи от ИИ");caption(props,"Заметки после одобрения попадают в обычные заметки SETKA. События, состояния и настроение пока остаются в списке предложений; их перенос в нативные редакторы ещё не включён.");
  for(const [k,name] of Object.entries(names)){const rows=s.proposals.filter(x=>x.kind===k),section=node("section",null,"st-ai-proposal-group");const pending=rows.filter(x=>!x.decision).length;section.append(node("h4",name+(pending?" · ● "+pending+" новых":"")));props.append(section);if(!rows.length)caption(section,"Нет предложений");
- for(const p of rows){const line=node("article",null,"st-ai-proposal");caption(line,"Записано ИИ: "+p.author+(p.decision==="approved"?" · одобрено":p.decision==="rejected"?" · отклонено":" · новое"));if(p.decision){line.append(node("p",p.text));if(p.decision==="approved")caption(line,p.noteId?"Добавлено в заметки":"Одобрено в списке предложений; в историю ещё не внесено.")}else{const editor=node("textarea");editor.className="st-textarea";editor.value=p.text;editor.maxLength=p.kind==="note"?5000:100;editor.rows=2;line.append(editor);const controls=node("div",null,"st-ai-controls");line.append(controls);const accept=button(controls,p.kind==="note"?"Одобрить и сохранить":"Одобрить предложение",()=>approve(p,editor,status,accept),true);button(controls,"Отклонить",()=>{try{if(busy)return;const v=read(),r=v.proposals.find(x=>x.id===p.id);if(r&&!r.decision){r.decision="rejected";write(v);open()}}catch(e){status.textContent=e.message}})}section.append(line)}
+ for(const p of rows){const line=node("article",null,"st-ai-proposal");caption(line,"Записано ИИ: "+p.author+(p.decision==="approved"?" · одобрено":p.decision==="rejected"?" · отклонено":" · новое"));if(p.decision){line.append(node("p",p.text));if(p.decision==="approved")caption(line,p.noteId?"Добавлено в заметки":p.synthetic?"Одобрено в тесте; в реальную историю не внесено.":"Одобрено в списке предложений; в историю ещё не внесено.")}else{const editor=node("textarea");editor.className="st-textarea";editor.value=p.text;editor.maxLength=p.kind==="note"?5000:100;editor.rows=2;line.append(editor);const controls=node("div",null,"st-ai-controls");line.append(controls);const accept=button(controls,p.kind==="note"&&!p.synthetic?"Одобрить и сохранить":"Одобрить предложение",()=>approve(p,editor,status,accept),true);button(controls,"Отклонить",()=>{try{if(busy)return;const v=read(),r=v.proposals.find(x=>x.id===p.id);if(r&&!r.decision){r.decision="rejected";write(v);open()}}catch(e){status.textContent=e.message}})}section.append(line)}
  }
  const demo=card(b,"Проверка GitHub · вымышленные данные");
  caption(demo,"Отдельный публичный тест. Не отправляет твою историю. Получает только заранее известную статью из Issue №144.");
@@ -88,6 +103,6 @@ function open(){
 }
 const style=node("style");style.textContent=".st-ai-card{margin:10px 0;padding:14px}.st-ai-card h3,.st-ai-card h4{margin:0 0 8px}.st-ai-caption{font-size:12px;opacity:.72;line-height:1.5;margin:8px 0}.st-ai-card textarea,.st-ai-card input:not([type=checkbox]){width:100%;box-sizing:border-box;margin:6px 0}.st-ai-card .st-action,.st-ai-card .st-primary{width:100%;margin:6px 0}.st-ai-choice{display:flex;gap:8px;align-items:start;padding:7px 0;font-size:12px;overflow-wrap:anywhere}.st-ai-choice input{flex:none;margin-top:4px}.st-ai-article{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.7}.st-ai-proposal{border-top:1px solid #8884;padding:8px 0}.st-ai-controls{display:flex;gap:8px}.st-ai-controls button{flex:1;min-width:0}.st-ai-proposal-group{margin:12px 0}.st-ai-entry{position:relative}.st-ai-dot{display:inline-block;background:#a28ae6;width:7px;height:7px;border-radius:50%;position:absolute;right:12px;top:12px}.st-ai-link{display:inline-block;margin:8px 0}.st-ai-author{display:block;color:#9b86d8;font-size:11px;margin:4px 0}";document.head.append(style);
 window.addEventListener("setka:account-switch-start",()=>{locked=true});
-const clear=C.clearLocalHistory;C.clearLocalHistory=async function(...args){const ok=await clear.apply(C,args);if(ok){try{localStorage.removeItem(KEY)}catch{}locked=true}return ok};
-window.SetkaAIBridgeV1={open,mountEntry:entry,count};
+const clear=C.clearLocalHistory;C.clearLocalHistory=async function(...args){const ok=await clear.apply(C,args);if(ok){try{localStorage.removeItem(KEY);localStorage.removeItem(PAIRKEY)}catch{}locked=true}return ok};
+window.SetkaAIBridgeV1={open,mountEntry:entry,count,acceptPairedMessage};
 })();
