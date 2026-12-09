@@ -571,7 +571,7 @@
     const date=document.createElement("time");date.className="st34-note-date";
     const observed=n.observedAt||n.createdAt;date.textContent=observed?dt(observed):"";
     if(observed&&Number.isFinite(Date.parse(observed)))date.dateTime=new Date(observed).toISOString();
-    header.appendChild(date);card.appendChild(header);const moodSlot=document.createElement("button");moodSlot.type="button";moodSlot.className="st-note-mood";header.append(moodSlot);
+    header.appendChild(date);card.appendChild(header);if(n.aiOriginV1?.kind==="personal_ai"){const provenance=document.createElement("small");provenance.className="st-ai-author";provenance.textContent="Записано ИИ: "+String(n.aiOriginV1.author||"Личный ИИ")+" · одобрено";card.append(provenance)}const moodSlot=document.createElement("button");moodSlot.type="button";moodSlot.className="st-note-mood";header.append(moodSlot);
     const head=document.createElement("div");
     head.innerHTML=`<div class="st34-note-text">${esc(n.text)}</div>`;
     noteActions(card,head,n);
@@ -1852,6 +1852,7 @@
       }
 
     };
+    window.SetkaAIBridgeV1?.mountEntry(b);
   }
 
   function noteMood(n){const v=Object.prototype.hasOwnProperty.call(n,"noteMoodV1")?n.noteMoodV1:n.noteContextV1?.mood;return [1,2,3,4,5].includes(v)?v:null}
@@ -1963,7 +1964,7 @@
     return form;
   }
   function dayNoteCard(n,row=dayRows(C.getData()).get(observationDayOf(n))){
-    const card=document.createElement("article");card.className="st-day-note-saved";card.dataset.noteId=String(n.id);card.style.setProperty("--observation-accent",observationColor(row,n,"note"));const time=document.createElement("time");time.dateTime=n.observedAt||"";const date=dayDate(observationDayOf(n));time.textContent=date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+(scopeOf(n)==="day"?"За весь день":new Date(n.observedAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}));const p=document.createElement("p");p.textContent=n.text||(n.noteType==="voice"?"Голосовая запись":"");card.append(time,p);
+    const card=document.createElement("article");card.className="st-day-note-saved";card.dataset.noteId=String(n.id);card.style.setProperty("--observation-accent",observationColor(row,n,"note"));const time=document.createElement("time");time.dateTime=n.observedAt||"";const date=dayDate(observationDayOf(n));time.textContent=date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+(scopeOf(n)==="day"?"За весь день":new Date(n.observedAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}));const p=document.createElement("p");p.textContent=n.text||(n.noteType==="voice"?"Голосовая запись":"");card.append(time,p);if(n.aiOriginV1?.kind==="personal_ai"){const provenance=document.createElement("small");provenance.className="st-ai-author";provenance.textContent="Записано ИИ: "+String(n.aiOriginV1.author||"Личный ИИ")+" · одобрено";card.append(provenance)}
     if(dayEditDate===observationDayOf(n)&&daySelected===dayEditDate){
       const edit=document.createElement("button");edit.type="button";edit.className="st-day-past-note-edit";edit.innerHTML=dayIcon("M4 20l4-.8L20 7l-4-4L4.8 15.8 4 20Z M13 6l5 5");edit.setAttribute("aria-label","Редактировать заметку");
       edit.onclick=()=>{const x=C.getData().notes.find(v=>String(v.id)===String(n.id));if(!x||x.publicPublished||["pending","published"].includes(x.publicModerationStatus)){C.inlineStatus(card,"Опубликованную заметку сначала нужно снять с публикации.","error");return}if(card.querySelector("textarea"))return;
@@ -2245,6 +2246,7 @@
     else action(b,"Мои наблюдения","Появятся после нескольких сессий",showInsights);
     const freeCount=window.SetkaObservationsV1.visiblePlayPeriods(window.SetkaObservationsV1.freePlayPeriods(d.patternExposures||[])).length;
     action(b,"История сессий",phase==="loading"&&!sessions.length&&!freeCount?"Загружаем из аккаунта…":`${sessions.length} сессий${freeCount?" · "+freeCount+" периодов свободной игры":""}`,showSessions);
+    window.SetkaAIBridgeV1?.mountEntry(b);
     action(b,"Заметки",phase==="loading"&&!d.notes.length?"Загружаем из аккаунта…":`${d.notes.length} сохранено`,showNotes);
     action(b,"Пульс","Дополнительные наблюдения с совместимого датчика",showPulse);
     action(b,"Очистить мою историю","Удалить данные этой копии с устройства",resetLocal);
