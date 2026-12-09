@@ -84,7 +84,7 @@ function canonicalInsert(r,value,f,mood,intensity){
  if(r.kind==="event"){
   const builtin={"работа":"work","учёба":"study","учеба":"study","прогулка":"walk","спорт":"sport","хобби":"hobby","общение":"social","отдых":"rest","поездка":"trip","сон":"sleep"};
   const catalog=(d.events||[]).filter(x=>x.type==="day_context_catalog_v1"&&norm(x.payload?.label)===norm(value)).at(-1);
-  let key=builtin[norm(value)]||catalog?.payload?.key;
+  let key=(Object.prototype.hasOwnProperty.call(builtin,norm(value))?builtin[norm(value)]:null)||catalog?.payload?.key;
   if(!key){key=C.id("context");C.recordEvent("day_context_catalog_v1",{key,label:value,hidden:false,dashboardHidden:false},false)}
   e=C.recordEvent("day_context_v1",{...common,key,label:value,occurrenceId:"ai:"+r.id,quick:false,noteId:null,stateCheckinIds:[]},false);
  }
@@ -109,7 +109,7 @@ async function approve(p,editor,dateField,timeField,moodField,intensityField,sta
    if(locked)throw Error("Кабинет меняется.");
    r.canonicalId=result.id||null;r.duplicate=result.duplicate===true;if(r.kind==="note")r.noteId=result.id||null;
   }
-  r.text=value;r.date=day;r.time=time||null;r.moodValue=mood;r.intensity=intensity;r.decision="approved";r.decidedAt=new Date().toISOString();write(s);open();
+  r.text=value;r.date=day;r.time=time||null;r.moodValue=mood;r.intensity=intensity;r.decision="approved";r.decidedAt=new Date().toISOString();const latest=read();latest.proposals=latest.proposals.map(x=>x.id===r.id?r:x);write(latest);open();
  }catch(e){status.textContent=e.message;status.scrollIntoView?.({block:"nearest"})}finally{busy=false;btn.disabled=false}
 }
 function acceptPairedMessage(pair,envelope,body){
