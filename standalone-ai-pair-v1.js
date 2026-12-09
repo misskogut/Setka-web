@@ -63,28 +63,36 @@ async function poll(manual=false){
 }
 async function copy(p,status){try{await navigator.clipboard.writeText(instruction(p));status.textContent="Скопировано. Вставь только в личный чат ИИ."}catch{const field=node("textarea");field.value=instruction(p);field.readOnly=true;field.className="st-textarea";status.after(field);field.select();status.textContent="Скопируй выделенный текст вручную."}}
 function mount(parent){
- const panel=node("section",null,"st-ai-card");panel.dataset.setkaAiPairPanel="1";parent.prepend(panel);
- panel.append(node("h3","Подключить личного ИИ без регистрации"),node("p","Тест: только вымышленные данные. GitHub публичен, туда отправляются только зашифрованные пакеты. Для браузера вход в GitHub не нужен. Агенту нужен доступ записи в этот репозиторий.","st-ai-caption"));
- const status=node("p","","st-ai-caption");status.dataset.pairStatus="1";status.setAttribute("role","status");
+ const panel=node("div",null,"st-ai-pair-panel");panel.dataset.setkaAiPairPanel="1";parent.append(panel);
+ const status=node("p","","st-ai-caption st-ai-pair-status");status.dataset.pairStatus="1";status.setAttribute("role","status");
  let p;try{p=read()}catch(e){panel.append(node("p",e.message));return}
  if(!p){
-  const name=node("input");name.className="st-textarea";name.maxLength=80;name.placeholder="Имя ИИ (например, Джарвис)";name.value="Джарвис";panel.append(name);
-  btn(panel,"Подключить моего ИИ",()=>{try{if(!crypto?.subtle)throw Error("Нужен защищённый браузер HTTPS.");const author=name.value.trim();if(!author)throw Error("Укажи имя.");save({room:random(16),key:random(32),author,createdAt:new Date(Date.now()-60000).toISOString(),confirmed:false,lastCheck:0});bridge.open()}catch(e){status.textContent=e.message}},true);
+  panel.append(node("p","Подключи своего ИИ, чтобы получать персональные статьи и предложения записей в SETKA.","st-ai-caption"));
+  const name=node("input");name.type="text";name.className="st-ai-name";name.maxLength=80;name.placeholder="Как зовут твоего ИИ?";name.setAttribute("aria-label","Имя личного ИИ");name.autocomplete="off";panel.append(name);
+  btn(panel,"Подключить моего ИИ",()=>{try{if(!crypto?.subtle)throw Error("Нужен защищённый браузер HTTPS.");const author=name.value.trim()||"Мой ИИ";save({room:random(16),key:random(32),author,createdAt:new Date(Date.now()-60000).toISOString(),confirmed:false,lastCheck:0});bridge.open()}catch(e){status.textContent=e.message}},true);
  }else{
-  panel.append(node("p","Автор: "+p.author+" · кабинет "+p.room.slice(0,8).toUpperCase(),"st-ai-caption"));
-  btn(panel,"Скопировать подключение для ИИ",()=>copy(p,status),true);
-  btn(panel,"Скачать файл подключения",()=>{const url=URL.createObjectURL(new Blob([instruction(p)],{type:"text/plain;charset=utf-8"}));const a=node("a");a.href=url;a.download="SETKA-AI-connection.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
-  const a=node("a","Открыть ChatGPT");a.href="https://chatgpt.com/";a.target="_blank";a.rel="noopener noreferrer";a.className="st-ai-link";panel.append(a);
+  const top=node("div",null,"st-ai-pair-heading");top.append(node("strong",p.author),node("span",p.confirmed?"● Связь подтверждена":"○ Ожидаем подключения",p.confirmed?"st-ai-pair-confirmed":"st-ai-caption"));panel.append(top);
+  if(!p.confirmed){
+   panel.append(node("p","Скопируй подключение и отправь его в личный чат со своим ИИ. Вернись сюда, чтобы проверить связь.","st-ai-caption"));
+   btn(panel,"Скопировать подключение",()=>copy(p,status),true);
+   btn(panel,"Скачать файл",()=>{const url=URL.createObjectURL(new Blob([instruction(p)],{type:"text/plain;charset=utf-8"}));const a=node("a");a.href=url;a.download="SETKA-AI-connection.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+   const a=node("a","Перейти к своему ИИ (ChatGPT)");a.href="https://chatgpt.com/";a.target="_blank";a.rel="noopener noreferrer";a.className="st-ai-link";panel.append(a);
+  }
   btn(panel,"Проверить связь",()=>poll(true));
-  btn(panel,"Отключить ИИ",()=>{if(!confirm("Удалить локальный ключ? Уже полученные статьи останутся. Публичные зашифрованные сообщения не удаляются."))return;localStorage.removeItem(KEY);bridge.open()});
-  panel.append(node("p","Получение проверяется автоматически, пока эта страница SETKA открыта и видима. Отправка записей пока через чат. Файл содержит секрет, не размещай его на GitHub.","st-ai-caption"));
+  const settings=node("details",null,"st-ai-details");settings.append(node("summary","Настройки подключения"));
+  if(p.confirmed){btn(settings,"Скопировать подключение",()=>copy(p,status));btn(settings,"Скачать файл",()=>{const url=URL.createObjectURL(new Blob([instruction(p)],{type:"text/plain;charset=utf-8"}));const a=node("a");a.href=url;a.download="SETKA-AI-connection.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)})}
+  settings.append(node("p","Кабинет: "+p.room.slice(0,8).toUpperCase(),"st-ai-caption"));
+  btn(settings,"Отключить ИИ",()=>{if(!confirm("Удалить локальный ключ подключения? Полученные статьи останутся. Ранее отправленные зашифрованные сообщения не удаляются."))return;localStorage.removeItem(KEY);bridge.open()});panel.append(settings);
  }
- panel.append(status);if(p)updatePanel();
+ panel.append(status);
+ panel.append(node("p","Без регистрации. Входящие сообщения зашифрованы индивидуальным ключом.","st-ai-caption"),node("p","Пробное подключение: используй пример, а не личные или чувствительные данные.","st-ai-caption"));
+ const details=node("details",null,"st-ai-details");details.append(node("summary","Подробнее о подключении"),node("p","Зашифрованные сообщения передаются через публичный технический канал GitHub. Метаданные видны публично. ИИ нужен доступ к записи в этот канал; пользователю аккаунт GitHub не требуется. Файл содержит секретный ключ: передавай его только своему ИИ. Получение проверяется при открытом приложении; отправка контекста пока вручную. Это не полноценный приватный сервис.","st-ai-caption"));panel.append(details);
+ if(p)updatePanel();
 }
 window.addEventListener("setka:account-switch-start",()=>{locked=true});
 window.addEventListener("setka:local-reset-started",()=>{locked=true});
 window.addEventListener("setka:local-reset-cancelled",()=>{locked=false});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 setInterval(()=>poll(),90000);
-window.SetkaAIPairV1={mount,poll};
+window.SetkaAIPairV1={mount,poll,author:()=>{try{return read()?.author||""}catch{return ""}}};
 })();
