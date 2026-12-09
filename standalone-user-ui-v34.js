@@ -1886,6 +1886,7 @@
     for(const e of window.SetkaObservationsV1.primaryEventObservations(d))if(e.noteId===n.id)linked.set(e.key,e);
     return {states:[...states.values()],events:[...linked.values()]}
   }
+  C.getNoteContextMarks=n=>noteMarks(n);
   function renderNoteMarks(parent,n){
     const {states,events}=noteMarks(n);if(!states.length&&!events.length)return;
     const groups=document.createElement("div");groups.className="st-note-mark-groups";const description=document.createElement("div");description.className="st-note-mark-description";description.hidden=true;description.setAttribute("role","status");

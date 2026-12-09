@@ -15,6 +15,7 @@ function proposalDateFields(day,time,now=new Date()){
  return {observedAt:t.toISOString(),recordedAtV1:now.toISOString(),observationDayV1:day,timeScopeV1:time?"moment":"day",localOffsetMinutes:-t.getTimezoneOffset(),aiTimePrecisionV1:time?"minute":"date"};
 }
 const LINK_RULES="Если заметка описывает один эпизод с явно связанными настроением, состояниями и событиями, передавай одну note с context:{mood_value:1..5 или null,states:[{name,intensity}],events:[{label}]}. Дата и время контекста наследуются от заметки; включай только действительно относящиеся к тому же эпизоду и времени факты. Если даты или время различаются, передавай отдельные предложения с собственной датой. Не дублируй вложенные отметки отдельными предложениями. Если мысли/заметки нет, используй самостоятельные event/state/mood. Не придумывай связи и причины. Названия новых состояний и событий допустимы, если их явно описал пользователь. Все вложенные отметки видны перед одобрением.";
+const EXCHANGE_RULES="Язык обмена SETKA: у каждой записи есть id, kind, date, time (HH:mm или null), time_scope, observed_at (null при неизвестном времени), recorded_at (если известен), text, context и ссылки на исходные сущности. context может содержать настроение, состояния, события и подтверждённый контекст цикла. Записи с одинаковым исходным ID или ссылкой на заметку не считай повторным наблюдением. Сводки сессий, данные цикла и каталоги — контекст для анализа, не предложения для перезаписи. Цикл передаётся только при разрешении; различай зафиксированное начало менструации, указанную длительность, отметки и визуальный контекст лотоса. Не выводи диагноз, овуляцию, беременность или фазу из недостаточных данных. Не создавай или исправляй записи цикла, пульса или сессий по предположению. Импорт пока поддерживает только note,event,state,mood и их связи. Отсутствие поля означает неизвестность или отсутствие разрешения, а не отрицательный факт.";
 const ENTITY_RULES="Разделяй сущности SETKA: note — мысли, идеи, воспоминания и личные размышления; event — действительно произошедшие действия и события (работа, учёба, прогулка, спорт, хобби, общение, отдых, поездка, сон или собственное название); state — явно описанные ощущения и состояния (усталость, головная боль и т. п.), intensity 0–10 только если человек назвал число, иначе null; mood — явно выраженное настроение, mood_value 1 очень плохое, 2 плохое, 3 нейтральное, 4 хорошее, 5 прекрасное, при сомнении null. Не превращай идею, план или гипотезу в произошедшее событие и не приписывай настроение по тону. Каждое предложение содержит kind,text,date (YYYY-MM-DD либо null),time (HH:mm местное время пользователя либо null),intensity,mood_value. Дата относится к самому событию/ощущению, а не дате сообщения. Относительные даты разрешай только при надёжном контексте; неизвестные дату/время оставляй null, приблизительное время не превращай в точное. Не выдумывай записи. Не копируй историю чатов целиком. Убирай явные дубли. Все предложения проверяет человек; SETKA сама распределяет одобренные записи. Прошлые разговоры анализируй только по отдельному разрешению retrospective=true и явному запросу пользователя, в пределах доступной тебе истории. Не передавай реальные материалы в публичный тестовый канал.";
 function noteContext(raw){
  if(raw==null)return null;
@@ -45,23 +46,56 @@ function card(parent,title){const n=node("section",null,"st-card st-ai-card");n.
 function caption(p,t){p.append(node("p",t,"st-ai-caption"))}
 function count(){try{const s=read();return s.articles.filter(x=>!x.read).length+s.proposals.filter(x=>!x.decision).length}catch{return 0}}
 function entry(parent){if(!parent||parent.querySelector("[data-setka-ai-entry]"))return;const b=node("button",null,"st-action st-ai-entry");b.type="button";b.dataset.setkaAiEntry="1";const n=count();b.append(node("b","Наука о тебе"+(n?" · "+n+" новых":"" )),node("span","Мой ИИ · персональный журнал"));if(n)b.append(node("i",null,"st-ai-dot"));b.onclick=()=>open();parent.append(b)}
-function candidates(){
- const d=C.getData(),o=window.SetkaObservationsV1,rows=[];
- const push=(kind,id,t,at,scopeValue)=>{if(id&&typeof t==="string"&&t.trim()&&Number.isFinite(Date.parse(at)))rows.push({kind,id:String(id),text:t,observed_at:at,time_scope:scopeValue==="day"?"day":"moment"})};
- for(const n of d.notes||[])if(!n.demo&&!n.synthetic&&n.noteType!=="voice")push("note",n.id,n.text,n.observedAt,n.timeScopeV1);
- for(const v of o?.eventObservations?.(d)||[])push("event",v.id,v.label,v.observedAt,v.timeScopeV1);
- for(const v of o?.stateObservations?.(d)||[])push("state",v.id,(v.label||(d.symptoms||[]).find(s=>s.id===v.symptomId)?.name||"")+(Number.isInteger(v.intensity)?" · "+v.intensity+"/10":""),v.observedAt,v.timeScopeV1);
- const moods=["Очень плохое","Плохое","Нейтральное","Хорошее","Прекрасное"];
- for(const v of o?.moodObservations?.(d)||[])push("mood",v.id,moods[v.value-1],v.observedAt,v.timeScopeV1);
- const removed=new Set((d.events||[]).filter(e=>e.type==="day_mood_v1"&&e.payload?.selected===false&&e.payload?.replacesEventId).map(e=>String(e.payload.replacesEventId)));
- const daily=new Map();
- for(const e of (d.events||[]).filter(e=>e.type==="day_mood_v1").sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){const p=e.payload||{};if(![1,2,3,4,5].includes(p.value)||p.selected===false||removed.has(String(e.id)))continue;daily.set(String(e.id),e)}
- for(const e of daily.values()){const p=e.payload;push("mood",e.id,moods[p.value-1],p.observedAt||e.wallAt,p.timeScopeV1||e.timeScopeV1)}
- for(const s of d.sessions||[])if(!s.demo&&!s.synthetic&&!s.isExploration&&s.sessionType!=="exploration")push("session",s.id,"Сессия со сквишем · "+Math.round(((Number(s.measuredActiveMs)||0)+(Number(s.afterFeedbackActiveMs)||0))/1000)+" с"+(s.requestKey?" · запрос: "+s.requestKey:""),s.startedAt,"moment");
- for(const s of o?.visiblePlayPeriods?.(o?.freePlayPeriods?.(d.patternExposures||[])||[])||[])push("session",s.id||s.startedAt,"Свободная игра со сквишами · "+Math.round(s.durationMs/1000)+" с",s.startedAt,"moment");
- return rows.sort((a,b)=>Date.parse(a.observed_at)-Date.parse(b.observed_at));
+function exchangeDay(x){
+ const explicit=x.observationDayV1||x.day;if(validDate(explicit))return explicit;
+ const at=Date.parse(x.observedAt);if(!Number.isFinite(at))return null;
+ return Number.isFinite(x.localOffsetMinutes)?new Date(at+x.localOffsetMinutes*60000).toISOString().slice(0,10):localDate(new Date(at));
 }
-function makePacket(req,entries,receive){return "Ты мой научно-популярный автор SETKA. Это полный доступный текстовый контекст и сводки сессий моего кабинета, который я сам решил передать в этот чат. Напиши живую статью о моём опыте, а не отчёт или инструкцию по жизни. Используй только предоставленный контекст; не приписывай диагнозы, причины, скрытые эмоции, не выдумывай источники. Не публикуй эти данные или созданные на их основе материалы в публичном GitHub. Если предлагаешь записи, используй только явно сообщённые факты; человек их проверит. "+(receive?"Верни один JSON: protocol: setka-bridge-v1, request_id: точный ID задания, article: {title,body}, proposals: [{kind,text,date,time,intensity,mood_value,context}] (kind note,event,state,mood; можно []).":"Получение материалов в SETKA выключено; отвечай только в чате, не отправляй материалы в SETKA.")+"\n"+ENTITY_RULES+"\n"+LINK_RULES+"\n"+JSON.stringify({protocol:"setka-bridge-v1",request_id:req.id,retrospective:window.SetkaAIPairV1?.permissions().retrospective===true,entries})}
+function exchangeTime(x){
+ if(x.timeScopeV1==="day"||x.aiTimePrecisionV1==="date")return null;
+ const at=Date.parse(x.observedAt);if(!Number.isFinite(at))return null;
+ if(Number.isFinite(x.localOffsetMinutes))return new Date(at+x.localOffsetMinutes*60000).toISOString().slice(11,16);
+ return null;
+}
+function cycleExport(d){
+ const allowed=window.SetkaAIPairV1?.permissions().cycleContext===true,link=window.SETKA_ALMA_CYCLE_LINK_V1,K=window.SETKA_ALMA_CYCLE_CONTRACT_V1;
+ if(!allowed||link?.status?.().sharing!==true||!K?.summary)return null;
+ let safe;try{safe=K.summary(d.settings?.almaCycleV1,link.owner)}catch{return null}
+ if(!safe)return null;
+ return {periods:safe.periods.filter(x=>validDate(x.start)).map(x=>({start:x.start,period_length:x.periodLength,source:x.source})),marks:safe.events.filter(x=>validDate(x.date)).map(x=>({date:x.date,label:x.label})),configured:safe.configured===true};
+}
+function noteCycle(n,enabled){
+ if(!enabled)return null;
+ const c=n.cycleContextV1||(n.noteContextV1?.kind==="cycle"?n.noteContextV1:null),l=c?.lotus;
+ if(!validDate(c?.day)||!Number.isInteger(l?.day)||l.day<1||l.day>400)return null;
+ return {date:c.day,cycle_day:l.day,source:"saved_note_lotus"};
+}
+function candidates(){
+ const d=C.getData(),o=window.SetkaObservationsV1,rows=[],cycle=cycleExport(d);
+ const enabled=!!cycle,notes=(d.notes||[]).filter(n=>!n.demo&&!n.synthetic&&n.noteType!=="voice"&&(enabled||n.noteContextV1?.kind!=="cycle")),noteIds=new Set(notes.map(n=>String(n.id))),excluded=new Set((d.notes||[]).filter(n=>!noteIds.has(String(n.id))).map(n=>String(n.id)));
+ const excludedChecks=new Set((d.notes||[]).filter(n=>excluded.has(String(n.id))).flatMap(n=>n.stateCheckinIds||[]).map(String));
+ const noteByCheck=new Map(notes.flatMap(n=>(n.stateCheckinIds||[]).map(id=>[String(id),String(n.id)])));
+ const realSessions=(d.sessions||[]).filter(s=>!s.demo&&!s.synthetic&&!s.isExploration&&s.sessionType!=="exploration"&&s.requestKey!=="explore"),sessionIds=new Set(realSessions.map(s=>String(s.id)));
+ const push=(kind,x,t,extra={})=>{if(!x.id||typeof t!=="string"||!t.trim())return;const date=exchangeDay(x);if(!date)return;const time=exchangeTime(x);rows.push({kind,id:String(x.id),text:t,date,time,time_scope:time?"moment":"day",observed_at:time?x.observedAt:null,recorded_at:x.recordedAtV1||null,...extra})};
+ for(const n of notes){
+  const marks=C.getNoteContextMarks?.(n)||{states:[],events:[]},m=Object.prototype.hasOwnProperty.call(n,"noteMoodV1")?n.noteMoodV1:n.noteContextV1?.mood;
+  const context={mood_value:[1,2,3,4,5].includes(m)?m:null,states:marks.states.map(x=>({name:x.name,intensity:Number.isInteger(x.intensity)?x.intensity:null})),events:marks.events.map(x=>({label:x.label,key:x.key}))};
+  const c=noteCycle(n,enabled);if(c)context.cycle=c;
+  push("note",n,n.text,{context,author:n.aiOriginV1?.kind==="personal_ai"?"personal_ai":"user",session_id:sessionIds.has(String(n.sessionId))?n.sessionId:null});
+ }
+ for(const v of o?.eventObservations?.(d)||[]){if(v.source==="note"&&excluded.has(String(v.sourceId))||v.noteId&&excluded.has(String(v.noteId))||v.source==="state"&&excludedChecks.has(String(v.sourceId)))continue;push("event",v,v.label,{entity_key:v.key,linked_note_id:v.noteId||(v.source==="note"?v.sourceId:null),source:v.source,source_id:v.sourceId||null})}
+ for(const v of o?.stateObservations?.(d)||[]){if(excluded.has(String(v.noteId))||excludedChecks.has(String(v.id))||v.sessionId&&!sessionIds.has(String(v.sessionId)))continue;push("state",v,v.label||(d.symptoms||[]).find(s=>s.id===v.symptomId)?.name||"",{entity_key:v.symptomId,intensity:Number.isInteger(v.intensity)?v.intensity:null,linked_note_id:v.noteId||noteByCheck.get(String(v.id))||null,session_id:v.sessionId||null,phase:v.phase})}
+ const moods=["Очень плохое","Плохое","Нейтральное","Хорошее","Прекрасное"];
+ for(const v of o?.moodObservations?.(d)||[]){if(v.source==="note"&&excluded.has(String(v.sourceId))||v.source==="state"&&excludedChecks.has(String(v.sourceId))||v.sessionId&&!sessionIds.has(String(v.sessionId)))continue;push("mood",v,moods[v.value-1],{mood_value:v.value,source:v.source,source_id:v.sourceId,linked_note_id:v.source==="note"?v.sourceId:null,session_id:v.sessionId||null})}
+ const active=new Map(),removed=new Set();
+ for(const e of (d.events||[]).filter(e=>e.type==="day_mood_v1").sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){const p=e.payload||{};if(p.selected===false){if(p.replacesEventId)removed.add(String(p.replacesEventId));continue}if([1,2,3,4,5].includes(p.value)){if(p.timeScopeV1==="day")for(const [id,old] of active)if(old.payload.day===p.day&&old.payload.timeScopeV1==="day")active.delete(id);active.set(String(e.id),e)}}
+ for(const [id,e] of active){if(removed.has(id))continue;const p=e.payload;push("mood",{id,...p,observedAt:p.observedAt||e.wallAt,recordedAtV1:e.wallAt},moods[p.value-1],{mood_value:p.value})}
+ for(const s of realSessions){const seconds=Math.round(((Number(s.measuredActiveMs)||0)+(Number(s.afterFeedbackActiveMs)||0))/1000);push("session",{...s,observedAt:s.startedAt},"Сессия со сквишем",{duration_seconds:seconds,request_key:s.requestKey||null,pre_mood:s.preState??null,post_mood:s.postState??null})}
+ for(const s of o?.visiblePlayPeriods?.(o?.freePlayPeriods?.(d.patternExposures||[])||[])||[]){if(s.demo||s.synthetic)continue;push("session",{...s,id:s.id||s.startedAt,observedAt:s.startedAt},"Свободная игра со сквишами",{duration_seconds:Math.round(s.durationMs/1000)})}
+ if(cycle){for(const p of cycle.periods)rows.push({kind:"cycle_period",id:"cycle-period:"+p.start,date:p.start,time:null,time_scope:"day",observed_at:null,text:"Отметка начала менструации",period_length_days:p.period_length,source:p.source});for(const m of cycle.marks)rows.push({kind:"cycle_mark",id:"cycle-mark:"+m.date+":"+m.label,date:m.date,time:null,time_scope:"day",observed_at:null,text:m.label,source:"cycle_calendar"})}
+ return rows.sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||""));
+}
+function makePacket(req,entries,receive){return "Ты мой научно-популярный автор SETKA. Это полный доступный текстовый контекст и сводки сессий моего кабинета, который я сам решил передать в этот чат. Напиши живую статью о моём опыте, а не отчёт или инструкцию по жизни. Используй только предоставленный контекст; не приписывай диагнозы, причины, скрытые эмоции, не выдумывай источники. Не публикуй эти данные или созданные на их основе материалы в публичном GitHub. Если предлагаешь записи, используй только явно сообщённые факты; человек их проверит. "+(receive?"Верни один JSON: protocol: setka-bridge-v1, request_id: точный ID задания, article: {title,body}, proposals: [{kind,text,date,time,intensity,mood_value,context}] (kind note,event,state,mood; можно []).":"Получение материалов в SETKA выключено; отвечай только в чате, не отправляй материалы в SETKA.")+"\n"+ENTITY_RULES+"\n"+LINK_RULES+"\n"+EXCHANGE_RULES+"\n"+JSON.stringify({protocol:"setka-bridge-v1",request_id:req.id,schema_revision:"setka-semantic-v2",retrospective:window.SetkaAIPairV1?.permissions().retrospective===true,entries})}
 async function copy(field,status){try{await navigator.clipboard.writeText(field.value);status.textContent="Скопировано. Передай своему ИИ."}catch{field.focus();field.select();status.textContent="Скопируй выделенный текст вручную."}}
 const norm=x=>String(x||"").trim().toLocaleLowerCase("ru-RU").replace(/\s+/g," ");
 const obsDay=x=>window.SetkaObservationsV1?.observationDay(x)||((Number.isFinite(Date.parse(x.observedAt))&&Number.isFinite(x.localOffsetMinutes))?new Date(Date.parse(x.observedAt)+x.localOffsetMinutes*60000).toISOString().slice(0,10):localDate(new Date(x.observedAt)));
@@ -184,7 +218,7 @@ function open(){
  const manual=node("details",null,"st-ai-details st-ai-manual");manual.append(node("summary","Обмен с личным ИИ"));b.append(manual);
  if(perms.shareContext){
  const exchange=card(manual,"Контекст SETKA");
- caption(exchange,"Твои заметки, события, состояния, настроение и сводки сессий — в одном файле. Без выбора отдельных записей.");
+ caption(exchange,"Твои заметки, события, состояния, настроение, сводки сессий и разрешённый контекст цикла — в одном файле.");
  const summary=node("p","","st-ai-caption");exchange.append(summary);
  C.ready?.then?.(()=>{if(summary.isConnected)summary.textContent="Доступно записей: "+candidates().length}).catch(()=>{});
  const out=node("textarea");out.className="st-textarea";out.readOnly=true;out.rows=4;out.hidden=true;exchange.append(out);
@@ -197,7 +231,7 @@ function open(){
  }
  if(perms.receiveContent){
  const incoming=card(manual,"Получить статью");
- if(perms.retrospective){const history=card(manual,"Восстановить мою историю");caption(history,"Попроси ИИ предложить записи из прошлых разговоров. Он использует только доступную ему историю. Ты проверишь даты и содержание.");const field=node("textarea");field.className="st-textarea";field.readOnly=true;field.hidden=true;history.append(field);const send=button(history,"Скопировать запрос",()=>{if(window.SetkaAIPairV1?.permissions().retrospective)copy(field,status)});send.hidden=true;button(history,"Подготовить запрос к ИИ",()=>{try{if(!window.SetkaAIPairV1?.permissions().retrospective)throw Error("Разрешение выключено.");const v=read(),req={id:crypto.randomUUID(),author:window.SetkaAIPairV1.author(),done:false,createdAt:new Date().toISOString()};v.requests.push(req);write(v);field.value="Предложи записи из доступных тебе прошлых разговоров по моему явному запросу. Не используй недоступную историю. "+ENTITY_RULES+"\n"+LINK_RULES+"\nВерни один JSON: "+JSON.stringify({protocol:"setka-bridge-v1",request_id:req.id,article:null,proposals:[{kind:"note",text:"",date:null,time:null,intensity:null,mood_value:null}]})+". Это пример структуры, пустую запись не возвращай. Не публикуй на GitHub; верни ответ в личном чате.";field.hidden=false;send.hidden=false}catch(e){status.textContent=e.message}},true)}caption(incoming,"Добавь ответ своего ИИ в журнал. Пробные статьи могут поступать автоматически.");
+ if(perms.retrospective){const history=card(manual,"Восстановить мою историю");caption(history,"Попроси ИИ предложить записи из прошлых разговоров. Он использует только доступную ему историю. Ты проверишь даты и содержание.");const field=node("textarea");field.className="st-textarea";field.readOnly=true;field.hidden=true;history.append(field);const send=button(history,"Скопировать запрос",()=>{if(window.SetkaAIPairV1?.permissions().retrospective)copy(field,status)});send.hidden=true;button(history,"Подготовить запрос к ИИ",()=>{try{if(!window.SetkaAIPairV1?.permissions().retrospective)throw Error("Разрешение выключено.");const v=read(),req={id:crypto.randomUUID(),author:window.SetkaAIPairV1.author(),done:false,createdAt:new Date().toISOString()};v.requests.push(req);write(v);field.value="Предложи записи из доступных тебе прошлых разговоров по моему явному запросу. Не используй недоступную историю. "+ENTITY_RULES+"\n"+LINK_RULES+"\n"+EXCHANGE_RULES+"\nВерни один JSON: "+JSON.stringify({protocol:"setka-bridge-v1",request_id:req.id,article:null,proposals:[{kind:"note",text:"",date:null,time:null,intensity:null,mood_value:null}]})+". Это пример структуры, пустую запись не возвращай. Не публикуй на GitHub; верни ответ в личном чате.";field.hidden=false;send.hidden=false}catch(e){status.textContent=e.message}},true)}caption(incoming,"Добавь ответ своего ИИ в журнал. Пробные статьи могут поступать автоматически.");
  const input=node("textarea");input.className="st-textarea";input.rows=4;input.maxLength=100000;input.placeholder="Ответ личного ИИ";incoming.append(input);
  button(incoming,"Принять ответ",()=>{try{if(!window.SetkaAIPairV1?.permissions().receiveContent)throw Error("Получение материалов выключено.");const v=read(),r=parseReply(input.value,v.requests);r.request.done=true;if(r.article)v.articles.unshift(r.article);v.proposals.unshift(...r.proposals);write(v);open()}catch(e){status.textContent=e.message}},true);
  }
