@@ -626,7 +626,8 @@
     const states=note?noteMarks(note).states:check?stateRefs([check.id],d):stateRefs(e.stateCheckinIds,d);
     const mood=e.source==="event"?e.mood:note?noteMood(note):check?.linkedMoodV1??null;
     const day=observationDayOf(e),period=observationPeriod(dayRows(d).get(day),e,"event");
-    return {notes,states,mood:mood??null,color:mood!=null?dayMoodColor(mood):period?dayMoodColor(period.payload.value):"#555",owner:note||check,ai:e.aiOriginV1||note?.aiOriginV1||check?.aiOriginV1};
+    const displayMood=mood??period?.payload.value??null;
+    return {notes,states,mood:mood??null,displayMood,color:displayMood==null?"#555":dayMoodColor(displayMood),owner:note||check,ai:e.aiOriginV1||note?.aiOriginV1||check?.aiOriginV1};
   }
   function isLockedNote(n){return !!(n?.publicPublished||["pending","published"].includes(n?.publicModerationStatus))}
   function writePrimaryEvent(e,patch){
@@ -648,7 +649,7 @@
   }
   function renderEventHistoryCard(parent,e,refresh){
     const info=eventDisplay(e.key,e.label),ctx=eventContext(e);
-    const frame=historyFrame(parent,{kind:"event",at:e.observedAt,day:observationDayOf(e),dateOnly:scopeOf(e)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.mood,color:ctx.color,ai:ctx.ai,title:info.label,path:info.path});
+    const frame=historyFrame(parent,{kind:"event",at:e.observedAt,day:observationDayOf(e),dateOnly:scopeOf(e)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.displayMood,color:ctx.color,ai:ctx.ai,title:info.label,path:info.path});
     historyContext(frame.content,ctx);
     const primary=e.source==="event"||e.source==="day";
     if(!primary&&isLockedNote(ctx.owner)){frame.pencil.hidden=frame.trash.hidden=true;return frame.card}
@@ -670,10 +671,11 @@
     const notes=noteForState(x,d),primary=window.SetkaObservationsV1.primaryEventObservations(d).filter(e=>e.stateCheckinIds.includes(x.id));
     const events=new Map();for(const e of [...(x.linkedEventsV1||[]),...notes.flatMap(n=>n.linkedEventsV1||[]),...primary])events.set(e.key,e);
     const mood=x.linkedMoodV1??notes.map(noteMood).find(v=>v!=null)??primary.map(e=>e.mood).find(v=>v!=null)??null,day=observationDayOf(x),period=observationPeriod(dayRows(d).get(day),x,"state");
-    return {notes,events:[...events.values()],mood,color:mood!=null?dayMoodColor(mood):period?dayMoodColor(period.payload.value):"#555",ai:x.aiOriginV1||x.event?.payload?.aiOriginV1||notes[0]?.aiOriginV1};
+    const displayMood=mood??period?.payload.value??null;
+    return {notes,events:[...events.values()],mood,displayMood,color:displayMood==null?"#555":dayMoodColor(displayMood),ai:x.aiOriginV1||x.event?.payload?.aiOriginV1||notes[0]?.aiOriginV1};
   }
   function renderStateHistoryCard(parent,x,s,refresh){
-    const ctx=stateHistoryContext(x),frame=historyFrame(parent,{kind:"state",at:x.observedAt,day:observationDayOf(x),dateOnly:scopeOf(x)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.mood,color:ctx.color,ai:ctx.ai,title:s.name,path:C.personalStateArt?.(s.name)?.[1]||"M3 12h4l3-6 4 12 3-6h4",intensity:x.intensity});
+    const ctx=stateHistoryContext(x),frame=historyFrame(parent,{kind:"state",at:x.observedAt,day:observationDayOf(x),dateOnly:scopeOf(x)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.displayMood,color:ctx.color,ai:ctx.ai,title:s.name,path:C.personalStateArt?.(s.name)?.[1]||"M3 12h4l3-6 4 12 3-6h4",intensity:x.intensity});
     historyContext(frame.content,ctx);
     const editable=!["pre","post"].includes(x.phase)&&!ctx.notes.some(isLockedNote);
     frame.pencil.hidden=frame.trash.hidden=!editable;
@@ -753,7 +755,7 @@
     card.appendChild(head);
     const row=()=>C.getData().notes.find(x=>String(x.id)===String(n.id))||n;
     const locked=x=>x.publicPublished||["pending","published"].includes(x.publicModerationStatus);
-    const refreshMood=()=>{const value=noteMood(row());theme(value);moodSlot.hidden=value===null;contextMoodArt(moodSlot,value,true);moodSlot.setAttribute("aria-label","Настроение: "+(value===null?"не выбрано":face(value)))};
+    const refreshMood=()=>{const record=row(),value=noteMood(record),context=observationPeriod(dayRows(C.getData()).get(observationDayOf(record)),record,"note"),display=value??context?.payload.value??null;theme(display);moodSlot.hidden=display===null;contextMoodArt(moodSlot,display,true);moodSlot.setAttribute("aria-label","Настроение: "+(display===null?"не выбрано":DAY_MOOD_NAMES[display-1]));moodSlot.title=value==null&&display!=null?"Настроение в момент заметки":""};
     refreshMood();
     const picker=noteMoodPicker(card,()=>noteMood(row()),async value=>{
       const x=row();if(locked(x))return false;x.noteMoodV1=value;x.noteMoodAtV1=x.observationDayV1?x.observedAt:new Date().toISOString();x.noteMoodOffsetV1=x.observationDayV1?x.localOffsetMinutes:C.localOffset();x.updatedAt=new Date(Math.max(Date.now(),(Date.parse(x.updatedAt)||0)+1)).toISOString();C.save();
@@ -1176,6 +1178,7 @@
   const DAY_NEUTRAL="#eeeeee";
   const DAY_MOOD_NAMES=Object.freeze(["Очень плохо","Плохо","Нейтрально","Хорошо","Отлично"]);
   function lastDayMood(row){const moods=visibleDayMoods(row),last=moods.findLast(e=>scopeOf(e)==="moment")||moods.at(-1);return last?.payload.value??null}
+  function showDayEventTile({key,hidden,count,canWrite}){if(LEGACY_STATE_EVENT_KEYS.has(key))return false;return count>0||(canWrite&&!hidden)}
   function dayEventObservations(row){return [...window.SetkaObservationsV1.legacyDayEventObservations(row?.marks),...(row?.linkedEvents||[])].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))}
   function dayStateObservations(row){return window.SetkaObservationsV1.stateObservations({checkins:row?.checks||[],events:row?.marks||[]})}
   function activeDayStates(row,observations=dayStateObservations(row)){const map=new Map();for(const x of observations){const prev=map.get(x.symptomId);map.set(x.symptomId,{selected:true,count:(prev?.count||0)+1,intensity:x.intensity??null,at:x.observedAt,label:x.label,event:x.event,legacy:x.event?null:x})}return map}
@@ -1184,7 +1187,9 @@
   function observationPeriod(row,x,kind){
     const note=kind==="note"?x:(x.noteId?row?.notes?.find(n=>String(n.id)===String(x.noteId)):x.source==="note"?row?.notes?.find(n=>String(n.id)===String(x.sourceId)):null);
     const at=note?.observedAt||x.observedAt||x.wallAt||x.at,scope=scopeOf(note||x);
-    const explicit=note&&[1,2,3,4,5].includes(note.noteMoodV1)?"note-mood:"+note.id:null;
+    const primary=kind==="event"&&x.source==="event"?x:kind==="note"||kind==="state"?(row?.linkedEvents||[]).find(e=>e.source==="event"&&(kind==="note"?e.noteId===x.id:(e.stateCheckinIds||[]).includes(x.id))):null;
+    const state=kind==="state"?x:kind==="event"&&x.source==="state"?row?.checks?.find(c=>c.id===x.sourceId):null;
+    const explicit=primary&&[1,2,3,4,5].includes(primary.mood)?"event-mood:"+primary.id:note&&[1,2,3,4,5].includes(note.noteMoodV1)?"note-mood:"+note.id:state&&[1,2,3,4,5].includes(state.linkedMoodV1)?"state-mood:"+state.id:null;
     return window.SetkaObservationsV1.moodPeriodFor(visibleDayMoods(row),at,scope,explicit)
   }
   function observationColor(row,x,kind){return dayMoodColor(observationPeriod(row,x,kind)?.payload.value??null)}
@@ -1777,6 +1782,9 @@
     clearInterval(dayClockTimer);dayClockTimer=0;
     C.setNav("today");const d=C.getData(),s=current(),now=new Date(),today=dayKey(now);
     if(!daySelected)daySelected=today;if(!dayMonth)dayMonth=new Date(now.getFullYear(),now.getMonth(),1);
+    // A fresh visit after another tab selects the latest mood; explicit carousel choices
+    // remain untouched during in-place refreshes.
+    if(refresh!==true&&daySelected===today){dayPeriodView=null;dayMoodFocus=null;dayMoodDraft=null}
     const existing=refresh===true?document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)"):null,b=existing||C.screen("Сегодня","","SETKA",C.showPatterns);const retainedNote=existing?.dataset.renderedDay===daySelected?existing?.querySelector(".st-day-note-panel"):null;if(existing)b.replaceChildren();b.classList.add("st-day-page");b.dataset.renderedDay=daySelected;mountTodayInfo();
     const footprintStyle=readDayFootprintStyle(),all=dayRows(d),r=all.get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[],ms:0,played:false},isToday=daySelected===today,editingPast=daySelected<today&&dayEditDate===daySelected;applyDayMoodTheme(b,dayMoodScore(r,daySelected<today));
     const calendar=document.createElement("section");calendar.className="st-day-calendar";calendar.style.setProperty("--calendar-frame",displayDayFrameColor());calendar.innerHTML='<div class="st-day-month"><span>'+esc(dayDate(daySelected).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"}))+'</span><button type="button" class="st-day-toggle" aria-expanded="'+dayFull+'">'+esc(dayMonth.toLocaleDateString("ru-RU",{month:"long"}))+' '+(dayFull?"⌃":"⌄")+'</button></div>';b.append(calendar);
@@ -2055,11 +2063,11 @@
     const observations=periodEvents,counts=new Map();
     const categories=eventCatalogRows(d),tags=new Map(categories.map(x=>[x.key,[x.key,x.label,x.path]]));
     const hidden=new Set(categories.filter(x=>x.dashboardHidden||x.hidden).map(x=>x.key));
-    for(const e of observations){counts.set(e.key,(counts.get(e.key)||0)+1);if(!tags.has(e.key))tags.set(e.key,[e.key,e.label,"M12 4v16 M4 12h16"])}
+    for(const e of observations){counts.set(e.key,(counts.get(e.key)||0)+1);if(!tags.has(e.key))tags.set(e.key,[e.key,e.label,entityIconPath("plus")])}
     if(canWrite&&isToday)plus(tagBox,dayTagPicker,()=>{dayTagPicker=!dayTagPicker;dayRefresh()},"Настроить события на дашборде");
     for(const [key,label,path] of tags.values()){
       const n=counts.get(key)||0;
-      if(canWrite?((hidden.has(key)||LEGACY_STATE_EVENT_KEYS.has(key))&&!(editingPast&&n)):!n)continue;
+      if(!showDayEventTile({key,hidden:hidden.has(key),count:n,canWrite}))continue;
       const colors=observations.filter(x=>x.key===key).map(x=>observationColor(r,x,"event"));
       const btn=document.createElement("button");btn.type="button";btn.disabled=!canWrite||dayTagPicker;paintEventTile(btn,{key,label,path},{selected:n>0,count:n,colors});
       btn.onclick=async()=>{if(!canWrite||dayTagPicker)return;const scope=await askDayScope(r,b);if(!scope||daySelected!==moodDay||!tagBox.isConnected)return;alignWriteView(scope);dayRecord("day_context_v1",{key,label,occurrenceId:C.id("dayevent"),quick:true,selected:true,observedAt:new Date().toISOString()});dayRefresh()};
