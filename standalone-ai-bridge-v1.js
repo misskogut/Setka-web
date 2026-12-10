@@ -88,7 +88,7 @@ function researchExport(s,entries,perms,coverage,allEntries){
  });
  const memory=(state.memory||[]).filter(m=>available(m.refs)).map(m=>({id:m.id,kind:m.kind,text:m.text,refs:m.refs,created_at:m.createdAt,article_id:m.articleId??null}));
  const currentIds=new Set(entries.flatMap(e=>[e.id,e.source_id].filter(Boolean).map(String)));
- const review=(s.proposals||[]).filter(p=>!p.synthetic&&(coverage.period==="all"||(p.date&&p.date>=coverage.from&&p.date<=coverage.to))).map(p=>{const id=p.canonicalId||p.noteId||null;if(p.decision==="approved")return {id:p.id,kind:p.kind,decision:"approved",status:id&&currentIds.has(String(id))?"source_in_current_context":"source_unavailable_or_outside_export",canonical_id:id&&currentIds.has(String(id))?id:null};return {id:p.id,kind:p.kind,text:p.text,date:p.date,time:p.time,decision:p.decision||"pending",canonical_id:id,context:p.context??null,intensity:p.intensity??null,mood_value:p.moodValue??null}});
+ const review=(s.proposals||[]).filter(p=>!p.synthetic&&(coverage.period==="all"||(p.date&&p.date>=coverage.from&&p.date<=coverage.to))).map(p=>{const id=p.canonicalId||p.noteId||null;if(p.decision==="approved")return {id:p.id,kind:p.kind,decision:"approved",status:id&&currentIds.has(String(id))?"source_in_current_context":"source_unavailable_or_outside_export",canonical_id:id&&currentIds.has(String(id))?id:null};return {id:p.id,kind:p.kind,text:p.text,date:p.date,time:p.time,decision:p.decision||"pending",canonical_id:id,context:p.context??null,event_note:p.eventNote||null,event_key:p.eventKey||null,intensity:p.intensity??null,mood_value:p.moodValue??null}});
  const changes=entries.filter(r=>classify(r)==="changed").map(r=>({ref:r.ref,revision:r.revision,previous_revision:state.reviewed[r.ref].revision,status:"changed"}));
  if(coverage.period==="all")for(const [ref,old] of Object.entries(state.reviewed))if(!all.has(ref))changes.push({ref,previous_revision:old.revision,status:"not_in_current_available_context",note:"Может быть удалена, скрыта или недоступна; не считай это доказанным удалением."});
  return {fresh_context:fresh,historical_context:history,article_registry:registry,research_memory:memory,review_history:review,context_changes:changes,coverage:{...coverage,exported_count:entries.length,available_count:allEntries.length,not_exported_count:allEntries.length-entries.length},exchange_state:{last_import:state.lastImport,reviewed_count:history.length}};
@@ -294,7 +294,7 @@ function canonicalInsert(r,value,f,mood,intensity){
   if(duplicates(d,r,value,f,mood))return {duplicate:true};
   const n=C.createNoteRecord({id,text:value,...f,updatedAt:now,noteOriginV1:"plain",aiOriginV1:origin});if(Object.prototype.hasOwnProperty.call(d.settings?.noteDeletionsV1||{},id))throw Error("Запись ранее удалена.");attachContext(n,r.context,origin);if(!C.storeNoteRecord(n))throw Error("Запись удалена или изменена.");return {id};
  }
- const prior=(d.events||[]).find(e=>e.payload?.aiOriginV1?.proposalId===r.id);if(prior)return {id:prior.id};
+ const prior=(d.events||[]).find(e=>e.payload?.aiOriginV1?.proposalId===r.id);if(prior)return {id:prior.id,noteId:prior.payload?.noteId||null};
  if(r.kind==="event"&&r.eventNote){const noteDuplicate=(d.notes||[]).some(x=>x.id!==id&&obsDay(x)===f.observationDayV1&&norm(x.text)===norm(r.eventNote)&&(C.getNoteContextMarks?.(x)?.events||[]).some(e=>e.key===r.eventKey));if(noteDuplicate)return {duplicate:true}}else if(duplicates(d,r,value,f,mood))return {duplicate:true};
  const common={...f,day:f.observationDayV1,selected:true,aiOriginV1:origin};
  let e;
