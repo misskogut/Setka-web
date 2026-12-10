@@ -2280,7 +2280,9 @@
     const controls=document.createElement("div");controls.className="st-event-primary-controls st-note-context-tools";details.append(controls);
     function updateOccurrence(){
       if(!initial)return false;
-      const result=C.recordEvent("day_context_v1",{...initial,mood:draftMood,noteId,stateCheckinIds:[...draftStates.values()].map(x=>x.checkId)},false);
+      const ids=[...draftStates.values()].map(x=>x.checkId),note=noteId?C.getData().notes.find(x=>x.id===noteId):null;
+      if(note){note.stateCheckinIds=ids.slice();note.updatedAt=new Date(Math.max(Date.now(),(Date.parse(note.updatedAt)||0)+1)).toISOString()}
+      const result=C.recordEvent("day_context_v1",{...initial,mood:draftMood,noteId,stateCheckinIds:ids},false);
       if(!result){status.textContent="Не удалось сохранить дополнение.";return false}
       window.dispatchEvent(new Event("setka:v34-sync-request"));refreshEventHistory();return true
     }
