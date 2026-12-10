@@ -28,7 +28,7 @@ function normalizeCatalogProposal(p,req){
  const c=req.catalog||{events:[],states:[]};
  const event=e=>{const m=eventMatch(c,e.label,e.key);if(!e.key||!m||norm(e.label)!==norm(m.label))throw Error("Выбери существующую категорию события из entity_catalog. Конкретное содержание передай заметкой.");return {label:m.label,key:m.key}};
  const state=e=>{const m=stateMatch(c,e.name,e.state_id);if(e.state_id){if(!m||norm(e.name)!==norm(m.name))throw Error("Состояние не соответствует справочнику.");return {name:m.name,state_id:m.id,intensity:e.intensity??null}}if(m)return {name:m.name,state_id:m.id,intensity:e.intensity??null};if(e.new_state!==true)throw Error("Для неизвестного состояния укажи new_state:true; создание требует отдельного подтверждения.");return {name:e.name,intensity:e.intensity??null,new_state:true}};
- if(p.kind==="event"){const e=event({label:p.text,key:p.event_key});const note=p.note_text==null?"":cleanText(p.note_text,5000,"заметку к событию",false);return {...p,text:e.label,event_key:e.key,note_text:note}}
+ if(p.kind==="event"){const e=event({label:p.text,key:p.event_key});const note=p.note_text==null?"":cleanText(p.note_text,5000,"заметку к событию",false);const ctx=noteContext(p.context);return {...p,text:e.label,event_key:e.key,note_text:note,context:ctx?{...ctx,events:ctx.events.map(event),states:ctx.states.map(state)}:null}}
  if(p.kind==="state"){const e=state({name:p.text,state_id:p.state_id,intensity:p.intensity,new_state:p.new_state});return {...p,text:e.name,state_id:e.state_id??null,new_state:e.new_state===true}}
  if(p.kind==="note"&&p.context){const ctx=noteContext(p.context);return {...p,context:{...ctx,events:ctx.events.map(event),states:ctx.states.map(state)}}}
  return p
@@ -159,7 +159,7 @@ function parseReply(raw,requests){
  const research=cleanResearch(x,req,a);
  const arr=x.proposals??[];if(!Array.isArray(arr)||arr.length>100||(!a&&!arr.length&&!research.memory.length&&x.status!=="no_material"))throw Error("Некорректные предложения.");
  if(req.researchSchema===RESEARCH_SCHEMA&&(!["ok","no_material"].includes(x.status)||(x.status==="no_material"&&(a||arr.length||research.memory.length))))throw Error("Статус ответа не соответствует содержимому.");
- const proposals=arr.map((p,i)=>{if(p&&typeof p==="object")p=normalizeCatalogProposal(p,req);if(req.taskSchema===TASK_SCHEMA&&(!p||!["recent","history"].includes(p.exchange_task)||!taskPlan(req.permissions||{})[p.exchange_task]))throw Error("Укажи разрешённый источник предложения "+(i+1)+" (exchange_task).");if(!p||!["note","event","state","mood"].includes(p.kind)||typeof p.text!=="string"||!p.text.trim()||p.text.length>(p.kind==="note"?5000:100))throw Error("Проверь предложение "+(i+1));return {id:replyId+":"+i,kind:p.kind,text:p.text.trim(),date:validDate(p.date)?p.date:null,time:validDate(p.date)&&validTime(p.time)?p.time:null,intensity:p.kind==="state"&&Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,moodValue:p.kind==="mood"&&[1,2,3,4,5].includes(p.mood_value)?p.mood_value:null,context:p.kind==="note"?noteContext(p.context):null,eventKey:p.kind==="event"&&typeof p.event_key==="string"?p.event_key:null,eventNote:p.kind==="event"&&typeof p.note_text==="string"?cleanText(p.note_text,5000,"заметку к событию",false):"",stateId:p.kind==="state"&&typeof p.state_id==="string"?p.state_id:null,newState:p.kind==="state"&&p.new_state===true,decision:null,author:req.author,requestRetrospective:req.permissions?.retrospective??null,exchangeTask:p.exchange_task==="recent"||p.exchange_task==="history"?p.exchange_task:null,receivedAt:new Date().toISOString()}});
+ const proposals=arr.map((p,i)=>{if(p&&typeof p==="object")p=normalizeCatalogProposal(p,req);if(req.taskSchema===TASK_SCHEMA&&(!p||!["recent","history"].includes(p.exchange_task)||!taskPlan(req.permissions||{})[p.exchange_task]))throw Error("Укажи разрешённый источник предложения "+(i+1)+" (exchange_task).");if(!p||!["note","event","state","mood"].includes(p.kind)||typeof p.text!=="string"||!p.text.trim()||p.text.length>(p.kind==="note"?5000:100))throw Error("Проверь предложение "+(i+1));return {id:replyId+":"+i,kind:p.kind,text:p.text.trim(),date:validDate(p.date)?p.date:null,time:validDate(p.date)&&validTime(p.time)?p.time:null,intensity:p.kind==="state"&&Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,moodValue:p.kind==="mood"&&[1,2,3,4,5].includes(p.mood_value)?p.mood_value:null,context:["note","event"].includes(p.kind)?noteContext(p.context):null,eventKey:p.kind==="event"&&typeof p.event_key==="string"?p.event_key:null,eventNote:p.kind==="event"&&typeof p.note_text==="string"?cleanText(p.note_text,5000,"заметку к событию",false):"",stateId:p.kind==="state"&&typeof p.state_id==="string"?p.state_id:null,newState:p.kind==="state"&&p.new_state===true,decision:null,author:req.author,requestRetrospective:req.permissions?.retrospective??null,exchangeTask:p.exchange_task==="recent"||p.exchange_task==="history"?p.exchange_task:null,receivedAt:new Date().toISOString()}});
  const article=a?{id:replyId,title:a.title.trim(),body:a.body.trim(),author:req.author,createdAt:new Date().toISOString(),read:false,research:research.meta}:null;
  const taskReport=cleanTaskReport(x,req,proposals,article,research);
  return {request:req,batchId,reviewed:research.reviewed,memory:research.memory,article,proposals,taskReport};
@@ -307,7 +307,20 @@ function canonicalInsert(r,value,f,mood,intensity){
  if(r.kind==="event"){
   const {key,label}=resolveEvent(value,r.eventKey);let noteId=null;
   if(r.eventNote){if(Object.prototype.hasOwnProperty.call(d.settings?.noteDeletionsV1||{},id))throw Error("Запись ранее удалена.");const existing=d.notes.find(x=>x.id===id);if(!existing){const n=C.createNoteRecord({id,text:r.eventNote,...f,updatedAt:now,noteOriginV1:"event",aiOriginV1:origin,stateCheckinIds:[]});if(!C.storeNoteRecord(n))throw Error("Не удалось сохранить заметку к событию.")}noteId=id}
-  e=C.recordEvent("day_context_v1",{...common,key,label,occurrenceId:"ai:"+r.id,quick:false,noteId,stateCheckinIds:[]},false);
+  const ctx=r.context||{mood_value:null,states:[],events:[]},stateCheckinIds=[];
+  for(const [i,x] of ctx.states.entries()){
+   let def=d.symptoms.find(s=>String(s.id)===x.state_id||norm(s.name)===norm(x.name));
+   if(!def){def={id:C.id("sym"),name:x.name,active:true,lastIntensity:0,createdAt:now,updatedAt:now};d.symptoms.push(def)}
+   const checkId="check-ai-"+r.id+"-"+i;
+   if(!d.checkins.some(c=>c.id===checkId))d.checkins.push({id:checkId,symptomId:def.id,phase:"standalone",sessionId:null,intensity:x.intensity,...f,updatedAt:now,aiOriginV1:origin});
+   stateCheckinIds.push(checkId);
+  }
+  if(noteId){const n=d.notes.find(x=>x.id===noteId);if(n){n.stateCheckinIds=stateCheckinIds.slice();n.updatedAt=now}}
+  for(const extra of ctx.events.filter(x=>x.key!==key)){
+   const occurrenceId="ai:"+r.id+":linked:"+extra.key;
+   if(!d.events.some(x=>x.payload?.occurrenceId===occurrenceId))C.recordEvent("day_context_v1",{...common,...extra,occurrenceId,quick:false,noteId,stateCheckinIds,mood:null,aiOriginV1:{...origin,proposalId:r.id+":linked:"+extra.key}},false);
+  }
+  e=C.recordEvent("day_context_v1",{...common,key,label,occurrenceId:"ai:"+r.id,quick:false,noteId,stateCheckinIds,mood:ctx.mood_value},false);
  }
  if(!e)throw Error("Не удалось сохранить отметку.");return {id:e.id,noteId:r.kind==="event"&&r.eventNote?id:null};
 }
@@ -315,8 +328,8 @@ async function approve(p,editor,dateField,timeField,moodField,intensityField,con
  if(busy||locked)return;busy=true;btn.disabled=true;
  try{
   const s=read(),r=s.proposals.find(x=>x.id===p.id);if(!r||r.decision)return;
-  let value=editor.value.trim();const day=dateField.value,time=timeField.value;const originalKind=r.kind;const approvedNew=new Set();if(r.kind==="note"&&contextReview){const review=contextReview();for(const n of review.approvedNew||[])approvedNew.add(n);if(review.extraText?.length)value=[value,...review.extraText].filter(Boolean).join("\n");r.context=validateApprovedContext(noteContext(review.context),approvedNew)}
-  if(originalKind==="event"){const key=classification.eventKey();if(key){const m=resolveEvent("",key);if(value.length>5000)throw Error("Заметка слишком длинная.");r.eventNote=value;value=m.label;r.eventKey=m.key}else{r.kind="note";r.context={mood_value:null,states:[],events:[]};r.eventKey=null;r.eventNote=""}}
+  let value=editor.value.trim();const day=dateField.value,time=timeField.value;const originalKind=r.kind;const approvedNew=new Set();if((r.kind==="note"||r.kind==="event")&&contextReview){const review=contextReview();for(const n of review.approvedNew||[])approvedNew.add(n);if(review.extraText?.length)value=[value,...review.extraText].filter(Boolean).join("\n");r.context=validateApprovedContext(noteContext(review.context),approvedNew)}
+  if(originalKind==="event"){const key=classification.eventKey();if(key){const m=resolveEvent("",key);if(value.length>5000)throw Error("Заметка слишком длинная.");r.eventNote=value;value=m.label;r.eventKey=m.key}else{r.kind="note";r.eventKey=null;r.eventNote=""}}
   if(originalKind==="state"){const v=classification.stateChoice(value);const m=checkState(v.name,v.id,v.allowNew);value=m.name;r.stateId=m.state_id;r.approvedNewState=v.allowNew===true;}
   if(!value||value.length>(r.kind==="note"?5000:100))throw Error("Проверь текст.");
   const perms=permissions();if(!perms?.receiveContent)throw Error("Получение материалов выключено.");
@@ -327,13 +340,13 @@ async function approve(p,editor,dateField,timeField,moodField,intensityField,con
   if(!r.synthetic){
    await C.ready;if(locked)throw Error("Кабинет меняется.");
    const current=permissions();if(!current?.receiveContent||(day<localDate()&&!current.retrospective))throw Error("Разрешение отключено.");
-   if(r.kind==="note")r.context=validateApprovedContext(r.context,approvedNew);
+   if(r.kind==="note"||r.kind==="event")r.context=validateApprovedContext(r.context,approvedNew);
    const result=canonicalInsert(r,value,f,mood,intensity);
    C.save();if(C.whenSaved&&!await C.whenSaved())throw Error("Сохранение не подтверждено. Повтори.");
    if(locked)throw Error("Кабинет меняется.");
    r.canonicalId=result.id||null;r.duplicate=result.duplicate===true;if(r.kind==="note")r.noteId=result.id||null;else if(result.noteId)r.noteId=result.noteId;
   }
-  r.text=value;r.date=day;r.time=time||null;r.moodValue=mood;r.intensity=intensity;r.decision="approved";r.decidedAt=new Date().toISOString();const latest=read();latest.proposals=latest.proposals.map(x=>x.id===r.id?r:x);if(!r.synthetic&&!r.duplicate){const unseen=new Set(latest.unreadKindsV1||[]);if(originalKind==="event"&&(r.kind==="note"||r.eventNote))unseen.add("note");if(r.kind==="note"&&r.context){if(r.context.mood_value!==null)unseen.add("mood");if(r.context.states.length)unseen.add("state");if(r.context.events.length)unseen.add("event")}latest.unreadKindsV1=[...unseen]}await write(latest);onDone?.(r);
+  r.text=value;r.date=day;r.time=time||null;r.moodValue=mood;r.intensity=intensity;r.decision="approved";r.decidedAt=new Date().toISOString();const latest=read();latest.proposals=latest.proposals.map(x=>x.id===r.id?r:x);if(!r.synthetic&&!r.duplicate){const unseen=new Set(latest.unreadKindsV1||[]);if(originalKind==="event"&&(r.kind==="note"||r.eventNote))unseen.add("note");if((r.kind==="note"||r.kind==="event")&&r.context){if(r.context.mood_value!==null)unseen.add("mood");if(r.context.states.length)unseen.add("state");if(r.context.events.length)unseen.add("event")}latest.unreadKindsV1=[...unseen]}await write(latest);onDone?.(r);
  }catch(e){status.textContent=e.message}finally{busy=false;btn.disabled=false}
 }
 function reviewContext(parent,context,editable){
@@ -404,7 +417,7 @@ function proposalCard(p,onSettled){
  if(draft){const options=node("div",null,"st-event-primary-choices");edit.append(options);if(draft.category)C.eventCategoryButton(options,draft.category.label,true);else caption(options,"Без определённой категории · сохранить как заметку");classification.eventKey=()=>draft.category?.key||null}
  const editor=node("textarea");editor.className="st-textarea st34-note-edit-field";editor.value=draft?draft.note:p.text;editor.maxLength=p.kind==="note"||draft?5000:100;editor.rows=2;editor.setAttribute("aria-label",draft?"Заметка к событию":names[p.kind]+" — текст предложения");if(draft)editor.placeholder="Заметка к событию (необязательно)";edit.append(editor);
  if(p.kind==="note"||draft){const fit=()=>{editor.style.height="auto";editor.style.height=Math.max(56,editor.scrollHeight+2)+"px"};editor.addEventListener("input",fit);requestAnimationFrame(()=>{if(editor.isConnected)fit()})}
- const contextReview=p.kind==="note"?editableContext(edit,p.context):null;
+ const contextReview=(p.kind==="note"||draft)?editableContext(edit,p.context):null;
  if(p.kind==="state"){const sel=stateSelect(p.text,p.stateId),label=node("label",null,"st-ai-classification"),cb=node("input");cb.type="checkbox";label.append(cb,node("span","Создать новое состояние, если подходящего нет"));edit.append(sel,label);classification.stateChoice=name=>{const m=sel.value?stateMatch(currentCatalog(),name,sel.value):null;return {name:m?.name||name,id:m?.id||null,allowNew:cb.checked}}}
  const dates=node("div",null,"st-ai-date-fields");const dateField=node("input");dateField.type="date";dateField.max=localDate();dateField.value=p.date||"";const timeField=node("input");timeField.type="time";timeField.value=p.time||"";
  for(const [t,f] of [["Дата",dateField],["Время",timeField]]){const l=node("label",t);l.append(f);dates.append(l)}edit.append(dates);

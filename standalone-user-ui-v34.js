@@ -2038,8 +2038,8 @@
   function showNotes(){
     C.setNav("notes");
     const b=C.screen("Заметки","","МОЯ ПАМЯТЬ",showMe);
-    window.SetkaAIBridgeV1?.mountPending(b,"note",{refresh:refreshNotesFeed,seen:true});
     mountNoteEditor(b,{onSaved:refreshNotesFeed});
+    window.SetkaAIBridgeV1?.mountPending(b,"note",{position:"append",refresh:refreshNotesFeed,seen:true});
     const heading=document.createElement("h3");heading.className="st-notes-feed-heading";heading.textContent="История заметок";b.appendChild(heading);
     const list=document.createElement("div");list.id="stNotesFeed";list.className="st-notes-list";list.setAttribute("role","feed");list.setAttribute("aria-label","История заметок от новых к старым");b.appendChild(list);
     refreshNotesFeed();
@@ -2166,25 +2166,39 @@
   function showEvents(){
     C.setNav("events");
     const b=C.screen("События","Что произошло?","SETKA",C.showToday),d=C.getData();
-    window.SetkaAIBridgeV1?.mountPending(b,"event",{refresh:()=>refreshEventHistory(),seen:true});
     const editor=document.createElement("section");editor.className="st-card";b.append(editor);
     const options=document.createElement("div");options.className="st-event-primary-choices";editor.append(options);
-    let selected=null,draftMood=null,draftStates=new Map(),pending=null,busy=false;
+    let selected=null,draftMood=null,draftStates=new Map(),pending=null,busy=false,initial=null,dirty=false;
     const details=document.createElement("div");details.hidden=true;editor.append(details);
     const controls=document.createElement("div");controls.className="st-event-primary-controls";details.append(controls);
-    C.mountLinkedMoodPicker(controls,()=>draftMood,m=>{if(pending)return false;draftMood=m;return true});
+    C.mountLinkedMoodPicker(controls,()=>draftMood,m=>{if(busy||!initial)return false;draftMood=m;dirty=true;return true});
     const chips=document.createElement("div");chips.className="st34-note-state-chips";details.append(chips);
-    const drawStates=()=>{chips.replaceChildren();for(const [k,x] of draftStates){const c=C.noteStateChip(x.name,x.intensity),rm=document.createElement("button");rm.type="button";rm.textContent="×";rm.setAttribute("aria-label","Убрать "+x.name);rm.onclick=()=>{if(!pending){draftStates.delete(k);drawStates()}};c.append(rm);chips.append(c)}};
-    C.noteStatePicker?.(controls,x=>{if(pending)return false;draftStates.set(x.name.toLowerCase(),x);drawStates();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true});
+    const drawStates=()=>{chips.replaceChildren();for(const [k,x] of draftStates){const c=C.noteStateChip(x.name,x.intensity),rm=document.createElement("button");rm.type="button";rm.textContent="×";rm.setAttribute("aria-label","Убрать "+x.name);rm.onclick=()=>{if(!busy){draftStates.delete(k);dirty=true;drawStates()}};c.append(rm);chips.append(c)}};
+    C.noteStatePicker?.(controls,x=>{if(busy||!initial)return false;draftStates.set(x.name.toLowerCase(),x);dirty=true;drawStates();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true});
     const noteBtn=document.createElement("button");noteBtn.type="button";noteBtn.className="st34-note-state-add";noteBtn.textContent="+";noteBtn.setAttribute("aria-label","Добавить заметку");controls.append(noteBtn);
     const noteBox=document.createElement("textarea");noteBox.className="st-textarea";noteBox.placeholder="Что хочется записать?";noteBox.maxLength=5000;noteBox.hidden=true;details.append(noteBox);noteBtn.onclick=()=>{noteBox.hidden=!noteBox.hidden;if(!noteBox.hidden)noteBox.focus({preventScroll:true})};
-    const save=document.createElement("button");save.type="button";save.className="st-primary";save.textContent="Отметить событие";details.append(save);
-    for(const [key,label,path] of linkedEventCatalog(d)){const button=eventCategoryButton(options,label,false,()=>{if(pending||busy)return;selected={key,label};for(const c of options.children)c.setAttribute("aria-pressed",String(c===button));details.hidden=false})}
+    const save=document.createElement("button");save.type="button";save.className="st-primary";save.textContent="Сохранить дополнения";details.append(save);
+    noteBox.addEventListener("input",()=>{dirty=true});
+    const status=document.createElement("p");status.className="st-day-small";status.setAttribute("role","status");details.prepend(status);
+    for(const [key,label,path] of linkedEventCatalog(d)){const button=eventCategoryButton(options,label,false,async()=>{
+      if(pending||busy)return;
+      if(dirty){status.textContent="Сначала сохрани дополнения к текущему событию.";return}
+      busy=true;try{
+        const now=new Date().toISOString(),offset=C.localOffset();
+        selected={key,label};initial={...selected,occurrenceId:C.id("occurrence"),selected:true,day:localDay(now,offset),observedAt:now,localOffsetMinutes:offset};
+        const e=C.recordEvent("day_context_v1",{...initial,mood:null,noteId:null,stateCheckinIds:[]},false);
+        if(!e)throw Error("event unavailable");
+        for(const c of options.children)c.setAttribute("aria-pressed",String(c===button));
+        details.hidden=false;status.textContent="Событие добавлено. Можно дополнить его.";refreshEventHistory();
+        window.dispatchEvent(new Event("setka:v34-sync-request"));
+        if(C.whenSaved&&!await C.whenSaved())status.textContent="Запись создана локально; сохранение пока не подтверждено.";
+      }catch(e){status.textContent="Не удалось сохранить событие.";details.hidden=false}finally{busy=false}
+    })}
     save.onclick=async()=>{
-      if(busy||!selected)return;busy=true;save.disabled=true;
+      if(busy||!initial||(!dirty&&!pending))return;busy=true;save.disabled=true;
       try{
         if(!pending){
-          const now=new Date().toISOString(),offset=C.localOffset(),occurrenceId=C.id("occurrence"),stateCheckinIds=[];
+          const now=initial.observedAt,offset=initial.localOffsetMinutes,stateCheckinIds=[];
           const text=noteBox.value.trim(),note=text?C.createNoteRecord({text,observedAt:now,updatedAt:now,noteOriginV1:"event",stateCheckinIds:[]}):null;
           for(const choice of draftStates.values()){
             const name=String(choice.name||"").trim();if(!name)continue;
@@ -2195,13 +2209,14 @@
             d.checkins.push(check);stateCheckinIds.push(check.id);if(intensity!==null){state.lastIntensity=intensity;state.updatedAt=now}
           }
           if(note){note.stateCheckinIds=stateCheckinIds.slice();if(!C.storeNoteRecord(note))throw Error("note conflict")}
-          pending=C.recordEvent("day_context_v1",{...selected,occurrenceId,selected:true,day:localDay(now,offset),observedAt:now,localOffsetMinutes:offset,mood:draftMood,noteId:note?.id||null,stateCheckinIds},false);
+          pending=C.recordEvent("day_context_v1",{...initial,mood:draftMood,noteId:note?.id||null,stateCheckinIds},false);
           if(!pending)throw Error("event unavailable");
         }else C.save();
         if(C.whenSaved&&!await C.whenSaved()){C.inlineStatus(editor,"Не удалось подтвердить сохранение. Повтори, запись не будет продублирована.","error");return}
         window.dispatchEvent(new Event("setka:v34-sync-request"));if(editor.isConnected)showEvents();
       }catch(e){C.inlineStatus(editor,"Не удалось сохранить событие.","error")}finally{busy=false;save.disabled=false}
     };
+    window.SetkaAIBridgeV1?.mountPending(b,"event",{position:"append",refresh:()=>refreshEventHistory(),seen:true});
     const history=daySection(b,"История событий");function refreshEventHistory(){history.replaceChildren();const h=document.createElement("h3");h.textContent="История событий";history.append(h);const rows=window.SetkaObservationsV1.eventObservations(C.getData()).slice().reverse();
     if(!rows.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Здесь появятся события, отмеченные в любом разделе.";history.append(p)}
     for(const e of rows){
