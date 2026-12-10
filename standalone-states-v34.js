@@ -290,27 +290,26 @@
     const context=document.createElement("div");context.className="st-state-quick-context";context.hidden=true;card.append(context);
     const status=document.createElement("p");status.className="st-day-small";status.setAttribute("role","status");context.append(status);
     const tools=document.createElement("div");tools.className="st-note-context-tools";context.append(tools);
-    let openId=null,managing=false,activeId=null,noteId=null,contextMood=null,contextEvents=[];
+    let openId=null,managing=false,busy=false,receipt=null,contextMood=null,contextEvents=[];const picked=new Map();
     const history=document.createElement("section");history.className="st-state-history-section";const historyTitle=document.createElement("h3");historyTitle.textContent="История и статистика";history.append(historyTitle);const historyCards=document.createElement("div");history.append(historyCards);
     function redrawHistory(){historyCards.replaceChildren();for(const s of activeStates())renderStateCard(historyCards,s,currentRange);if(!historyCards.children.length){const p=document.createElement("p");p.className="st34-state-empty";p.textContent="Здесь появятся твои состояния и их история.";historyCards.append(p)}}
-    function currentCheck(){return data().checkins.find(x=>x.id===activeId)}
-    function persistContext(){const check=currentCheck();if(!check)return false;check.updatedAt=new Date(Math.max(Date.now(),(Date.parse(check.updatedAt)||0)+1)).toISOString();C.save();requestStateSync();drawGrid();redrawHistory();return true}
-    const moodControl=C.mountLinkedMoodPicker?.(tools,()=>contextMood,m=>{const check=currentCheck();if(!check)return false;contextMood=m;check.linkedMoodV1=m;return persistContext()});
-    const eventsControl=C.mountLinkedEventPicker?.(tools,()=>contextEvents,items=>{const check=currentCheck();if(!check)return false;contextEvents=items;C.applyLinkedEvents?.(check,items);return persistContext()});
+    const moodControl=C.mountLinkedMoodPicker?.(tools,()=>contextMood,m=>{if(busy||receipt)return false;contextMood=m;return true});
+    const eventsControl=C.mountLinkedEventPicker?.(tools,()=>contextEvents,items=>{if(busy||receipt)return false;contextEvents=items;return true});
     const noteToggle=document.createElement("button");noteToggle.type="button";noteToggle.className="st34-note-state-add";noteToggle.setAttribute("aria-label","Добавить заметку");noteToggle.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8"/></svg>';tools.append(noteToggle);
     const noteField=document.createElement("textarea");noteField.className="st-textarea st-context-note-panel";noteField.placeholder="Что хочется записать?";noteField.maxLength=5000;noteField.hidden=true;tools.append(noteField);
-    noteToggle.onclick=()=>{const show=noteField.hidden;if(show)C.closeContextPanels?.(tools,noteField);noteField.hidden=!show;if(show)noteField.focus({preventScroll:true})};
-    noteField.oninput=()=>{const check=currentCheck();if(!check)return;const text=noteField.value.trim(),d=data(),now=new Date().toISOString();if(!text&&!noteId)return;if(!text&&noteId){const deleted=C.mergeNoteDeletions(d.settings,{noteDeletionsV1:{[noteId]:now}});d.settings={...(d.settings||{}),noteDeletionsV1:deleted};d.notes=C.filterDeletedNotes(d.notes,deleted);noteId=null;noteToggle.classList.remove("has-linked-state");persistContext();return}const note=noteId?d.notes.find(x=>x.id===noteId):C.createNoteRecord({text,observedAt:check.observedAt,localOffsetMinutes:check.localOffsetMinutes,noteOriginV1:"state",stateCheckinIds:[check.id]});if(!note)return;note.text=text;note.updatedAt=now;if(!C.storeNoteRecord(note))return;noteId=note.id;noteToggle.classList.add("has-linked-state");persistContext()};
-    function mark(s,intensity){
-      const now=new Date().toISOString(),check={id:C.id("check"),symptomId:s.id,phase:"standalone",sessionId:null,intensity,observedAt:now,localOffsetMinutes:C.localOffset(),updatedAt:now};data().checkins.push(check);
-      if(intensity!==null){s.lastIntensity=intensity;s.updatedAt=now}
-      C.save();requestStateSync();openId=null;activeId=check.id;noteId=null;contextMood=null;contextEvents=[];noteField.value="";noteToggle.classList.remove("has-linked-state");C.closeContextPanels?.(tools);moodControl?.update();eventsControl?.update();context.hidden=false;status.textContent=s.name+" · "+(intensity===null?"Без оценки":intensity+"/10");drawGrid();redrawHistory()
-    }
+    noteToggle.onclick=()=>{if(busy||receipt)return;const show=noteField.hidden;if(show)C.closeContextPanels?.(tools,noteField);noteField.hidden=!show;if(show)noteField.focus({preventScroll:true})};
+    noteField.oninput=()=>noteToggle.classList.toggle("has-linked-state",!!noteField.value.trim());
+    const submit=document.createElement("button");submit.type="button";submit.className="st-primary";submit.textContent="Добавить состояние";submit.disabled=true;card.append(submit);
+    function reset(){picked.clear();openId=null;contextMood=null;contextEvents=[];receipt=null;noteField.value="";noteToggle.classList.remove("has-linked-state");C.closeContextPanels?.(tools);moodControl?.update();eventsControl?.update()}
+    function mark(s,intensity,rated=false){if(busy||receipt)return;if(picked.has(s.id)&&!rated)picked.delete(s.id);else picked.set(s.id,{stateId:s.id,name:s.name,intensity});openId=null;if(!picked.size)reset();status.textContent="";drawGrid()}
+    submit.onclick=async()=>{if(busy||!picked.size)return;busy=true;submit.disabled=true;try{if(!receipt)receipt=C.commitObservationDraft({trigger:"state",states:[...picked.values()],events:contextEvents,mood:contextMood,text:noteField.value});else C.save();if(!receipt)throw Error("Проверь выбранные состояния.");if(C.whenSaved&&!await C.whenSaved()){status.textContent="Запись в памяти. Повтори сохранение.";return}reset();redrawHistory()}catch(e){status.textContent=e.message||"Не удалось сохранить."}finally{busy=false;drawGrid()}};
     function visibility(s,hidden){s.dashboardHiddenV1=hidden;s.updatedAt=new Date(Math.max(Date.now(),(Date.parse(s.updatedAt)||0)+1)).toISOString();C.save();requestStateSync();drawGrid();drawManager()}
     function drawGrid(){
       const view=C.getTodayStateView?.()||{stateMap:new Map(),periodStates:[],mood:null,colorOf:()=>"#999"};C.applyQuickStateTheme?.(quick,view.mood);
       const visible=activeStates().filter(x=>!x.dashboardHiddenV1);
-      C.mountQuickStateGrid?.(grid,{states:visible,stateMap:view.stateMap,periodStates:view.periodStates,openId,managing,colorOf:view.colorOf,onOpen:id=>{openId=id;drawGrid()},onMark:mark,onHide:s=>visibility(s,true)});
+      const selection=new Map([...picked].map(([id,x])=>[id,{selected:true,count:0,intensity:x.intensity}]));
+      C.mountQuickStateGrid?.(grid,{states:visible,stateMap:selection,periodStates:[],openId,managing,canWrite:!busy&&!receipt,draftMode:true,colorOf:view.colorOf,onOpen:id=>{openId=id;drawGrid()},onMark:mark,onHide:s=>visibility(s,true)});
+      context.hidden=managing||!picked.size;submit.hidden=managing;submit.disabled=busy||!picked.size;submit.textContent=receipt?"Повторить сохранение":picked.size>1?"Добавить состояния":"Добавить состояние";noteField.disabled=busy||!!receipt;
       if(!visible.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Добавь состояния для быстрых отметок через «+».";grid.append(p)}
     }
     function drawManager(){manager.replaceChildren();if(!managing)return;
@@ -320,9 +319,9 @@
       for(const name of PRESETS.filter(name=>!activeStates().some(s=>s.name.toLowerCase()===name.toLowerCase())))add("+ "+name,()=>{if(addState(name)){drawGrid();drawManager();redrawHistory()}});
       const form=document.createElement("form");form.className="st-day-custom";const input=document.createElement("input");input.placeholder="Своё состояние";input.maxLength=80;input.required=true;const submit=document.createElement("button");submit.type="submit";submit.textContent="Добавить";form.append(input,submit);manager.append(form);form.onsubmit=e=>{e.preventDefault();const existing=activeStates().find(s=>s.name.toLowerCase()===input.value.trim().toLowerCase());if(existing)visibility(existing,false);else if(addState(input.value)){drawGrid();drawManager();redrawHistory()}}
     }
-    plus.onclick=()=>{managing=!managing;openId=null;plus.textContent=managing?"−":"+";plus.setAttribute("aria-expanded",String(managing));manager.hidden=!managing;card.classList.toggle("st-day-dashboard-editing",managing);context.hidden=managing||!activeId;drawGrid();drawManager()};
+    plus.onclick=()=>{if(busy||receipt)return;managing=!managing;openId=null;plus.textContent=managing?"−":"+";plus.setAttribute("aria-expanded",String(managing));manager.hidden=!managing;card.classList.toggle("st-day-dashboard-editing",managing);context.hidden=managing||!picked.size;drawGrid();drawManager()};
     drawGrid();window.SetkaAIBridgeV1?.mountPending(b,"mood",{key:"page-mood",seen:true,position:"append"});window.SetkaAIBridgeV1?.mountPending(b,"state",{refresh:()=>{drawGrid();redrawHistory()},seen:true,position:"append"});b.append(history);redrawHistory();renderCloudStatus(b);
-    b.refreshStateHistory=()=>{drawGrid();redrawHistory()};b.refreshQuickStateGrid=()=>drawGrid();b.refreshStateScreen=()=>{if(!activeId&&!managing&&!openId){drawGrid();redrawHistory()}};
+    b.refreshStateHistory=()=>{drawGrid();redrawHistory()};b.refreshQuickStateGrid=()=>drawGrid();b.refreshStateScreen=()=>{if(!picked.size&&!managing&&!openId){drawGrid();redrawHistory()}};
   }
 
   C.addPersonalState=addState;C.personalStatePresets=PRESETS.slice();C.personalStateArt=stateArt;

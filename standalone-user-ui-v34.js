@@ -492,6 +492,7 @@
     #st34Layer .st-entity-icon-grid button{background:#191919;border-color:#303030;color:#aaa;border-radius:12px}
     #st34Layer .st-entity-icon-grid button svg,#st34Layer .st-event-icon-preview svg{stroke-width:1.6}
     #st34Layer .st-entity-icon-grid button[aria-pressed=true]{background:#080808;border-color:#eee;color:#eee}
+    #st34Layer .st-event-input-card [hidden],#st34Layer .st-day-intensity-actions[hidden]{display:none!important}
     .st-event-history-row{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12)}
     .st-event-history-row small{display:block;color:#aaa;margin:4px 0}
     .st34-note-card{position:relative;border:1px solid rgba(255,255,255,.16);border-radius:24px;background:#090909;padding:17px;margin:12px 0;overflow:hidden}
@@ -1571,7 +1572,7 @@
     if(typeof ResizeObserver==="function"){dayStateFitObserver=new ResizeObserver(fit);dayStateFitObserver.observe(grid)}
   }
   // One quick-state surface: identical rows, orbit dots, right-hand intensity and slider in Today and States.
-  function mountQuickStateGrid(stateGrid,{states,stateMap,periodStates=[],canWrite=true,managing=false,openId=null,colorOf=()=>"#999",onOpen=()=>{},onMark=()=>{},onHide=()=>{}}){
+  function mountQuickStateGrid(stateGrid,{states,stateMap,periodStates=[],canWrite=true,managing=false,openId=null,colorOf=()=>"#999",onOpen=()=>{},onMark=()=>{},onHide=()=>{},draftMode=false}){
     stateGrid.replaceChildren();
     for(let start=0;start<states.length;start+=2){
       const row=document.createElement("div");row.className="st-day-split-row";stateGrid.append(row);
@@ -1590,13 +1591,13 @@
         const editor=document.createElement("div");editor.className="st-day-inline st-day-intensity-editor";stateGrid.append(editor);
         editor.innerHTML='<div class="st-day-intensity-head">'+dayIcon(art?.[1]||"M3 12h4l3-6 4 12 3-6h4")+'<b>'+esc(st.name)+'</b><output></output><button type="button" class="st-day-intensity-close" aria-label="Закрыть">×</button></div><div class="st-day-intensity-rail"><div class="st-day-intensity-track"></div><div class="st-day-intensity-dots" aria-hidden="true"></div><div class="st-day-intensity-thumb-lane" aria-hidden="true"><div class="st-day-intensity-thumb"></div></div><input type="range" min="0" max="10" step="1" aria-label="'+esc(st.name)+': интенсивность"></div><div class="st-day-intensity-labels"><span>Слабо</span><span>Очень сильно</span></div><div class="st-day-intensity-actions"><button type="button" class="st-day-chip">Без оценки</button><button type="button" class="st-day-chip chosen">Отметить</button></div>';
         const rail=editor.querySelector(".st-day-intensity-rail"),range=rail.querySelector("input"),dots=rail.querySelector(".st-day-intensity-dots"),out=editor.querySelector("output");
-        let draft=null;range.value="5";
+        let draft=draftMode?prior?.intensity??null:null;range.value=String(draft??5);
         for(let n=0;n<=10;n++){const dot=document.createElement("i");dots.append(dot)}
         const [without,save]=editor.querySelectorAll(".st-day-intensity-actions button");
         function paint(){rail.style.setProperty("--intensity-progress",(Number(range.value)*10)+"%");rail.classList.toggle("unrated",draft===null);for(const [n,dot] of [...dots.children].entries())dot.classList.toggle("lit",draft!==null&&n<=draft);out.textContent=draft===null?"—":draft+"/10";save.disabled=draft===null}
         range.addEventListener("input",()=>{draft=Number(range.value);paint()});range.addEventListener("change",()=>{draft=Number(range.value);paint()});let draggingTouch=false;const beginDrag=()=>rail.classList.add("dragging");function endDrag(commit=false){if(commit&&draft===null&&rail.classList.contains("dragging")){draft=Number(range.value);paint()}rail.classList.remove("dragging")}range.addEventListener("pointerdown",beginDrag);range.addEventListener("pointerup",()=>{if(!draggingTouch)endDrag(true)});for(const type of ["pointercancel","lostpointercapture","blur"])range.addEventListener(type,()=>{if(!draggingTouch)endDrag()});range.addEventListener("touchstart",()=>{draggingTouch=true;beginDrag()},{passive:true});range.addEventListener("touchend",()=>{draggingTouch=false;endDrag(true)},{passive:true});range.addEventListener("touchcancel",()=>{draggingTouch=false;endDrag()},{passive:true});range.addEventListener("mouseleave",e=>{if(!draggingTouch&&!e.buttons)endDrag()});
         editor.querySelector(".st-day-intensity-close").onclick=()=>{openId=null;onOpen(openId)};
-        without.onclick=()=>onMark(st,null);save.onclick=()=>{if(draft!==null)onMark(st,draft)};paint()
+        without.onclick=()=>onMark(st,null,true);save.onclick=()=>{if(draft!==null)onMark(st,draft,true)};if(draftMode){editor.querySelector(".st-day-intensity-actions").hidden=true;range.addEventListener("change",()=>onMark(st,Number(range.value),true));range.addEventListener("pointerup",()=>{if(draft===null)onMark(st,Number(range.value),true)})}paint()
       }
     }
     fitDayStateLabels(stateGrid);
@@ -2487,61 +2488,24 @@
     const header=document.createElement("div");header.className="st-event-input-heading";const heading=document.createElement("b");heading.textContent="Мои события";const manage=document.createElement("button");manage.type="button";manage.className="st-day-plus";manage.innerHTML=dayIcon("M12 5v14 M5 12h14");manage.setAttribute("aria-label","Управление событиями");manage.setAttribute("aria-expanded","false");header.append(heading,manage);editor.append(header);
     const options=document.createElement("div");options.className="st-event-primary-choices st-unified-event-grid";editor.append(options);
     editor.classList.add("st-event-input-card");
-    let initial=null,draftMood=null,draftStates=new Map(),noteId=null,busy=false,manager=null;
+    const picked=new Map(),draftStates=new Map();let draftMood=null,busy=false,receipt=null,manager=null;
     const details=document.createElement("div");details.hidden=true;editor.append(details);
-    const status=document.createElement("p");status.className="st-day-small";status.setAttribute("role","status");details.append(status);
     const controls=document.createElement("div");controls.className="st-event-primary-controls st-note-context-tools";details.append(controls);
-    function updateOccurrence(){
-      if(!initial)return false;
-      const ids=[...draftStates.values()].map(x=>x.checkId),note=noteId?C.getData().notes.find(x=>x.id===noteId):null;
-      if(note){note.stateCheckinIds=ids.slice();note.updatedAt=new Date(Math.max(Date.now(),(Date.parse(note.updatedAt)||0)+1)).toISOString()}
-      const result=C.recordEvent("day_context_v1",{...initial,mood:draftMood,noteId,stateCheckinIds:ids},false);
-      if(!result){status.textContent="Не удалось сохранить дополнение.";return false}
-      window.dispatchEvent(new Event("setka:v34-sync-request"));refreshEventHistory();return true
-    }
-    const moodControl=C.mountLinkedMoodPicker(controls,()=>draftMood,m=>{if(!initial)return false;draftMood=m;return updateOccurrence()});
-    const chips=document.createElement("div");chips.className="st34-note-state-chips";details.append(chips);
-    function removeState(key){
-      const item=draftStates.get(key);if(!item)return false;
-      C.recordEvent("day_state_v1",{symptomId:item.stateId,label:item.name,day:initial.day,selected:false,replacesCheckId:item.checkId,observation:true,action:"remove",observedAt:initial.observedAt,localOffsetMinutes:initial.localOffsetMinutes},false);
-      draftStates.delete(key);drawStates();return updateOccurrence()
-    }
-    function drawStates(){chips.replaceChildren();for(const [key,x] of draftStates){const c=C.noteStateChip(x.name,x.intensity),rm=document.createElement("button");rm.type="button";rm.textContent="×";rm.setAttribute("aria-label","Убрать "+x.name);rm.onclick=()=>removeState(key);c.append(rm);chips.append(c)}}
-    function setState(x){
-      if(!initial)return false;const key=x.name.toLocaleLowerCase("ru-RU"),current=draftStates.get(key),now=new Date().toISOString(),d=C.getData();
-      if(x.remove)return removeState(key);
-      let state=d.symptoms.find(s=>s.id===x.stateId||String(s.name).toLocaleLowerCase("ru-RU")===key);
-      if(!state){state={id:C.id("sym"),name:x.name,active:true,lastIntensity:0,createdAt:now,updatedAt:now};d.symptoms.push(state)}
-      const intensity=Number.isInteger(x.intensity)?x.intensity:null;
-      const check=current?d.checkins.find(c=>c.id===current.checkId):null;
-      const record={id:check?.id||C.id("check"),symptomId:state.id,phase:"standalone",sessionId:null,intensity,observedAt:initial.observedAt,localOffsetMinutes:initial.localOffsetMinutes,updatedAt:now};
-      if(check)Object.assign(check,record);else d.checkins.push(record);
-      if(intensity!==null){state.lastIntensity=intensity;state.updatedAt=now}
-      draftStates.set(key,{name:state.name,stateId:state.id,intensity,checkId:record.id});drawStates();return updateOccurrence()
-    }
-    C.noteStatePicker?.(controls,setState,()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true,getSelected:()=>[...draftStates.values()]});
-    const noteBtn=document.createElement("button");noteBtn.type="button";noteBtn.className="st34-note-state-add";noteBtn.innerHTML=dayIcon("M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8");noteBtn.setAttribute("aria-label","Добавить заметку");controls.append(noteBtn);
+    const moodControl=C.mountLinkedMoodPicker(controls,()=>draftMood,m=>{if(busy||receipt)return false;draftMood=m;return true});
+    const chips=document.createElement("div");chips.className="st-context-selected-marks";let stateControl=null;
+    function drawStates(){renderSelectedStateMarks(chips,[...draftStates.values()],x=>stateControl?.openState?.(x.name));stateControl?.refreshSelection?.()}
+    stateControl=C.noteStatePicker?.(controls,x=>{if(busy||receipt)return false;const key=x.stateId||x.name.toLowerCase();if(x.remove)draftStates.delete(key);else draftStates.set(key,x);drawStates();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true,getSelected:()=>[...draftStates.values()]});
+    const noteBtn=document.createElement("button");noteBtn.type="button";noteBtn.className="st34-note-state-add";noteBtn.innerHTML=dayIcon("M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8");noteBtn.setAttribute("aria-label","Добавить заметку");controls.append(noteBtn,chips);
     const noteBox=document.createElement("textarea");noteBox.className="st-textarea st-context-note-panel";noteBox.placeholder="Что хочется записать?";noteBox.maxLength=5000;noteBox.hidden=true;controls.append(noteBox);
-    noteBtn.onclick=()=>{const open=noteBox.hidden;if(open)closeContextPanels(controls,noteBox);noteBox.hidden=!open;if(open)noteBox.focus({preventScroll:true})};
-    noteBox.addEventListener("input",()=>{
-      if(!initial)return;const d=C.getData(),text=noteBox.value.trim(),now=new Date().toISOString();
-      if(!text&&!noteId)return;
-      if(!text&&noteId){const deleted=C.mergeNoteDeletions(d.settings,{noteDeletionsV1:{[noteId]:now}});d.settings={...(d.settings||{}),noteDeletionsV1:deleted};d.notes=C.filterDeletedNotes(d.notes,deleted);noteId=null;noteBtn.classList.remove("has-linked-state");updateOccurrence();return}
-      const n=noteId?d.notes.find(x=>x.id===noteId):C.createNoteRecord({text,observedAt:initial.observedAt,localOffsetMinutes:initial.localOffsetMinutes,noteOriginV1:"event",stateCheckinIds:[]});
-      if(!n)return;n.text=text;n.updatedAt=now;if(!C.storeNoteRecord(n))return;noteId=n.id;noteBtn.classList.add("has-linked-state");updateOccurrence()
-    });
-    manage.onclick=()=>{if(busy)return;if(manager){manager.root.remove();manager=null;manage.setAttribute("aria-expanded","false");manage.innerHTML=dayIcon("M12 5v14 M5 12h14");options.hidden=false;details.hidden=!initial;drawOptions();return}options.hidden=true;details.hidden=true;manager=eventCatalogManager(editor);manage.setAttribute("aria-expanded","true");manage.innerHTML=dayIcon("M5 12h14")};
-    function drawOptions(){options.replaceChildren();for(const [key,label,path] of linkedEventCatalog(C.getData())){const button=eventCategoryButton(options,label,initial?.key===key,async()=>{
-      if(busy)return;busy=true;try{
-        const now=new Date().toISOString(),offset=C.localOffset();
-        initial={key,label,occurrenceId:C.id("occurrence"),selected:true,day:localDay(now,offset),observedAt:now,localOffsetMinutes:offset};
-        draftMood=null;draftStates.clear();noteId=null;noteBox.value="";noteBtn.classList.remove("has-linked-state");closeContextPanels(controls);drawStates();moodControl.update();
-        if(!updateOccurrence())throw Error("event unavailable");
-        for(const c of options.children){c.setAttribute("aria-pressed",String(c===button));c.classList.toggle("chosen",c===button)}
-        details.hidden=false;status.textContent="Событие добавлено.";
-        if(C.whenSaved&&!await C.whenSaved())status.textContent="Запись создана локально; сохранение пока не подтверждено.";
-      }catch(e){status.textContent="Не удалось сохранить событие.";details.hidden=false}finally{busy=false}
-    },key)}}drawOptions();
+    noteBtn.onclick=()=>{if(busy||receipt)return;const open=noteBox.hidden;if(open)closeContextPanels(controls,noteBox);noteBox.hidden=!open;if(open)noteBox.focus({preventScroll:true})};
+    noteBox.oninput=()=>noteBtn.classList.toggle("has-linked-state",!!noteBox.value.trim());
+    const submit=document.createElement("button");submit.type="button";submit.className="st-primary";submit.textContent="Добавить событие";submit.disabled=true;editor.append(submit);
+    const status=document.createElement("p");status.className="st-day-small";status.setAttribute("role","status");editor.append(status);
+    function reset(){picked.clear();draftStates.clear();draftMood=null;noteBox.value="";noteBtn.classList.remove("has-linked-state");closeContextPanels(controls);drawStates();moodControl.update();receipt=null}
+    function drawOptions(){options.replaceChildren();for(const [key,label,path] of linkedEventCatalog(C.getData()))newEventTile(options,{key,label,path},{selected:picked.has(key)},()=>{if(busy||receipt)return;if(picked.has(key))picked.delete(key);else picked.set(key,{key,label});if(!picked.size)reset();status.textContent="";drawOptions()});details.hidden=!!manager||!picked.size;submit.hidden=!!manager;submit.disabled=busy||!picked.size;submit.textContent=receipt?"Повторить сохранение":picked.size>1?"Добавить события":"Добавить событие";noteBox.disabled=busy||!!receipt}
+    submit.onclick=async()=>{if(busy||!picked.size)return;busy=true;submit.disabled=true;try{if(!receipt)receipt=C.commitObservationDraft({trigger:"event",events:[...picked.values()],states:[...draftStates.values()],mood:draftMood,text:noteBox.value});else C.save();if(!receipt)throw Error("Проверь выбранные события и состояния.");if(C.whenSaved&&!await C.whenSaved()){status.textContent="Запись уже создана в памяти. Повтори сохранение.";return}reset();status.textContent="Сохранено.";refreshEventHistory()}catch(e){status.textContent=e.message||"Не удалось сохранить."}finally{busy=false;drawOptions()}};
+    manage.onclick=()=>{if(busy||receipt)return;if(manager){manager.root.remove();manager=null;manage.setAttribute("aria-expanded","false");manage.innerHTML=dayIcon("M12 5v14 M5 12h14");options.hidden=false;drawOptions();return}options.hidden=true;details.hidden=true;submit.hidden=true;manager=eventCatalogManager(editor);manage.setAttribute("aria-expanded","true");manage.innerHTML=dayIcon("M5 12h14")};
+    drawOptions();b.refreshEventScreen=()=>{refreshEventHistory();if(!manager&&!busy)drawOptions()};
     window.SetkaAIBridgeV1?.mountPending(b,"event",{position:"append",refresh:()=>refreshEventHistory(),seen:true});
     const history=daySection(b,"История событий");function refreshEventHistory(){history.replaceChildren();const h=document.createElement("h3");h.textContent="История событий";history.append(h);const rows=window.SetkaObservationsV1.eventObservations(C.getData()).slice().reverse();
     if(!rows.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Здесь появятся события, отмеченные в любом разделе.";history.append(p)}
@@ -2575,6 +2539,7 @@
     if(!layer||layer.classList.contains("hidden"))return;
     // Do not discard drafts if an account refresh finishes while the user is typing.
     if(title==="Заметки")refreshNotesFeed();
+    else if(title==="События")layer.querySelector("#stBody")?.refreshEventScreen?.();
     else if(title==="Я")showMe();
     else if(title==="Сегодня"){
       // Do not interrupt an active keyboard, dictation or in-flight note save on archive hydration.

@@ -126,11 +126,13 @@ function filterDeletedNotes(notes,deleted){
   function currentPhase(){return activeSession?.phase||"free"}
   function elapsed(){return activeSession?Math.max(0,Date.now()-Date.parse(activeSession.startedAt)):0}
   function stateSnapshot(){try{const s=Setka.getState?.(),rect=app.getBoundingClientRect();return s?{view:s.view,libraryPage:s.libraryPage,patternId:s.patternId,patternVersion:s.patternVersion||1,sourceType:s.sourceType,sourceId:s.sourceId,communityId:s.communityId||null,config:s.config?clone(s.config):null,configKey:s.configKey||null,frame:s.frame!=null&&Number.isFinite(Number(s.frame))?Number(s.frame):null,favoriteId:s.favoriteId||null,viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio||1},registryRevision:window.SetkaPatternRegistryV1?.revision?.()||null,configSchemaVersion:2,rendererVersion:"setka-pattern-contract-2",canvasRect:{left:rect.left,top:rect.top,width:rect.width,height:rect.height}}:null}catch(_){return null}}
-  function recordEvent(type,payload={},sessionScoped=true,batched=false){
+  function recordEvent(type,payload={},sessionScoped=true,batched=false,deferred=false){
     if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__)return null;
     const now=Date.now(),sid=sessionScoped?activeSession?.id||null:null;
     const e={id:id("evt"),type,wallAt:new Date(now).toISOString(),sessionId:sid,phase:currentPhase(),tMs:sid?Math.max(0,now-Date.parse(activeSession.startedAt)):null,payload};
-    data.events.push(e);if(data.events.length>5000){const daily=x=>x.type==="day_mood_v1"||x.type==="day_context_v1"||x.type==="day_context_catalog_v1"||x.type==="day_state_v1";if(data.events.length===5001){const i=data.events.findIndex(x=>!daily(x));data.events.splice(i<0?0:i,1)}else{const keep=new Set(data.events.filter(daily).slice(-5000));let free=5000-keep.size;for(let i=data.events.length-1;i>=0&&free>0;i--)if(!daily(data.events[i])){keep.add(data.events[i]);free--}data.events=data.events.filter(x=>keep.has(x))}}
+    data.events.push(e);
+    if(data.events.length>5000){const daily=x=>/^day_(mood|state|context)_/.test(x.type||"");let excess=data.events.length-5000;data.events=data.events.filter(x=>{if(excess>0&&!daily(x)){excess--;return false}return true})}
+    if(deferred)return e;
     if(batched)scheduleGestureSave();else save();
     window.dispatchEvent(new CustomEvent("setka:standalone-event",{detail:e}));return e;
   }
@@ -236,6 +238,28 @@ function filterDeletedNotes(notes,deleted){
     if(i<0)data.notes.push(n);else if(data.notes[i]!==n){if((Date.parse(data.notes[i].updatedAt)||0)>(Date.parse(n.updatedAt)||0))return false;const previous=data.notes[i];Object.assign(n,{...previous,...n});data.notes[i]=n}
     return true
   }
+  // Drafts are transient UI state, not stored entities. Confirm uses existing observation types.
+  function commitObservationDraft({trigger,events=[],states=[],mood=null,text=""}){
+    if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__||storageState?.resetting)return null;
+    const eventMap=new Map(),stateMap=new Map(),catalog=new Map((window.SetkaStandaloneV34.getLinkedEventCatalog?.()||[]).map(([key,label])=>[key,label]));
+    for(const x of events){if(!catalog.has(x.key))return null;eventMap.set(x.key,{key:x.key,label:catalog.get(x.key)})}
+    for(const x of states){const def=data.symptoms.find(v=>v.id===x.stateId||v.id===x.id);if(!def||def.active===false||!(x.intensity===null||Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10))return null;stateMap.set(def.id,{def,intensity:x.intensity})}
+    if(trigger==="event"&&!eventMap.size||trigger==="state"&&!stateMap.size||!["event","state"].includes(trigger)||!(mood===null||[1,2,3,4,5].includes(mood)))return null;
+    text=String(text||"").trim().slice(0,5000);
+    const now=new Date().toISOString(),offset=localOffset(),day=new Date(Date.parse(now)+offset*60000).toISOString().slice(0,10);
+    const checks=[...stateMap.values()].map(({def,intensity})=>({id:id("check"),symptomId:def.id,phase:"standalone",sessionId:null,intensity,observedAt:now,localOffsetMinutes:offset,updatedAt:now}));
+    const note=text?createNoteRecord({text,observedAt:now,localOffsetMinutes:offset,noteOriginV1:trigger,stateCheckinIds:checks.map(x=>x.id)}):null;
+    const linked=[...eventMap.values()].map(x=>({...x,observedAt:now,localOffsetMinutes:offset})),records=[];
+    if(trigger==="event"){for(const [i,x] of linked.entries())records.push({key:x.key,label:x.label,occurrenceId:id("occurrence"),selected:true,day,observedAt:now,localOffsetMinutes:offset,mood:i===0?mood:null,noteId:note?.id||null,stateCheckinIds:checks.map(x=>x.id)})}
+    else{checks[0].linkedEventsV1=linked;if(mood!==null)checks[0].linkedMoodV1=mood}
+    if(note&&!storeNoteRecord(note))return null;
+    data.checkins.push(...checks);
+    for(const {def,intensity} of stateMap.values())if(intensity!==null){def.lastIntensity=intensity;def.updatedAt=now}
+    const created=records.map(p=>recordEvent("day_context_v1",p,false,false,true));save();
+    for(const e of created)if(e)window.dispatchEvent(new CustomEvent("setka:standalone-event",{detail:e}));
+    window.dispatchEvent(new Event("setka:v34-sync-request"));
+    return {eventIds:records.map(x=>x.occurrenceId),checkIds:checks.map(x=>x.id),noteId:note?.id||null}
+  }
   function noteComposer(){
     const st=stateSnapshot(),replaySnapshot=st?.view==="game"?window.SetkaPatternRegistryV1?.snapshot?.(st):null,
       phase=currentPhase(),req=activeSession?.requestKey||null,elapsedMs=elapsed(),session=activeSession?{id:activeSession.id,type:activeSession.isExploration||activeSession.sessionType==="exploration"?"exploration":"outcome"}:null,visitId=!activeSession&&st?.view==="game"?(window.SetkaStandaloneV34?.patternExposure?.visitId||null):null;
@@ -311,7 +335,7 @@ function filterDeletedNotes(notes,deleted){
   function restore(){if(!activeSession)return;const r=data.sessions.find(x=>x.id===activeSession.id);if(!r){activeSession=null;saveActive();return}Object.assign(r,activeSession);if(activeSession.phase==="measured"&&activeSession.deadlineAt&&Date.now()>=Date.parse(activeSession.deadlineAt)){postSurvey("timer");return}if(activeSession.phase==="feedback"){postSurvey(activeSession.completionReason||"timer");return}if(activeSession.phase==="done_feedback"){showFeedbackResult();return}if(["measured","after_feedback"].includes(activeSession.phase)){lastTick=Date.now();lastInteraction=Date.now();startTicker();updateGameControls()}}
 
   window.SetkaStandaloneV34={
-    getData:()=>data,createNoteRecord,storeNoteRecord,stateObservations,noteUnratedCheckins,moodObservations,mergeStateRecords,mergeNoteDeletions,filterDeletedNotes,getActiveSession:()=>activeSession,persistActiveSession:saveActive,save,clearLocalHistory,ready:localReady,whenSaved:()=>persisting,storageStatus:()=>({...storageState}),recordEvent,stateSnapshot,showToday,showPatterns,showSymptoms,showMe,showNotes,showSessions,screen,hideLayer,setNav,preSurvey,startSession,sessionStateMarkCard,finishSession,showFeedbackResult,updateGameControls,INTENTS,FACES,DURATIONS,fmt,dt,esc,id,localOffset,
+    getData:()=>data,createNoteRecord,storeNoteRecord,commitObservationDraft,stateObservations,noteUnratedCheckins,moodObservations,mergeStateRecords,mergeNoteDeletions,filterDeletedNotes,getActiveSession:()=>activeSession,persistActiveSession:saveActive,save,clearLocalHistory,ready:localReady,whenSaved:()=>persisting,storageStatus:()=>({...storageState}),recordEvent,stateSnapshot,showToday,showPatterns,showSymptoms,showMe,showNotes,showSessions,screen,hideLayer,setNav,preSurvey,startSession,sessionStateMarkCard,finishSession,showFeedbackResult,updateGameControls,INTENTS,FACES,DURATIONS,fmt,dt,esc,id,localOffset,
     addPhysioSample(sample){data.physio=data.physio||{samples:[],sources:[]};data.physio.samples.push(sample);if(data.physio.samples.length>10000)data.physio.samples.splice(0,data.physio.samples.length-10000);save()},
     setPublicCommunity(items){window.SetkaStandaloneV34.publicCommunity=Array.isArray(items)?items:[]},publicCommunity:[]
   };
