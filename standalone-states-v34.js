@@ -242,7 +242,7 @@
 
     const actions=document.createElement("div");actions.className="st34-state-actions";actions.innerHTML='<button type="button" class="st34-details-btn">История и статистика ›</button>';card.appendChild(actions);
     const iconEdit=document.createElement("button");iconEdit.type="button";iconEdit.textContent="Значок";actions.append(iconEdit);
-    const iconPanel=document.createElement("div");iconPanel.hidden=true;card.append(iconPanel);iconEdit.onclick=()=>{iconPanel.hidden=!iconPanel.hidden;if(iconPanel.hidden)return;iconPanel.replaceChildren();C.mountEntityIconPicker?.(iconPanel,s.iconIdV1,id=>{s.iconIdV1=id;s.updatedAt=new Date(Math.max(Date.now(),(Date.parse(s.updatedAt)||0)+1)).toISOString();C.save();requestStateSync();const path=C.entityIconPath?.(id);if(path)head.querySelector(".st34-state-ico path")?.setAttribute("d",path)})};
+    const iconPanel=document.createElement("div");iconPanel.hidden=true;card.append(iconPanel);iconEdit.onclick=()=>{iconPanel.hidden=!iconPanel.hidden;if(iconPanel.hidden)return;iconPanel.replaceChildren();C.mountEntityIconPicker?.(iconPanel,s.iconIdV1,id=>{s.iconIdV1=id;s.updatedAt=new Date(Math.max(Date.now(),(Date.parse(s.updatedAt)||0)+1)).toISOString();C.save();requestStateSync();const path=C.entityIconPath?.(id);if(path)head.querySelector(".st34-state-ico path")?.setAttribute("d",path);card.closest("#stBody")?.refreshQuickStateGrid?.()})};
     // All new marks are made in the shared quick-entry grid above.
     const linked=linkedNotesFor(data(),s.id);
 
@@ -254,7 +254,7 @@
     for(const [label,value] of [["Отметок",history.length],["С оценкой",rated.length],["Средняя интенсивность",rated.length?(rated.reduce((a,x)=>a+x.intensity,0)/rated.length).toFixed(1):"—"]]){const item=document.createElement("div"),v=document.createElement("b"),l=document.createElement("small");v.textContent=String(value);l.textContent=label;item.append(v,l);metrics.append(item)}details.append(metrics);
     if(pts.length)details.appendChild(drawGraph(pts));
     const timeline=document.createElement("div");timeline.className="st-state-history-timeline";const title=document.createElement("b");title.textContent="История отметок";timeline.append(title);
-    for(const x of history.slice(0,40)){const row=document.createElement("div"),date=document.createElement("span"),value=document.createElement("span");date.textContent=x.timeScopeV1==="day"?(x.observationDayV1||dt(x.observedAt))+" · за день":dt(x.observedAt);value.textContent=Number.isInteger(x.intensity)?x.intensity+"/10":"Без оценки";row.append(date,value);timeline.append(row)}
+    let shown=0;function appendHistory(){for(const x of history.slice(shown,shown+40)){const row=document.createElement("div"),date=document.createElement("span"),value=document.createElement("span");date.textContent=x.timeScopeV1==="day"?(x.observationDayV1||dt(x.observedAt))+" · за день":dt(x.observedAt);value.textContent=Number.isInteger(x.intensity)?x.intensity+"/10":"Без оценки";row.append(date,value);timeline.append(row)}shown=Math.min(history.length,shown+40);if(shown<history.length){const more=document.createElement("button");more.type="button";more.className="st-secondary";more.textContent="Показать ещё";more.onclick=()=>{more.remove();appendHistory()};timeline.append(more)}}appendHistory();
     if(!history.length){const p=document.createElement("small");p.textContent="В этом периоде отметок пока нет.";timeline.append(p)}
     details.append(timeline);
     if(linked.length)linkedNoteBlock(details,linked);
@@ -322,7 +322,7 @@
     }
     plus.onclick=()=>{managing=!managing;openId=null;plus.textContent=managing?"−":"+";plus.setAttribute("aria-expanded",String(managing));manager.hidden=!managing;card.classList.toggle("st-day-dashboard-editing",managing);context.hidden=managing||!activeId;drawGrid();drawManager()};
     drawGrid();window.SetkaAIBridgeV1?.mountPending(b,"mood",{key:"page-mood",seen:true,position:"append"});window.SetkaAIBridgeV1?.mountPending(b,"state",{refresh:()=>{drawGrid();redrawHistory()},seen:true,position:"append"});b.append(history);redrawHistory();renderCloudStatus(b);
-    b.refreshStateScreen=()=>{if(!activeId&&!managing&&!openId){drawGrid();redrawHistory()}};
+    b.refreshQuickStateGrid=()=>drawGrid();b.refreshStateScreen=()=>{if(!activeId&&!managing&&!openId){drawGrid();redrawHistory()}};
   }
 
   C.addPersonalState=addState;C.personalStatePresets=PRESETS.slice();C.personalStateArt=stateArt;
