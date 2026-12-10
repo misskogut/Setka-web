@@ -62,7 +62,7 @@ function researchExport(s,entries,perms,coverage,allEntries){
  const available=refs=>refs.every(r=>present.get(r.ref)===r.revision);
  const classify=r=>!state.reviewed[r.ref]?"new":state.reviewed[r.ref].revision===r.revision?"historical":"changed";
  const fresh=entries.filter(r=>classify(r)!=="historical").map(r=>({...r,context_status:classify(r)})),history=entries.filter(r=>classify(r)==="historical");
- if(!perms.shareContext)return {fresh_context:[],historical_context:[],article_registry:[],research_memory:[],review_history:[],context_changes:[],coverage:{...coverage,exported_count:0},exchange_state:{last_import:null,reviewed_count:0}};
+ if(!perms.shareContext)return {fresh_context:[],historical_context:[],article_registry:[],research_memory:[],review_history:[],context_changes:[],coverage:{period:coverage.period,completeness:"not_shared",exported_count:0},exchange_state:{last_import:null,reviewed_count:0}};
  const registry=(s.articles||[]).filter(a=>!a.synthetic).map(a=>{
   const m=a.research;
   if(!m)return {id:a.id,status:"legacy_without_research_metadata",title:coverage.period==="all"?a.title:null};
@@ -70,7 +70,8 @@ function researchExport(s,entries,perms,coverage,allEntries){
   return {id:a.id,title:a.title,created_at:a.createdAt,author:a.author,status:"current",...m}
  });
  const memory=(state.memory||[]).filter(m=>available(m.refs)).map(m=>({id:m.id,kind:m.kind,text:m.text,refs:m.refs,created_at:m.createdAt,article_id:m.articleId??null}));
- const review=(s.proposals||[]).filter(p=>!p.synthetic&&(coverage.period==="all"||(p.date&&p.date>=coverage.from&&p.date<=coverage.to))).map(p=>({id:p.id,kind:p.kind,text:p.text,date:p.date,time:p.time,decision:p.decision||"pending",canonical_id:p.canonicalId||p.noteId||null,context:p.context??null,intensity:p.intensity??null,mood_value:p.moodValue??null}));
+ const currentIds=new Set(entries.flatMap(e=>[e.id,e.source_id].filter(Boolean).map(String)));
+ const review=(s.proposals||[]).filter(p=>!p.synthetic&&(coverage.period==="all"||(p.date&&p.date>=coverage.from&&p.date<=coverage.to))).map(p=>{const id=p.canonicalId||p.noteId||null;if(p.decision==="approved")return {id:p.id,kind:p.kind,decision:"approved",status:id&&currentIds.has(String(id))?"source_in_current_context":"source_unavailable_or_outside_export",canonical_id:id&&currentIds.has(String(id))?id:null};return {id:p.id,kind:p.kind,text:p.text,date:p.date,time:p.time,decision:p.decision||"pending",canonical_id:id,context:p.context??null,intensity:p.intensity??null,mood_value:p.moodValue??null}});
  const changes=entries.filter(r=>classify(r)==="changed").map(r=>({ref:r.ref,revision:r.revision,previous_revision:state.reviewed[r.ref].revision,status:"changed"}));
  if(coverage.period==="all")for(const [ref,old] of Object.entries(state.reviewed))if(!all.has(ref))changes.push({ref,previous_revision:old.revision,status:"not_in_current_available_context",note:"Может быть удалена, скрыта или недоступна; не считай это доказанным удалением."});
  return {fresh_context:fresh,historical_context:history,article_registry:registry,research_memory:memory,review_history:review,context_changes:changes,coverage:{...coverage,exported_count:entries.length,available_count:allEntries.length,not_exported_count:allEntries.length-entries.length},exchange_state:{last_import:state.lastImport,reviewed_count:history.length}};
@@ -103,9 +104,10 @@ function parseReply(raw,requests){
  if(repeated&&((req.batches||[]).includes(batchId)))throw Error("Этот пакет уже добавлен.");
  if(repeated&&(req.batches||[]).length>=1000)throw Error("Сформируй новый файл задания.");
  const replyId=repeated?req.id+":"+batchId:req.id;
- const a=x.article??null;if(a&&(typeof a.title!=="string"||typeof a.body!=="string"||!a.title.trim()||a.title.length>300||!a.body.trim()||a.body.length>20000))throw Error("Не удалось прочитать статью.");
+ const a=x.article??null;if(req.researchSchema===RESEARCH_SCHEMA&&a!==null&&!plain(a))throw Error("Некорректная статья.");if(a&&(typeof a.title!=="string"||typeof a.body!=="string"||!a.title.trim()||a.title.length>300||!a.body.trim()||a.body.length>20000))throw Error("Не удалось прочитать статью.");
  const research=cleanResearch(x,req,a);
  const arr=x.proposals??[];if(!Array.isArray(arr)||arr.length>100||(!a&&!arr.length&&!research.memory.length&&x.status!=="no_material"))throw Error("Некорректные предложения.");
+ if(req.researchSchema===RESEARCH_SCHEMA&&(!["ok","no_material"].includes(x.status)||(x.status==="no_material"&&(a||arr.length||research.memory.length))))throw Error("Статус ответа не соответствует содержимому.");
  const proposals=arr.map((p,i)=>{if(!p||!["note","event","state","mood"].includes(p.kind)||typeof p.text!=="string"||!p.text.trim()||p.text.length>(p.kind==="note"?5000:100))throw Error("Проверь предложение "+(i+1));return {id:replyId+":"+i,kind:p.kind,text:p.text.trim(),date:validDate(p.date)?p.date:null,time:validDate(p.date)&&validTime(p.time)?p.time:null,intensity:p.kind==="state"&&Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,moodValue:p.kind==="mood"&&[1,2,3,4,5].includes(p.mood_value)?p.mood_value:null,context:p.kind==="note"?noteContext(p.context):null,decision:null,author:req.author,requestRetrospective:req.permissions?.retrospective??null,receivedAt:new Date().toISOString()}});
  return {request:req,batchId,reviewed:research.reviewed,memory:research.memory,article:a?{id:replyId,title:a.title.trim(),body:a.body.trim(),author:req.author,createdAt:new Date().toISOString(),read:false,research:research.meta}:null,proposals};
 }
