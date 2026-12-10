@@ -267,7 +267,9 @@ function checkState(name,id,allowed){
 }
 function validateApprovedContext(ctx,approvedNew){
  if(!ctx)return null;
- return {...ctx,states:ctx.states.map(x=>({...x,...checkState(x.name,x.state_id,approvedNew.has(norm(x.name)))})),events:ctx.events.map(x=>resolveEvent(x.label,x.key))};
+ const states=ctx.states.map(x=>({...x,...checkState(x.name,x.state_id,approvedNew.has(norm(x.name)))}));
+ const events=ctx.events.map(x=>resolveEvent(x.label,x.key));
+ return {...ctx,states:[...new Map(states.map(x=>[x.state_id||norm(x.name),x])).values()],events:[...new Map(events.map(x=>[x.key,x])).values()]};
 }
 function attachContext(n,context,origin){
  if(!context)return;
@@ -321,6 +323,7 @@ async function approve(p,editor,dateField,timeField,moodField,intensityField,con
   if(!r.synthetic){
    await C.ready;if(locked)throw Error("Кабинет меняется.");
    const current=permissions();if(!current?.receiveContent||(day<localDate()&&!current.retrospective))throw Error("Разрешение отключено.");
+   if(r.kind==="note")r.context=validateApprovedContext(r.context,approvedNew);
    const result=canonicalInsert(r,value,f,mood,intensity);
    C.save();if(C.whenSaved&&!await C.whenSaved())throw Error("Сохранение не подтверждено. Повтори.");
    if(locked)throw Error("Кабинет меняется.");
