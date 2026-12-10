@@ -536,6 +536,50 @@
     .st-note-editor-inline .st-row>.st-primary{width:100%;min-height:44px}
     .st-notes-feed-heading{font-size:15px;font-weight:550;margin:4px 0 8px;color:rgba(255,255,255,.78)}
     .st-notes-list{min-width:0}
+    .st-archive-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0}
+    .st-archive-heading h3{margin:0!important;font-size:15px}
+    .st-archive-controls{display:flex;gap:6px;flex:none}
+    .st-archive-icon{display:grid;place-items:center;width:34px;height:34px;border:1px solid #444;border-radius:11px;background:#101010;color:#bbb;padding:0;touch-action:manipulation;font:inherit}
+    .st-archive-icon[aria-pressed="true"]{border-color:#aaa;color:#fff;background:#242424}
+    .st-archive-icon svg{width:19px;height:19px;display:block}
+    .st-archive-calendar{margin:8px 0 14px;padding:10px 0;color:#ddd;touch-action:pan-y}
+    .st-archive-calendar[hidden]{display:none!important}
+    .st-archive-month{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:10px}
+    .st-archive-month b{font-size:14px;text-transform:capitalize}
+    .st-archive-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+    .st-archive-weekday{text-align:center;color:#888;font-size:10px;padding:4px 0}
+    .st-archive-date{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:40px;min-width:0;border:1px solid transparent;border-radius:10px;background:transparent;color:#777;font:inherit;font-size:13px;padding:3px 0}
+    .st-archive-date.has-marks{color:#eee}
+    .st-archive-date[aria-current="date"]{border-color:#555}
+    .st-archive-date[aria-pressed="true"]{background:#242424;border-color:#aaa;color:#fff}
+    .st-archive-dots{display:flex;align-items:center;justify-content:center;gap:2px;min-height:7px;max-width:100%}
+    .st-archive-dots i{width:4px;height:4px;border-radius:50%;flex:none}
+    .st-archive-dots small{font-size:8px;line-height:8px}
+    .st-archive-selected{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:9px;font-size:12px;color:#ccc}
+    .st-archive-today{width:auto;padding:0 10px}
+    .st-notes-list[data-columns="2"],.st-notes-list[data-columns="4"]{display:grid;gap:7px;align-items:stretch;grid-template-columns:repeat(var(--archive-cols),minmax(0,1fr))}
+    .st-notes-list[data-columns]>.st-empty,.st-notes-list[data-columns]>.st-secondary,.st-notes-list[data-columns]>.st-archive-expanded{grid-column:1/-1}
+    .st-archive-note-tile{display:flex;flex-direction:column;gap:5px;min-width:0;margin:0;padding:8px;border:1px solid var(--note-accent,#555);border-radius:14px;background:#090909;overflow-wrap:anywhere}
+    .st-archive-note-tile .st-archive-open{display:flex;flex-direction:column;gap:6px;width:100%;min-width:0;text-align:left;padding:0;border:0;background:transparent;color:#eee;font:inherit;cursor:pointer}
+    .st-archive-note-meta{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:10px;color:#aaa}
+    .st-archive-note-tile .st-note-mood{width:25px;height:25px}
+    .st-archive-note-excerpt{font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+    .st-archive-note-tile .st-note-mark-groups{gap:4px;margin-top:3px;justify-content:flex-start}
+    .st-archive-note-tile .st-note-mark-group{gap:3px;justify-content:flex-start}
+    .st-archive-note-tile .st-note-mark{width:25px;height:25px;border-radius:8px}
+    .st-archive-note-tile .st-note-mark svg{width:12px;height:12px}
+    .st-archive-note-tile .st-note-mark small{font-size:8px;line-height:8px}
+    .st-archive-note-tile .st-note-mark span{font-size:12px!important}
+    .st-notes-list[data-columns="4"] .st-archive-note-tile{padding:5px;gap:4px;border-radius:10px}
+    .st-notes-list[data-columns="4"] .st-archive-note-meta{font-size:9px;gap:2px}
+    .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-mood{width:21px;height:21px}
+    .st-notes-list[data-columns="4"] .st-archive-note-excerpt{font-size:10px;-webkit-line-clamp:3}
+    .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-mark{width:20px;height:20px;border-radius:6px}
+    .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-mark svg{width:10px;height:10px}
+    .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-mark small{font-size:7px;line-height:7px}
+    .st-archive-expanded>.st-secondary{height:32px;font-size:12px;margin:0}
+    .st-archive-expanded>.st34-note-card{margin:6px 0}
+
     .st34-note-meta{font-size:11px;line-height:1.45;color:rgba(255,255,255,.42);margin-bottom:14px}
     .st34-note-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
     .st34-note-date{font-size:11px;line-height:1.45;color:rgba(255,255,255,.52);min-width:0;overflow-wrap:anywhere}
@@ -2220,6 +2264,45 @@
   function chronologicalNotes(rows){
     const time=n=>{const value=Date.parse(n.observedAt||n.createdAt||"");return Number.isFinite(value)?value:-Infinity};
     return (Array.isArray(rows)?rows:[]).filter(n=>n&&typeof n==="object").map((n,i)=>({n,i})).sort((a,b)=>time(b.n)-time(a.n)||b.i-a.i).map(x=>x.n);
+  }
+
+
+  // Shared read-only archive controls; never persist or duplicate observations.
+  const archiveViews=new Map();
+  let archiveScale=1,archiveExpanded=null;
+  try{const n=Number(localStorage.getItem("setka:notes-archive-scale"));if([1,2,4].includes(n))archiveScale=n}catch(_){}
+  function archiveView(key){if(!archiveViews.has(key)){const today=dayKey(new Date());archiveViews.set(key,{calendar:false,day:today,month:today.slice(0,7)})}return archiveViews.get(key)}
+  const archiveDate=x=>observationDayOf(x)||localDay(x.createdAt,x.localOffsetMinutes);
+  function archiveMonthCells(month){const [y,m]=month.split("-").map(Number);return {lead:(new Date(y,m-1,1,12).getDay()+6)%7,days:Array.from({length:new Date(y,m,0,12).getDate()},(_,i)=>dayKey(new Date(y,m-1,i+1,12)))}}
+  function archiveShiftMonth(v,delta){const [y,m]=v.month.split("-").map(Number);v.month=dayKey(new Date(y,m-1+delta,1,12)).slice(0,7);const days=archiveMonthCells(v.month).days;v.day=days[Math.min(days.length,Number(v.day.slice(-2)))-1]||days[0]}
+  function archiveButton(label,html,fn){const b=document.createElement("button");b.type="button";b.className="st-archive-icon";b.setAttribute("aria-label",label);b.title=label;b.innerHTML=html;b.onclick=fn;return b}
+  function scaleIcon(n){let cells="";if(n===1){for(let i=0;i<3;i++)cells+='<rect x="2" y="'+(3+7*i)+'" width="20" height="4" rx="1"/>'}else{const w=20/n;for(let i=0;i<n*n;i++)cells+='<rect x="'+(2+i%n*w)+'" y="'+(2+Math.floor(i/n)*w)+'" width="'+(w-2)+'" height="'+(w-2)+'" rx=".6"/>'}return '<svg viewBox="0 0 24 24" fill="currentColor">'+cells+'</svg>'}
+  function notesHistoryBusy(){return !!(document.querySelector("#stNotesFeed .st34-note-edit,#stNotesFeed .st34-note-state-picker.open,#stNotesFeed .st-note-mood-picker:not([hidden])")||document.getElementById("st34NoteDeleteConfirm"))}
+  function mountArchiveControls(parent,key,titleText,refresh){
+    const v=archiveView(key),root=document.createElement("div"),head=document.createElement("div"),h=document.createElement("h3"),tools=document.createElement("div");
+    head.className="st-archive-heading";tools.className="st-archive-controls";h.textContent=titleText;head.append(h,tools);root.append(head);parent.append(root);
+    const change=fn=>{if(key==="notes"&&notesHistoryBusy())return;fn();if(key==="notes")archiveExpanded=null;refresh()};
+    let scale=null;if(key==="notes"){scale=archiveButton("Вид заметок",scaleIcon(archiveScale),()=>change(()=>{archiveScale=archiveScale===1?2:archiveScale===2?4:1;try{localStorage.setItem("setka:notes-archive-scale",String(archiveScale))}catch(_){}}));tools.append(scale)}
+    const cal=archiveButton("Календарь",dayIcon("M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14"),()=>change(()=>{v.calendar=!v.calendar}));tools.append(cal);
+    const panel=document.createElement("div");panel.className="st-archive-calendar";root.append(panel);
+    let touch=null;panel.addEventListener("touchstart",e=>{const t=e.touches[0];touch=t?{x:t.clientX,y:t.clientY}:null},{passive:true});panel.addEventListener("touchcancel",()=>{touch=null});panel.addEventListener("touchend",e=>{const a=touch,t=e.changedTouches[0];touch=null;if(!a||!t)return;const dx=t.clientX-a.x,dy=t.clientY-a.y;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)change(()=>archiveShiftMonth(v,dx<0?1:-1))},{passive:true});
+    root.render=(rows,colorOf=()=>"#aaa")=>{
+      if(scale){scale.innerHTML=scaleIcon(archiveScale);scale.setAttribute("aria-label","Вид заметок: "+(archiveScale===1?"лента":archiveScale+" в ряд")+". Переключить");scale.title=scale.getAttribute("aria-label")}
+      cal.setAttribute("aria-pressed",String(v.calendar));cal.setAttribute("aria-label",v.calendar?"Закрыть календарь":"Открыть календарь");panel.hidden=!v.calendar;if(!v.calendar)return rows;
+      panel.replaceChildren();const month=document.createElement("div");month.className="st-archive-month";const title=document.createElement("b");title.textContent=dayDate(v.month+"-01").toLocaleDateString("ru-RU",{month:"long",year:"numeric"});month.append(archiveButton("Предыдущий месяц","‹",()=>change(()=>archiveShiftMonth(v,-1))),title,archiveButton("Следующий месяц","›",()=>change(()=>archiveShiftMonth(v,1))));panel.append(month);
+      const grid=document.createElement("div");grid.className="st-archive-days";for(const name of ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"]){const w=document.createElement("span");w.className="st-archive-weekday";w.textContent=name;grid.append(w)}
+      const {lead,days}=archiveMonthCells(v.month),byDay=new Map();for(const row of rows){const d=archiveDate(row);if(!d?.startsWith(v.month+"-"))continue;if(!byDay.has(d))byDay.set(d,[]);byDay.get(d).push(row)}
+      for(let i=0;i<lead;i++)grid.append(document.createElement("span"));
+      const today=dayKey(new Date());for(const d of days){const hits=byDay.get(d)||[],b=document.createElement("button");b.type="button";b.className="st-archive-date"+(hits.length?" has-marks":"");b.setAttribute("aria-pressed",String(d===v.day));if(d===today)b.setAttribute("aria-current","date");b.setAttribute("aria-label",dayDate(d).toLocaleDateString("ru-RU")+", записей: "+hits.length);const n=document.createElement("span");n.textContent=String(Number(d.slice(-2)));const dots=document.createElement("span");dots.className="st-archive-dots";for(const x of hits.slice(0,4)){const i=document.createElement("i");i.style.background=colorOf(x)||"#aaa";dots.append(i)}if(hits.length>4){const extra=document.createElement("small");extra.textContent="+"+(hits.length-4);dots.append(extra)}b.append(n,dots);b.onclick=()=>change(()=>{v.day=d});grid.append(b)}panel.append(grid);
+      const footer=document.createElement("div");footer.className="st-archive-selected";const selected=document.createElement("b");selected.textContent=dayDate(v.day).toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+(byDay.get(v.day)?.length||0);const now=archiveButton("Сегодня","Сегодня",()=>change(()=>{v.day=today;v.month=today.slice(0,7)}));now.classList.add("st-archive-today");footer.append(selected,now);panel.append(footer);return byDay.get(v.day)||[];
+    };return root;
+  }
+  C.mountArchiveControls=mountArchiveControls;C.archiveView=archiveView;C.archiveStateColor=x=>{const ctx=stateHistoryContext(x);return ctx.displayMood==null?"#aaa":ctx.color};
+  function archiveNoteMood(n){return noteMood(n)??observationPeriod(dayRows(C.getData()).get(archiveDate(n)),n,"note",false)?.payload.value??null}
+  function archiveNoteColor(n){const mood=archiveNoteMood(n);return mood==null?"#aaa":dayMoodColor(mood)}
+  function renderArchiveNoteTile(parent,n){
+    const card=document.createElement("article");card.className="st-archive-note-tile";card.dataset.noteId=String(n.id);const mood=archiveNoteMood(n),color=mood==null?"#555":dayMoodColor(mood);card.style.setProperty("--note-accent",color);card.style.setProperty("--note-icon",mood==null?"#bbb":color);
+    const open=document.createElement("button");open.type="button";open.className="st-archive-open";open.setAttribute("aria-label","Открыть заметку: "+String(n.text||"").slice(0,100));const meta=document.createElement("div");meta.className="st-archive-note-meta";if(mood!==null){const face=document.createElement("span");face.className="st-note-mood";contextMoodArt(face,mood,false);meta.append(face)}const time=document.createElement("time"),day=archiveDate(n);time.textContent=day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}):"";meta.append(time);const text=document.createElement("span");text.className="st-archive-note-excerpt";text.textContent=n.text||"";open.append(meta,text);open.onclick=()=>{if(notesHistoryBusy())return;archiveExpanded=String(n.id);refreshNotesFeed();document.querySelector("#stNotesFeed .st-archive-expanded")?.scrollIntoView({block:"nearest"})};card.append(open);renderNoteMarks(card,n);parent.append(card);
   }
 
   // Refresh just the timeline, never the editor or its in-flight save.
