@@ -468,6 +468,12 @@
     .st-event-catalog-manager{display:grid;gap:10px}.st-event-catalog-manager h4{font-size:13px;margin:6px 0;color:#aaa}.st-event-management-tile{position:relative;min-width:0}.st-event-tile-main{width:100%;min-height:78px;border:1px solid #35353a;background:#1b1b20;color:#eee;border-radius:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:13px 4px 5px;font-size:12px;overflow-wrap:anywhere}.st-event-tile-main svg{width:23px;height:23px}.st-event-tile-visibility{position:absolute;right:2px;top:2px;width:25px;height:25px;min-height:0!important;display:grid;place-items:center;border:1px solid #555;border-radius:50%;background:#252525;color:#eee;padding:0}
     .st-event-category-form{display:grid;gap:10px}.st-event-icon-preview{display:grid;place-items:center;margin:auto;width:64px;height:64px;border-radius:17px;border:1px solid #444}.st-event-icon-preview svg{width:32px;height:32px}.st-entity-icon-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.st-entity-icon-grid button{aspect-ratio:1;min-width:0;min-height:34px;padding:4px;display:grid;place-items:center;background:#222228;color:#ddd;border:1px solid #37373a;border-radius:12px}.st-entity-icon-grid button[aria-pressed=true]{background:#eee;color:#111}.st-entity-icon-grid svg{width:23px;height:23px}.st-event-dashboard-check{display:flex;gap:8px;align-items:center;font-size:13px}.st-event-dashboard-check input{width:18px;height:18px;accent-color:white}.st-event-history-title{display:flex;align-items:center;gap:8px}.st-event-history-title svg{width:20px;height:20px}
 
+    .st-observation-history-card .st-observation-history-primary{display:flex;gap:9px;align-items:center;min-width:0;margin:7px 0}
+    .st-observation-history-primary .st-note-mark{flex:0 0 36px;width:36px;height:36px;cursor:default}.st-observation-history-primary b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;font-weight:600}
+    .st-observation-history-score{font-size:12px;color:var(--note-icon,#aaa);white-space:nowrap}
+    .st-observation-history-content[hidden],.st-observation-history-card button[hidden]{display:none!important}
+    .st-observation-history-edit{display:grid;gap:10px}.st-observation-history-edit label{display:grid;gap:6px;font-size:12px;color:#aaa}.st-observation-history-edit select{width:100%;min-height:42px;color:#eee;background:#141414;border:1px solid #444;border-radius:14px;padding:8px}.st-observation-history-edit small{color:#999;font-size:11px}
+    .st-observation-history-card .st34-note-text{margin:7px 0}
     .st-event-history-row{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12)}
     .st-event-history-row small{display:block;color:#aaa;margin:4px 0}
     .st34-note-card{position:relative;border:1px solid rgba(255,255,255,.16);border-radius:24px;background:#090909;padding:17px;margin:12px 0;overflow:hidden}
@@ -559,13 +565,119 @@
     Setka.openConfig?.(clone(replay.config),{type:"memory",id:n.id,patternId:replay.pid,patternVersion:n.replaySnapshot?.patternVersion||n.patternVersion,schemaVersion:n.replaySnapshot?.schemaVersion,communityId:n.communityId||null,noteId:n.id,frame:replay.frame});
   }
 
-  function noteActions(card,head,n){
-    if(!n?.id)return;
+  function historyActions(header,noun){
     const controls=document.createElement("div");controls.className="st34-note-actions";
     const btn=(label,path)=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-label",label);b.title=label;b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+path+'</svg>';controls.appendChild(b);return b};
-    const pencil=btn("Редактировать заметку",'<path d="m15 5 4 4M4 20l4-.8L20 7a2.8 2.8 0 0 0-4-4L4.8 15.8 4 20Z"/>');
-    const trash=btn("Удалить заметку",'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>');
-    card.querySelector(".st34-note-header").appendChild(controls);
+    const pencil=btn("Редактировать "+noun,'<path d="m15 5 4 4M4 20l4-.8L20 7a2.8 2.8 0 0 0-4-4L4.8 15.8 4 20Z"/>');
+    const trash=btn("Удалить "+noun,'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>');
+    header.appendChild(controls);return {controls,pencil,trash};
+  }
+  function historyFrame(parent,{kind,at,day,dateOnly=false,mood=null,color=null,ai=null,title,path,intensity=null}){
+    const card=document.createElement("article");card.className="st34-note-card st-note-context st-observation-history-card";card.dataset.kind=kind;
+    const accent=color||(mood==null?"#555":dayMoodColor(mood));card.style.setProperty("--note-accent",accent);card.style.setProperty("--note-icon",accent);
+    const header=document.createElement("div");header.className="st34-note-header";card.append(header);
+    if(mood!=null){const face=document.createElement("span");face.className="st-note-mood st-note-header-mood";contextMoodArt(face,mood,true);header.append(face)}
+    const time=document.createElement("time");time.className="st34-note-date";time.dateTime=dateOnly&&day?day:at||"";time.textContent=dateOnly&&day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}):dt(at);header.append(time);
+    if(ai?.kind==="personal_ai")header.append(aiNoteBadge(ai.author));
+    const actions=historyActions(header,kind==="event"?"событие":"отметку состояния");
+    const content=document.createElement("div");content.className="st-observation-history-content";card.append(content);
+    const main=document.createElement("div");main.className="st-observation-history-primary";
+    const symbol=document.createElement("span");symbol.className="st-note-mark"+(kind==="event"?" event":"");symbol.innerHTML=dayIcon(path);main.append(symbol);
+    const name=document.createElement("b");name.textContent=title;main.append(name);
+    if(kind==="state"){const value=document.createElement("span");value.className="st-observation-history-score";value.textContent=Number.isInteger(intensity)?intensity+"/10":"Без оценки";main.append(value)}
+    content.append(main);parent.append(card);return {card,content,main,...actions}
+  }
+  function historyContext(content,{notes=[],states=[],events=[]}={}){
+    for(const n of notes){if(!n?.text)continue;const text=document.createElement("p");text.className="st34-note-text";text.textContent=n.text;content.append(text)}
+    renderContextMarks(content,{states,events})
+  }
+  function historyEditor(frame,build){
+    frame.pencil.onclick=()=>{if(frame.card.querySelector(".st-observation-history-edit"))return;const form=document.createElement("form");form.className="st-observation-history-edit";frame.content.hidden=true;frame.controls.hidden=true;frame.card.append(form);
+      const close=()=>{form.remove();frame.content.hidden=false;frame.controls.hidden=false};build(form,close)
+    };
+  }
+  function historyEditActions(form,close,save){const actions=document.createElement("div");actions.className="st-row";const cancel=document.createElement("button"),done=document.createElement("button");cancel.type="button";cancel.className="st-secondary";cancel.textContent="Отмена";cancel.onclick=close;done.type="submit";done.className="st-primary";done.textContent="Сохранить";actions.append(cancel,done);form.append(actions);form.onsubmit=async e=>{e.preventDefault();if(done.disabled)return;done.disabled=true;try{if(await save()!==false)close()}catch(e){C.inlineStatus(form,e.message||"Не удалось сохранить.","error")}finally{done.disabled=false}}}
+  async function saveHistoryChange(root){C.save();if(C.whenSaved&&!await C.whenSaved()){C.inlineStatus(root,"Не удалось подтвердить сохранение на устройстве.","error");return false}window.dispatchEvent(new Event("setka:v34-sync-request"));return true}
+  function historyDelete(frame,noun,mutate,refresh){frame.trash.onclick=async()=>{if(!await C.noteDeleteConfirm(frame.card,{title:"Удалить "+noun+"?",body:"Удалится только эта отметка. Другие связанные записи останутся в истории.",accept:"Удалить"}))return;if(!frame.card.isConnected)return;if(mutate()===false){C.inlineStatus(frame.card,"Эту отметку нельзя изменить здесь.","error");return}if(await saveHistoryChange(frame.card))refresh()}}
+  function stateRefs(ids,d=C.getData()){const set=new Set(ids||[]);return C.stateObservations(d).filter(x=>set.has(x.id)).map(x=>({id:x.symptomId,name:d.symptoms.find(s=>s.id===x.symptomId)?.name||x.label||"Состояние",intensity:x.intensity}))}
+  function noteForState(x,d=C.getData()){return d.notes.filter(n=>n.id===x.noteId||(n.stateCheckinIds||[]).includes(x.id))}
+  function eventContext(e,d=C.getData()){
+    const note=e.source==="note"?d.notes.find(n=>n.id===e.sourceId):e.noteId?d.notes.find(n=>n.id===e.noteId):null;
+    const check=e.source==="state"?C.stateObservations(d).find(x=>x.id===e.sourceId):null;
+    const notes=note?[note]:check?noteForState(check,d):[];
+    const states=note?noteMarks(note).states:check?stateRefs([check.id],d):stateRefs(e.stateCheckinIds,d);
+    const mood=e.source==="event"?e.mood:note?noteMood(note):check?.linkedMoodV1??null;
+    const day=observationDayOf(e),period=observationPeriod(dayRows(d).get(day),e,"event");
+    return {notes,states,mood:mood??null,color:mood!=null?dayMoodColor(mood):period?dayMoodColor(period.payload.value):"#555",owner:note||check,ai:e.aiOriginV1||note?.aiOriginV1||check?.aiOriginV1};
+  }
+  function isLockedNote(n){return !!(n?.publicPublished||["pending","published"].includes(n?.publicModerationStatus))}
+  function writePrimaryEvent(e,patch){
+    const d=C.getData(),old=(d.events||[]).filter(x=>x.type==="day_context_v1"&&x.payload?.occurrenceId===e.id).sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt)).at(-1);
+    if(e.source==="day"){
+      const source=d.events.find(x=>x.id===e.id);if(!source)return false;
+      C.recordEvent("day_context_v1",{...source.payload,selected:false,replacesEventId:e.id},false);
+      if(patch.selected===false)return true;
+      return !!C.recordEvent("day_context_v1",{...source.payload,key:e.key,label:e.label,occurrenceId:e.id,quick:true,selected:true,observedAt:e.observedAt,...patch},false)
+    }
+    if(!old)return false;return !!C.recordEvent("day_context_v1",{...old.payload,...patch,occurrenceId:e.id},false)
+  }
+  function updateEventLink(e,choice){
+    const d=C.getData(),owner=e.source==="note"?d.notes.find(x=>x.id===e.sourceId):d.checkins.find(x=>x.id===e.sourceId);
+    if(!owner||isLockedNote(owner))return false;
+    const old=(owner.linkedEventsV1||[]).find(x=>x.key===e.key);if(!old)return false;
+    if(choice&&choice.key!==e.key&&(owner.linkedEventsV1||[]).some(x=>x.key===choice.key))return false;
+    owner.linkedEventsV1=(owner.linkedEventsV1||[]).flatMap(x=>x.key===e.key?(choice?[{...x,key:choice.key,label:choice.label}]:[]):[x]);owner.updatedAt=new Date(Math.max(Date.now(),(Date.parse(owner.updatedAt)||0)+1)).toISOString();return true
+  }
+  function renderEventHistoryCard(parent,e,refresh){
+    const info=eventDisplay(e.key,e.label),ctx=eventContext(e);
+    const frame=historyFrame(parent,{kind:"event",at:e.observedAt,day:observationDayOf(e),dateOnly:scopeOf(e)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.mood,color:ctx.color,ai:ctx.ai,title:info.label,path:info.path});
+    historyContext(frame.content,ctx);
+    const primary=e.source==="event"||e.source==="day";
+    historyDelete(frame,"событие",()=>primary?writePrimaryEvent(e,{selected:false}):updateEventLink(e,null),refresh);
+    historyEditor(frame,(form,close)=>{
+      const label=document.createElement("label");label.textContent="Событие";const select=document.createElement("select");select.className="st-input";const catalog=new Map(linkedEventCatalog(C.getData()).map(([key,label])=>[key,label]));if(!catalog.has(e.key))catalog.set(e.key,info.label);
+      for(const [key,name] of catalog){const opt=document.createElement("option");opt.value=key;opt.textContent=name;select.append(opt)}select.value=e.key;label.append(select);form.append(label);
+      let mood=ctx.mood;const tools=document.createElement("div");tools.className="st-note-context-tools";form.append(tools);C.mountLinkedMoodPicker(tools,()=>mood,v=>{mood=v;return true});
+      historyEditActions(form,close,async()=>{const d=C.getData(),choice={key:select.value,label:catalog.get(select.value)};if(!choice.label)return false;
+        if(primary){if(!writePrimaryEvent(e,{...choice,mood,selected:true}))return false}
+        else {if(!updateEventLink(e,choice))return false;const owner=e.source==="note"?d.notes.find(x=>x.id===e.sourceId):d.checkins.find(x=>x.id===e.sourceId);if(owner){if(e.source==="note"){owner.noteMoodV1=mood;owner.noteMoodAtV1=owner.observedAt;owner.noteMoodOffsetV1=owner.localOffsetMinutes}else owner.linkedMoodV1=mood}}
+        if(await saveHistoryChange(form)){refresh();return true}return false
+      });
+      if(ctx.notes.length||ctx.states.length){const hint=document.createElement("small");hint.textContent="Связанные записи остаются в общей истории.";form.append(hint)}
+    });
+    return frame.card
+  }
+  function stateHistoryContext(x,d=C.getData()){
+    const notes=noteForState(x,d),primary=window.SetkaObservationsV1.primaryEventObservations(d).filter(e=>e.stateCheckinIds.includes(x.id));
+    const events=new Map();for(const e of [...(x.linkedEventsV1||[]),...notes.flatMap(n=>n.linkedEventsV1||[]),...primary])events.set(e.key,e);
+    const mood=x.linkedMoodV1??notes.map(noteMood).find(v=>v!=null)??primary.map(e=>e.mood).find(v=>v!=null)??null,day=observationDayOf(x),period=observationPeriod(dayRows(d).get(day),x,"state");
+    return {notes,events:[...events.values()],mood,color:mood!=null?dayMoodColor(mood):period?dayMoodColor(period.payload.value):"#555",ai:x.aiOriginV1||x.event?.payload?.aiOriginV1||notes[0]?.aiOriginV1};
+  }
+  function renderStateHistoryCard(parent,x,s,refresh){
+    const ctx=stateHistoryContext(x),frame=historyFrame(parent,{kind:"state",at:x.observedAt,day:observationDayOf(x),dateOnly:scopeOf(x)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.mood,color:ctx.color,ai:ctx.ai,title:s.name,path:C.personalStateArt?.(s.name)?.[1]||"M3 12h4l3-6 4 12 3-6h4",intensity:x.intensity});
+    historyContext(frame.content,ctx);
+    const editable=!["pre","post"].includes(x.phase)&&!ctx.notes.some(isLockedNote);
+    frame.pencil.hidden=frame.trash.hidden=!editable;
+    if(!editable)return frame.card;
+    const remove=()=>{const d=C.getData();if(x.source==="note"){const n=d.notes.find(n=>n.id===x.noteId);return n?changeNoteState(n,{name:s.name,stateId:s.id,remove:true}):false}
+      return !!C.recordEvent("day_state_v1",{symptomId:s.id,label:s.name,day:observationDayOf(x),selected:false,observation:true,action:"remove",...(x.event?{replacesEventId:x.id}:{replacesCheckId:x.id}),observedAt:x.observedAt,localOffsetMinutes:x.localOffsetMinutes},false)
+    };
+    historyDelete(frame,"отметку состояния",remove,refresh);
+    historyEditor(frame,(form,close)=>{
+      let value=x.intensity??null;
+      const editor=document.createElement("div");editor.className="st-day-inline st-day-intensity-editor st-context-state-intensity";editor.innerHTML='<div class="st-day-intensity-head"><b>'+esc(s.name)+'</b><output></output></div><div class="st-day-intensity-rail"><div class="st-day-intensity-track"></div><div class="st-day-intensity-dots"></div><div class="st-day-intensity-thumb-lane"><div class="st-day-intensity-thumb"></div></div><input type="range" min="0" max="10" step="1" aria-label="Интенсивность"></div><div class="st-day-intensity-labels"><span>Слабо</span><span>Очень сильно</span></div>';
+      form.append(editor);const rail=editor.querySelector(".st-day-intensity-rail"),range=rail.querySelector("input"),out=editor.querySelector("output"),dots=rail.querySelector(".st-day-intensity-dots");range.value=String(value??5);for(let i=0;i<=10;i++)dots.append(document.createElement("i"));function paint(){out.textContent=value===null?"—":value+"/10";rail.style.setProperty("--intensity-progress",Number(range.value)*10+"%");[...dots.children].forEach((dot,i)=>dot.classList.toggle("lit",value!==null&&i<=value))}range.oninput=()=>{value=Number(range.value);paint()};paint();
+      const unrated=document.createElement("button");unrated.type="button";unrated.className="st-secondary";unrated.textContent="Без оценки";unrated.onclick=()=>{value=null;paint()};form.append(unrated);
+      historyEditActions(form,close,async()=>{const d=C.getData();if(value!==x.intensity){if(x.source==="note"){const n=d.notes.find(n=>n.id===x.noteId);if(!n||!changeNoteState(n,{name:s.name,stateId:s.id,intensity:value}))return false}
+        else if(x.event){if(!remove())return false;C.recordEvent("day_state_v1",{...x.event.payload,selected:true,intensity:value,observation:true,action:"add",observedAt:x.observedAt},false)}
+        else{const check=d.checkins.find(c=>c.id===x.id);if(!check)return false;check.intensity=value;check.updatedAt=new Date(Math.max(Date.now(),(Date.parse(check.updatedAt)||0)+1)).toISOString()}}
+        if(await saveHistoryChange(form)){refresh();return true}return false});
+    });return frame.card
+  }
+  C.renderStateHistoryCard=renderStateHistoryCard;
+  function noteActions(card,head,n){
+    if(!n?.id)return;
+    const {controls,pencil,trash}=historyActions(card.querySelector(".st34-note-header"),"заметку");
     const current=()=>C.getData().notes.find(x=>String(x.id)===String(n.id));
     const isPublished=x=>x&&(x.publicPublished||["pending","published"].includes(x.publicModerationStatus));
     function allowed(){const x=current();if(!x)return false;if(isPublished(x)){C.inlineStatus(card,"Сначала сними заметку с публикации в сообществе.","error");return false}return true}
@@ -1977,7 +2089,7 @@
     if(isToday)window.SetkaAIBridgeV1?.mountArticles(b,{position:"append"});
   }
 
-  function noteMood(n){const v=Object.prototype.hasOwnProperty.call(n,"noteMoodV1")?n.noteMoodV1:n.noteContextV1?.mood;return [1,2,3,4,5].includes(v)?v:null}
+  function noteMood(n){const d=C.getData(),related=window.SetkaObservationsV1.primaryEventObservations(d).find(e=>e.noteId===n.id),check=(C.linkedNoteStates?.(n)||[]).map(x=>x.check).find(x=>[1,2,3,4,5].includes(x.linkedMoodV1));const v=Object.prototype.hasOwnProperty.call(n,"noteMoodV1")?n.noteMoodV1:related?.mood??check?.linkedMoodV1??n.noteContextV1?.mood;return [1,2,3,4,5].includes(v)?v:null}
   function paintNoteMood(el,value){el.replaceChildren();if(value===null)return;const canvas=window.SETKA_MOOD_SQUISH?.staticFace?.(value);if(canvas)el.append(canvas);else el.textContent=face(value)}
   function noteMoodPicker(parent,get,onChoose){
     const root=document.createElement("div");root.className="st-note-mood-picker";root.hidden=true;parent.append(root);
@@ -2026,12 +2138,13 @@
     for(const x of [...(Array.isArray(context.states)?context.states:[]),...liveUnrated])if(x?.name)states.set(x.name.toLowerCase(),x);
     for(const {state,check} of C.linkedNoteStates?.(n)||[])if(!replaced.has(String(check.id))||["pre","post"].includes(check.phase))states.set(state.name.toLowerCase(),{id:state.id,name:state.name,intensity:check.intensity});
     const linked=new Map();for(const x of [...(Array.isArray(context.events)?context.events:[]),...(n.linkedEventsV1||[]),...(C.linkedNoteStates?.(n)||[]).flatMap(({check})=>check.linkedEventsV1||[])])if(x?.key)linked.set(x.key,x);
-    for(const e of window.SetkaObservationsV1.primaryEventObservations(d))if(e.noteId===n.id)linked.set(e.key,e);
+    for(const e of window.SetkaObservationsV1.primaryEventObservations(d))if(e.noteId===n.id){linked.set(e.key,e);for(const x of stateRefs(e.stateCheckinIds,d))states.set(x.name.toLowerCase(),x)}
     return {states:[...states.values()],events:[...linked.values()]}
   }
   C.getNoteContextMarks=n=>noteMarks(n);
-  function renderNoteMarks(parent,n){
-    const {states,events}=noteMarks(n);if(!states.length&&!events.length)return;
+  function renderNoteMarks(parent,n){return renderContextMarks(parent,noteMarks(n))}
+  function renderContextMarks(parent,{states=[],events=[]}){
+    if(!states.length&&!events.length)return;
     const groups=document.createElement("div");groups.className="st-note-mark-groups";const description=document.createElement("div");description.className="st-note-mark-description";description.hidden=true;description.setAttribute("role","status");
     function group(values,event){if(!values.length)return;const g=document.createElement("div");g.className="st-note-mark-group";groups.append(g);
       for(const x of values){const name=String(event?eventDisplay(x.key,x.label).label||"Событие":x.name),path=event?eventDisplay(x.key,x.label).path:(C.personalStateArt?.(name)?.[1]||"M3 12h4l3-6 4 12 3-6h4"),rated=!event&&Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10;
@@ -2390,20 +2503,8 @@
     window.SetkaAIBridgeV1?.mountPending(b,"event",{position:"append",refresh:()=>refreshEventHistory(),seen:true});
     const history=daySection(b,"История событий");function refreshEventHistory(){history.replaceChildren();const h=document.createElement("h3");h.textContent="История событий";history.append(h);const rows=window.SetkaObservationsV1.eventObservations(C.getData()).slice().reverse();
     if(!rows.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Здесь появятся события, отмеченные в любом разделе.";history.append(p)}
-    for(const e of rows){
-      const row=document.createElement("article");row.className="st-event-history-row";
-      const title=document.createElement("b");const info=eventDisplay(e.key,e.label);title.className="st-event-history-title";title.innerHTML=dayIcon(info.path)+"<span>"+esc(info.label)+"</span>";row.append(title);
-      const meta=document.createElement("small");const sourceEvent=(d.events||[]).find(x=>x.id===e.sourceId||x.payload?.occurrenceId===e.id);const dateOnly=e.aiTimePrecisionV1==="date"||sourceEvent?.payload?.aiTimePrecisionV1==="date";meta.textContent=(dateOnly?dayDate(e.observationDayV1||localDay(e.observedAt,e.localOffsetMinutes)).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}):dt(e.observedAt))+" · "+({day:"Сегодня",note:"К заметке",state:"К состоянию",event:"Отдельная отметка"}[e.source]||"Событие");row.append(meta);const aiOrigin=e.aiOriginV1||sourceEvent?.payload?.aiOriginV1;if(aiOrigin?.kind==="personal_ai")title.append(aiNoteBadge(aiOrigin.author));
-      if(e.source==="event"){
-        if(e.mood!==null){const mood=document.createElement("span");mood.className="st-event-history-mood";contextMoodArt(mood,e.mood);row.style.setProperty("--context-accent",dayMoodColor(e.mood));row.classList.add("st-context-has-mood");row.append(mood)}
-        const checks=new Map(d.checkins.map(x=>[x.id,x]));
-        for(const id of e.stateCheckinIds){const c=checks.get(id),s=d.symptoms.find(x=>x.id===c?.symptomId);if(s){const text=document.createElement("small");text.textContent=s.name+(c.intensity===null?"":" · "+c.intensity+"/10");row.append(text)}}
-        const n=d.notes.find(x=>x.id===e.noteId);if(n){const text=document.createElement("p");text.textContent=n.text;row.append(text)}
-        const remove=document.createElement("button");remove.type="button";remove.className="st34-note-state-add";remove.textContent="Убрать событие";remove.onclick=async()=>{if(!await C.inlineConfirm(row,{title:"Убрать отметку события?",body:"Связанные заметки и состояния останутся в личной истории.",accept:"Убрать"}))return;C.recordEvent("day_context_v1",{key:e.key,label:e.label,occurrenceId:e.id,day:localDay(e.observedAt,e.localOffsetMinutes),selected:false,localOffsetMinutes:e.localOffsetMinutes},false);if(C.whenSaved&&!await C.whenSaved()){C.inlineStatus(row,"Не удалось подтвердить сохранение.","error");return}window.dispatchEvent(new Event("setka:v34-sync-request"));showEvents()};row.append(remove)
-      }
-      if(e.source==="note"||e.source==="state"){const open=document.createElement("button");open.type="button";open.className="st34-note-state-add";open.textContent=e.source==="note"?"Заметки":"Состояния";open.onclick=()=>e.source==="note"?showNotes():C.showSymptoms();row.append(open)}
-      history.append(row);
-    }}refreshEventHistory();
+    for(const e of rows)renderEventHistoryCard(history,e,()=>{refreshEventHistory();drawOptions()});
+  }refreshEventHistory();
   }
   C.showEvents=showEvents;
 

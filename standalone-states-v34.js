@@ -40,7 +40,7 @@
   style.textContent+=`
     .st-states-quick{margin-bottom:14px}.st-state-quick-context[hidden],.st-states-quick [hidden]{display:none!important}.st-state-quick-context{margin-top:12px}.st-state-quick-context p{margin:4px 0}.st-state-quick-context textarea{min-height:86px}
     .st-state-history-section>h3{font-size:16px;margin:18px 0 10px}.st-state-history-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.st-state-history-metrics>div{display:grid;gap:4px;background:#101010;border:1px solid #303030;border-radius:12px;padding:8px;min-width:0}.st-state-history-metrics b{font-size:17px}.st-state-history-metrics small{font-size:10px;color:#999;overflow-wrap:normal}
-    .st-state-history-timeline{display:grid;gap:6px;margin:12px 0;font-size:12px}.st-state-history-timeline>div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #333;color:#ccc}.st-state-history-timeline>div span:last-child{color:#aaa;white-space:nowrap}.st-state-history-timeline>small{color:#999}
+    .st-state-history-timeline{display:grid;gap:6px;margin:12px 0;font-size:12px}.st-state-history-timeline>div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #333;color:#ccc}.st-state-history-timeline>.st-observation-history-card{margin:3px 0}.st-state-history-timeline>div span:last-child{color:#aaa;white-space:nowrap}.st-state-history-timeline>small{color:#999}
   `;
   document.head.appendChild(style);
 
@@ -254,7 +254,7 @@
     for(const [label,value] of [["Отметок",history.length],["С оценкой",rated.length],["Средняя интенсивность",rated.length?(rated.reduce((a,x)=>a+x.intensity,0)/rated.length).toFixed(1):"—"]]){const item=document.createElement("div"),v=document.createElement("b"),l=document.createElement("small");v.textContent=String(value);l.textContent=label;item.append(v,l);metrics.append(item)}details.append(metrics);
     if(pts.length)details.appendChild(drawGraph(pts));
     const timeline=document.createElement("div");timeline.className="st-state-history-timeline";const title=document.createElement("b");title.textContent="История отметок";timeline.append(title);
-    let shown=0;function appendHistory(){for(const x of history.slice(shown,shown+40)){const row=document.createElement("div"),date=document.createElement("span"),value=document.createElement("span");date.textContent=x.timeScopeV1==="day"?(x.observationDayV1||dt(x.observedAt))+" · за день":dt(x.observedAt);value.textContent=Number.isInteger(x.intensity)?x.intensity+"/10":"Без оценки";row.append(date,value);timeline.append(row)}shown=Math.min(history.length,shown+40);if(shown<history.length){const more=document.createElement("button");more.type="button";more.className="st-secondary";more.textContent="Показать ещё";more.onclick=()=>{more.remove();appendHistory()};timeline.append(more)}}appendHistory();
+    let shown=0;function appendHistory(){for(const x of history.slice(shown,shown+40))C.renderStateHistoryCard?.(timeline,x,s,()=>{expandedStateId=s.id;const body=card.closest("#stBody");if(body?.refreshStateHistory)body.refreshStateHistory();else showStates(currentRange,s.id)});shown=Math.min(history.length,shown+40);if(shown<history.length){const more=document.createElement("button");more.type="button";more.className="st-secondary";more.textContent="Показать ещё";more.onclick=()=>{more.remove();appendHistory()};timeline.append(more)}}appendHistory();
     if(!history.length){const p=document.createElement("small");p.textContent="В этом периоде отметок пока нет.";timeline.append(p)}
     details.append(timeline);
     if(linked.length)linkedNoteBlock(details,linked);
@@ -322,7 +322,7 @@
     }
     plus.onclick=()=>{managing=!managing;openId=null;plus.textContent=managing?"−":"+";plus.setAttribute("aria-expanded",String(managing));manager.hidden=!managing;card.classList.toggle("st-day-dashboard-editing",managing);context.hidden=managing||!activeId;drawGrid();drawManager()};
     drawGrid();window.SetkaAIBridgeV1?.mountPending(b,"mood",{key:"page-mood",seen:true,position:"append"});window.SetkaAIBridgeV1?.mountPending(b,"state",{refresh:()=>{drawGrid();redrawHistory()},seen:true,position:"append"});b.append(history);redrawHistory();renderCloudStatus(b);
-    b.refreshQuickStateGrid=()=>drawGrid();b.refreshStateScreen=()=>{if(!activeId&&!managing&&!openId){drawGrid();redrawHistory()}};
+    b.refreshStateHistory=()=>{drawGrid();redrawHistory()};b.refreshQuickStateGrid=()=>drawGrid();b.refreshStateScreen=()=>{if(!activeId&&!managing&&!openId){drawGrid();redrawHistory()}};
   }
 
   C.addPersonalState=addState;C.personalStatePresets=PRESETS.slice();C.personalStateArt=stateArt;
