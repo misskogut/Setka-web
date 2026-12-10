@@ -566,17 +566,28 @@
     .st-archive-note-excerpt{font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
     .st-archive-note-tile .st-note-mark-groups{gap:4px;margin-top:3px;justify-content:flex-start}
     .st-archive-note-tile .st-note-mark-group{gap:3px;justify-content:flex-start}
-    .st-archive-note-tile .st-note-mark{width:25px;height:25px;border-radius:8px}
-    .st-archive-note-tile .st-note-mark svg{width:12px;height:12px}
+    #st34Layer .st-archive-note-tile{--archive-mark-size:25px;--archive-state-icon:11px;--archive-event-icon:12px;--archive-event-radius:7px}
+    #st34Layer .st-archive-note-tile .st-note-mark{width:var(--archive-mark-size);height:var(--archive-mark-size);min-width:0;min-height:0;flex:none;box-sizing:border-box;border-radius:50%;padding:0}
+    #st34Layer .st-archive-note-tile .st-note-mark.event{border-radius:var(--archive-event-radius)}
+    #st34Layer .st-archive-note-tile .st-note-mark svg{width:var(--archive-state-icon);height:var(--archive-state-icon);max-width:100%;display:block}
+    #st34Layer .st-archive-note-tile .st-note-mark.event svg{width:var(--archive-event-icon);height:var(--archive-event-icon)}
     .st-archive-note-tile .st-note-mark small{font-size:8px;line-height:8px}
     .st-archive-note-tile .st-note-mark span{font-size:12px!important}
     .st-notes-list[data-columns="4"] .st-archive-note-tile{padding:5px;gap:4px;border-radius:10px}
     .st-notes-list[data-columns="4"] .st-archive-note-meta{font-size:9px;gap:2px}
     .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-mood{width:21px;height:21px}
     .st-notes-list[data-columns="4"] .st-archive-note-excerpt{font-size:10px;-webkit-line-clamp:3}
-    .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-mark{width:20px;height:20px;border-radius:6px}
-    .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-mark svg{width:10px;height:10px}
+    #st34Layer .st-notes-list[data-columns="4"] .st-archive-note-tile{--archive-mark-size:20px;--archive-state-icon:9px;--archive-event-icon:9.3px;--archive-event-radius:5.6px}
     .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-mark small{font-size:7px;line-height:7px}
+    #st34Layer .st-event-input-card>.st-primary[hidden],#st34Layer .st-states-quick .st-day-state-card>.st-primary[hidden]{display:none!important}
+    .st-archive-note-tile .st-note-lotus-mini{width:34px;height:27px;display:inline-grid;place-items:center}
+    .st-archive-note-tile .st-note-lotus-mini svg text{font-size:80px}
+    .st-archive-note-tile .st-note-lotus-mini svg path{stroke-width:3}
+    .st-archive-note-tile .st34-note-preview-button{width:100%;min-width:0;max-width:100%;border-radius:8px;margin:2px 0 0}
+    .st-archive-note-tile .st-note-visual{width:100%;min-width:0;margin:2px 0 0}
+    .st-archive-note-tile .st-note-visual svg,.st-archive-note-tile .st-note-visual img{max-width:100%;max-height:85px;height:auto}
+    .st-archive-note-tile .st34-note-preview-label,.st-archive-note-tile .st34-note-open-mark{display:none}
+    .st-archive-note-tile .st34-note-no-preview{font-size:10px}
     .st-archive-expanded>.st-secondary{height:32px;font-size:12px;margin:0}
     .st-archive-expanded>.st34-note-card{margin:6px 0}
 
@@ -784,7 +795,6 @@
 
   function aiNoteBadge(author){const b=document.createElement("span");b.className="st-ai-origin-icon";b.textContent="ИИ";b.title="Добавлено с ИИ: "+String(author||"Личный ИИ");b.setAttribute("aria-label",b.title);return b}
   function renderNoteCard(parent,n,{compact=false}={}){
-    const replay=window.__SETKA_NOTE_REPLAY_V34__?.replayOf(n);
     const card=document.createElement("article");card.className="st34-note-card";card.dataset.noteId=String(n.id);
     card.classList.add("st-note-context");
     const mood=noteMood(n);
@@ -809,16 +819,8 @@
       C.recordEvent("note_edit",{noteId:x.id,noteMood:value},false);window.dispatchEvent(new Event("setka:v34-sync-request"));refreshMood();card.updateNoteEditorMood?.();return true
     });
     // Saved mood is a display badge; context editing is available only via the pencil.
-    const lotus=n.cycleContextV1?.lotus;if(lotus&&n.noteContextV1?.kind!=="cycle"&&window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing===true){const badge=document.createElement("button");badge.type="button";badge.className="st-note-lotus-mini";badge.setAttribute("aria-label","Контекст цикла: "+lotus.day+" день");badge.innerHTML=lotusSvg(lotus);badge.onclick=()=>{badge.title="День цикла "+lotus.day+" · "+n.cycleContextV1.day;C.inlineStatus(card,badge.title)};header.append(badge)}
-    const ctxVisual=renderStoredNoteContext(card,n);
-    if(!ctxVisual&&replay?.config&&!replay.unavailable){
-      const open=document.createElement("button");open.type="button";open.className="st34-note-preview-button";open.setAttribute("aria-label","Открыть паттерн в момент заметки");
-      const canvas=document.createElement("canvas");canvas.className="st34-note-preview";canvas.width=720;canvas.height=500;open.appendChild(canvas);
-      const mark=document.createElement("span");mark.className="st34-note-open-mark";mark.textContent="Открыть ↗";open.appendChild(mark);
-      open.onclick=()=>openNoteMoment(n);card.appendChild(open);
-      const label=document.createElement("div");label.className="st34-note-preview-label";label.textContent="ПАТТЕРН В МОМЕНТ ЗАМЕТКИ";card.appendChild(label);
-      requestAnimationFrame(()=>{try{Setka.renderPreview?.(canvas,clone(replay.config),replay.frame,replay.pid)}catch(e){console.warn("SETKA note preview failed",e)}});
-    }else if(!ctxVisual&&replay?.unavailable){const empty=document.createElement("div");empty.className="st34-note-no-preview";empty.textContent="Сохранённая версия сквиша недоступна.";card.append(empty)}
+    renderNoteLotusBadge(header,n,card);
+    renderNoteVisual(card,n);
     const markArea=document.createElement("div");card.append(markArea);
     const redrawMarks=()=>{markArea.replaceChildren();renderNoteMarks(markArea,row())};
     redrawMarks();
@@ -2254,6 +2256,25 @@
     group(states,false);group(events,true);parent.append(groups,description);
   }
   function lotusSvg(lotus){const count=[1,3,5,7].includes(lotus.petals)?lotus.petals:1,color=["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(lotus.color)?lotus.color:"#eee",angles=count===1?[0]:count===3?[-27,27,0]:count===5?[-52,52,-27,27,0]:[-76,76,-52,52,-27,27,0];const petal="M190 27 C159 64 141 103 142 138 C143 172 166 200 190 200 C214 200 237 172 238 138 C239 103 221 64 190 27Z";return '<svg viewBox="0 0 380 230">'+angles.map(angle=>'<path d="'+petal+'" transform="rotate('+angle+' 190 200)" fill="#030107" stroke="'+color+'" stroke-width="1.65"/>').join("")+'<text x="190" y="130" text-anchor="middle" fill="#fff" font-size="37">'+esc(String(lotus.day||""))+'</text></svg>';}
+  function renderNoteLotusBadge(parent,n,card,{compact=false}={}){
+    const lotus=n.cycleContextV1?.lotus;
+    if(!lotus||n.noteContextV1?.kind==="cycle"||window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing!==true)return;
+    const badge=document.createElement(compact?"span":"button");if(!compact)badge.type="button";else badge.setAttribute("role","img");
+    badge.className="st-note-lotus-mini";badge.setAttribute("aria-label","Контекст цикла: "+lotus.day+" день");badge.innerHTML=lotusSvg(lotus);badge.title="День цикла "+lotus.day+" · "+n.cycleContextV1.day;
+    if(!compact)badge.onclick=()=>C.inlineStatus(card,badge.title);parent.append(badge);
+  }
+  function renderNoteVisual(card,n,{compact=false}={}){
+    const replay=window.__SETKA_NOTE_REPLAY_V34__?.replayOf(n);
+    const ctxVisual=renderStoredNoteContext(card,n);
+    if(!ctxVisual&&replay?.config&&!replay.unavailable){
+      const open=document.createElement("button");open.type="button";open.className="st34-note-preview-button";open.setAttribute("aria-label","Открыть паттерн в момент заметки");
+      const canvas=document.createElement("canvas");canvas.className="st34-note-preview";canvas.width=compact?240:720;canvas.height=compact?166:500;open.appendChild(canvas);
+      const mark=document.createElement("span");mark.className="st34-note-open-mark";mark.textContent="Открыть ↗";open.appendChild(mark);
+      open.onclick=()=>openNoteMoment(n);card.appendChild(open);
+      const label=document.createElement("div");label.className="st34-note-preview-label";label.textContent="ПАТТЕРН В МОМЕНТ ЗАМЕТКИ";card.appendChild(label);
+      requestAnimationFrame(()=>{if(compact&&!canvas.isConnected)return;try{Setka.renderPreview?.(canvas,clone(replay.config),replay.frame,replay.pid)}catch(e){console.warn("SETKA note preview failed",e)}});
+    }else if(!ctxVisual&&replay?.unavailable){const empty=document.createElement("div");empty.className="st34-note-no-preview";empty.textContent="Сохранённая версия сквиша недоступна.";card.append(empty)}
+  }
   function renderStoredNoteContext(card,n){
     const ctx=n.noteContextV1||{};
     if(ctx.kind==="day"&&ctx.footprint&&Array.isArray(ctx.footprint.flags)){const v=document.createElement("div");v.className="st-note-visual footprint";v.style.color=dayMoodColor(ctx.footprint.mood);v.innerHTML=dayFootprintSvg(ctx.footprint,ctx.footprint.styleId);card.append(v);return true}
@@ -2302,7 +2323,7 @@
   function archiveNoteColor(n){const mood=archiveNoteMood(n);return mood==null?"#aaa":dayMoodColor(mood)}
   function renderArchiveNoteTile(parent,n){
     const card=document.createElement("article");card.className="st-archive-note-tile";card.dataset.noteId=String(n.id);const mood=archiveNoteMood(n),color=mood==null?"#555":dayMoodColor(mood);card.style.setProperty("--note-accent",color);card.style.setProperty("--note-icon",mood==null?"#bbb":color);
-    const open=document.createElement("button");open.type="button";open.className="st-archive-open";open.setAttribute("aria-label","Открыть заметку: "+String(n.text||"").slice(0,100));const meta=document.createElement("div");meta.className="st-archive-note-meta";if(mood!==null){const face=document.createElement("span");face.className="st-note-mood";contextMoodArt(face,mood,false);meta.append(face)}const time=document.createElement("time"),day=archiveDate(n);time.textContent=day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}):"";meta.append(time);const text=document.createElement("span");text.className="st-archive-note-excerpt";text.textContent=n.text||"";open.append(meta,text);open.onclick=()=>{if(notesHistoryBusy())return;archiveExpanded=String(n.id);refreshNotesFeed();document.querySelector("#stNotesFeed .st-archive-expanded")?.scrollIntoView({block:"nearest"})};card.append(open);renderNoteMarks(card,n);parent.append(card);
+    const open=document.createElement("button");open.type="button";open.className="st-archive-open";open.setAttribute("aria-label","Открыть заметку: "+String(n.text||"").slice(0,100));const meta=document.createElement("div");meta.className="st-archive-note-meta";if(mood!==null){const face=document.createElement("span");face.className="st-note-mood";contextMoodArt(face,mood,false);meta.append(face)}const time=document.createElement("time"),day=archiveDate(n);time.textContent=day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}):"";meta.append(time);renderNoteLotusBadge(meta,n,card,{compact:true});const text=document.createElement("span");text.className="st-archive-note-excerpt";text.textContent=n.text||"";open.append(meta,text);open.onclick=()=>{if(notesHistoryBusy())return;archiveExpanded=String(n.id);refreshNotesFeed();document.querySelector("#stNotesFeed .st-archive-expanded")?.scrollIntoView({block:"nearest"})};card.append(open);renderNoteVisual(card,n,{compact:true});renderNoteMarks(card,n);parent.append(card);
   }
 
   // Refresh just the timeline, never the editor or its in-flight save.
@@ -2596,10 +2617,10 @@
     const noteBox=document.createElement("textarea");noteBox.className="st-textarea st-context-note-panel";noteBox.placeholder="Что хочется записать?";noteBox.maxLength=5000;noteBox.hidden=true;controls.append(noteBox);
     noteBtn.onclick=()=>{if(busy||receipt)return;const open=noteBox.hidden;if(open)closeContextPanels(controls,noteBox);noteBox.hidden=!open;if(open)noteBox.focus({preventScroll:true})};
     noteBox.oninput=()=>noteBtn.classList.toggle("has-linked-state",!!noteBox.value.trim());
-    const submit=document.createElement("button");submit.type="button";submit.className="st-primary";submit.textContent="Добавить событие";submit.disabled=true;editor.append(submit);
+    const submit=document.createElement("button");submit.type="button";submit.className="st-primary";submit.textContent="Добавить событие";submit.hidden=true;submit.disabled=true;editor.append(submit);
     const status=document.createElement("p");status.className="st-day-small";status.setAttribute("role","status");editor.append(status);
     function reset(){picked.clear();draftStates.clear();draftMood=null;noteBox.value="";noteBtn.classList.remove("has-linked-state");closeContextPanels(controls);drawStates();moodControl.update();receipt=null}
-    function drawOptions(){options.replaceChildren();for(const [key,label,path] of linkedEventCatalog(C.getData()))newEventTile(options,{key,label,path},{selected:picked.has(key)},()=>{if(busy||receipt)return;if(picked.has(key))picked.delete(key);else picked.set(key,{key,label});if(!picked.size)reset();status.textContent="";drawOptions()});details.hidden=!!manager||!picked.size;submit.hidden=!!manager;submit.disabled=busy||!picked.size;submit.textContent=receipt?"Повторить сохранение":picked.size>1?"Добавить события":"Добавить событие";noteBox.disabled=busy||!!receipt}
+    function drawOptions(){options.replaceChildren();for(const [key,label,path] of linkedEventCatalog(C.getData()))newEventTile(options,{key,label,path},{selected:picked.has(key)},()=>{if(busy||receipt)return;if(picked.has(key))picked.delete(key);else picked.set(key,{key,label});if(!picked.size)reset();status.textContent="";drawOptions()});details.hidden=!!manager||!picked.size;submit.hidden=!!manager||!picked.size;submit.disabled=busy||!picked.size;submit.textContent=receipt?"Повторить сохранение":picked.size>1?"Добавить события":"Добавить событие";noteBox.disabled=busy||!!receipt}
     submit.onclick=async()=>{if(busy||!picked.size)return;busy=true;submit.disabled=true;try{if(!receipt)receipt=C.commitObservationDraft({trigger:"event",events:[...picked.values()],states:[...draftStates.values()],mood:draftMood,text:noteBox.value});else C.save();if(!receipt)throw Error("Проверь выбранные события и состояния.");if(C.whenSaved&&!await C.whenSaved()){status.textContent="Запись уже создана в памяти. Повтори сохранение.";return}reset();status.textContent="Сохранено.";refreshEventHistory()}catch(e){status.textContent=e.message||"Не удалось сохранить."}finally{busy=false;drawOptions()}};
     manage.onclick=()=>{if(busy||receipt)return;if(manager){manager.root.remove();manager=null;manage.setAttribute("aria-expanded","false");manage.innerHTML=dayIcon("M12 5v14 M5 12h14");options.hidden=false;drawOptions();return}options.hidden=true;details.hidden=true;submit.hidden=true;manager=eventCatalogManager(editor);manage.setAttribute("aria-expanded","true");manage.innerHTML=dayIcon("M5 12h14")};
     drawOptions();b.refreshEventScreen=()=>{refreshEventHistory();if(!manager&&!busy)drawOptions()};
