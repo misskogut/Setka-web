@@ -449,8 +449,15 @@
     .st-event-history-mood{display:inline-block;width:38px;height:38px}
     .st-context-state-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.st-context-state-grid .st-day-split{display:flex;min-width:0;height:44px;border:1px solid #39393e;border-radius:14px;background:#202025;overflow:hidden}.st-context-state-grid .st-day-split.chosen{border-color:var(--context-accent,#ddd)}.st-context-state-grid .st-day-split-main{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:3px 5px;background:none;color:#eee;border:0;text-align:left;font-size:11px}.st-context-state-grid .st-day-split-main span{overflow-wrap:anywhere;line-height:1.12}.st-context-state-grid .st-day-split-edit{flex:0 0 30px;border:0;border-left:1px solid #39393e;background:none;color:#ccc;padding:2px;font-size:12px}.st-context-state-grid .st-day-split-edit svg{width:16px;height:16px}
     #st34Layer .st-context-state-intensity .st-day-intensity-rail input[type=range]{position:absolute;left:0;top:0;width:100%;height:32px;min-height:0;padding:0;margin:0;appearance:none;-webkit-appearance:none;background:transparent;border:0;box-shadow:none;touch-action:pan-y;cursor:pointer}
-    .st-context-state-intensity{margin-top:8px}
-    .st-context-state-intensity[hidden]{display:none!important}
+    .st-context-state-grid[hidden]{display:none!important}
+    #st34Layer .st-context-state-intensity{grid-column:1/-1;display:grid;gap:6px;margin:2px 0;padding:10px;border:1px solid var(--context-accent,var(--note-accent,#444));border-radius:14px;background:#181818;--day-accent:var(--context-accent,var(--note-accent,#aaa));--day-outline:var(--context-accent,var(--note-accent,#444))}
+    #st34Layer .st-context-state-intensity .st-day-intensity-close{width:26px;height:26px;min-height:0;min-width:0;background:none;border:0;color:#999;padding:0;font-size:20px}
+    #st34Layer .st-context-state-grid .st-day-split{height:38px;background:#181818}
+    #st34Layer .st-context-state-grid .st-day-split-main{color:#aaa}
+    #st34Layer .st-context-state-grid .st-day-split.chosen .st-day-split-main{color:#eee}
+    #st34Layer .st-context-state-grid .st-day-split-main span{overflow-wrap:normal;word-break:normal;hyphens:none;font-size:clamp(9px,2.7vw,11.5px);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+    #st34Layer .st-context-state-intensity[hidden]{display:none!important}
     .st-event-icon-choice svg,.st-event-tile-main svg,.st-entity-icon-grid svg{stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
 
     .st-event-primary-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
