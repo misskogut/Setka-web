@@ -2310,16 +2310,17 @@
     const list=document.querySelector("#st34Layer #stNotesFeed");if(!list||list.querySelector(".st34-note-edit,.st34-note-state-picker.open,.st-note-mood-picker:not([hidden])")||document.getElementById("st34NoteDeleteConfirm"))return;
     const phase=window.__SETKA_PRIVATE_CORPUS_V40__?.status?.()?.loadState;
     const pending=list.closest("#stBody")?.querySelector(".st-note-editor")?.dataset.pendingNoteId;
-    const notes=chronologicalNotes(C.getData().notes).filter(n=>String(n.id)!==pending);
-    list.replaceChildren();
+    const all=chronologicalNotes(C.getData().notes).filter(n=>String(n.id)!==pending),notes=list.archiveControls?.render(all,archiveNoteColor)||all;
+    list.dataset.columns=String(archiveScale);list.style.setProperty("--archive-cols",String(archiveScale));list.replaceChildren();
     if(phase==="loading"||phase==="error"){
       const message=document.createElement("div");message.className="st-empty st-account-archive-message";
       message.textContent=phase==="loading"?"Загружаем твои заметки из аккаунта SETKA…":"Не удалось загрузить архив аккаунта. Сохранённые данные не удалены.";
       list.appendChild(message);
       if(phase==="error"){const retry=document.createElement("button");retry.type="button";retry.className="st-secondary";retry.textContent="Повторить загрузку";retry.onclick=()=>window.__SETKA_PRIVATE_CORPUS_V40__?.ensureHydrated?.();list.appendChild(retry)}
     }
-    if(!notes.length){if(phase!=="loading"&&phase!=="error")list.innerHTML='<div class="st-empty">Здесь появятся твои сохранённые заметки.</div>';return}
-    for(const n of notes)renderNoteCard(list,n);
+    if(!notes.length){if(phase!=="loading"&&phase!=="error"){const empty=document.createElement("div");empty.className="st-empty";empty.textContent=archiveView("notes").calendar?"За этот день нет заметок.":"Здесь появятся твои сохранённые заметки.";list.append(empty)}return}
+    if(archiveScale===1){for(const n of notes)renderNoteCard(list,n);return}
+    for(const n of notes){if(String(n.id)!==archiveExpanded){renderArchiveNoteTile(list,n);continue}const detail=document.createElement("div");detail.className="st-archive-expanded";const close=document.createElement("button");close.type="button";close.className="st-secondary";close.textContent="Свернуть заметку";close.onclick=()=>{if(notesHistoryBusy())return;archiveExpanded=null;refreshNotesFeed()};detail.append(close);list.append(detail);renderNoteCard(detail,n)}
   }
 
   // Both Notes and Today mount this exact editor and use the same note record/save path.
@@ -2454,8 +2455,8 @@
     const b=C.screen("Заметки","","МОЯ ПАМЯТЬ",showMe);
     mountNoteEditor(b,{onSaved:refreshNotesFeed});
     window.SetkaAIBridgeV1?.mountPending(b,"note",{position:"append",refresh:refreshNotesFeed,seen:true});
-    const heading=document.createElement("h3");heading.className="st-notes-feed-heading";heading.textContent="История заметок";b.appendChild(heading);
-    const list=document.createElement("div");list.id="stNotesFeed";list.className="st-notes-list";list.setAttribute("role","feed");list.setAttribute("aria-label","История заметок от новых к старым");b.appendChild(list);
+    const archive=mountArchiveControls(b,"notes","История заметок",refreshNotesFeed);
+    const list=document.createElement("div");list.id="stNotesFeed";list.archiveControls=archive;list.className="st-notes-list";list.setAttribute("role","feed");list.setAttribute("aria-label","История заметок от новых к старым");b.appendChild(list);
     refreshNotesFeed();
   }
 
@@ -2603,8 +2604,8 @@
     manage.onclick=()=>{if(busy||receipt)return;if(manager){manager.root.remove();manager=null;manage.setAttribute("aria-expanded","false");manage.innerHTML=dayIcon("M12 5v14 M5 12h14");options.hidden=false;drawOptions();return}options.hidden=true;details.hidden=true;submit.hidden=true;manager=eventCatalogManager(editor);manage.setAttribute("aria-expanded","true");manage.innerHTML=dayIcon("M5 12h14")};
     drawOptions();b.refreshEventScreen=()=>{refreshEventHistory();if(!manager&&!busy)drawOptions()};
     window.SetkaAIBridgeV1?.mountPending(b,"event",{position:"append",refresh:()=>refreshEventHistory(),seen:true});
-    const history=daySection(b,"История событий");function refreshEventHistory(){history.replaceChildren();const h=document.createElement("h3");h.textContent="История событий";history.append(h);const rows=window.SetkaObservationsV1.eventObservations(C.getData()).slice().reverse();
-    if(!rows.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Здесь появятся события, отмеченные в любом разделе.";history.append(p)}
+    const section=daySection(b,"История событий");section.replaceChildren();const archive=mountArchiveControls(section,"events","История событий",refreshEventHistory);const history=document.createElement("div");section.append(history);function refreshEventHistory(){history.replaceChildren();const all=window.SetkaObservationsV1.eventObservations(C.getData()).slice().reverse(),rows=archive.render(all,e=>{const ctx=eventContext(e);return ctx.displayMood==null?"#aaa":ctx.color});
+    if(!rows.length){const p=document.createElement("p");p.className="st-day-small";p.textContent=archiveView("events").calendar?"За этот день нет событий.":"Здесь появятся события, отмеченные в любом разделе.";history.append(p)}
     for(const e of rows)renderEventHistoryCard(history,e,()=>{refreshEventHistory();drawOptions()});
   }refreshEventHistory();
   }
