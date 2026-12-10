@@ -633,6 +633,7 @@
     const frame=historyFrame(parent,{kind:"event",at:e.observedAt,day:observationDayOf(e),dateOnly:scopeOf(e)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.mood,color:ctx.color,ai:ctx.ai,title:info.label,path:info.path});
     historyContext(frame.content,ctx);
     const primary=e.source==="event"||e.source==="day";
+    if(!primary&&isLockedNote(ctx.owner)){frame.pencil.hidden=frame.trash.hidden=true;return frame.card}
     historyDelete(frame,"событие",()=>primary?writePrimaryEvent(e,{selected:false}):updateEventLink(e,null),refresh);
     historyEditor(frame,(form,close)=>{
       const label=document.createElement("label");label.textContent="Событие";const select=document.createElement("select");select.className="st-input";const catalog=new Map(linkedEventCatalog(C.getData()).map(([key,label])=>[key,label]));if(!catalog.has(e.key))catalog.set(e.key,info.label);
@@ -640,7 +641,7 @@
       let mood=ctx.mood;const tools=document.createElement("div");tools.className="st-note-context-tools";form.append(tools);C.mountLinkedMoodPicker(tools,()=>mood,v=>{mood=v;return true});
       historyEditActions(form,close,async()=>{const d=C.getData(),choice={key:select.value,label:catalog.get(select.value)};if(!choice.label)return false;
         if(primary){if(!writePrimaryEvent(e,{...choice,mood,selected:true}))return false}
-        else {if(!updateEventLink(e,choice))return false;const owner=e.source==="note"?d.notes.find(x=>x.id===e.sourceId):d.checkins.find(x=>x.id===e.sourceId);if(owner){if(e.source==="note"){owner.noteMoodV1=mood;owner.noteMoodAtV1=owner.observedAt;owner.noteMoodOffsetV1=owner.localOffsetMinutes}else owner.linkedMoodV1=mood}}
+        else {if(!updateEventLink(e,choice))return false;const owner=e.source==="note"?d.notes.find(x=>x.id===e.sourceId):d.checkins.find(x=>x.id===e.sourceId);if(owner&&mood!==ctx.mood){if(e.source==="note"){owner.noteMoodV1=mood;owner.noteMoodAtV1=owner.observedAt;owner.noteMoodOffsetV1=owner.localOffsetMinutes}else owner.linkedMoodV1=mood}}
         if(await saveHistoryChange(form)){refresh();return true}return false
       });
       if(ctx.notes.length||ctx.states.length){const hint=document.createElement("small");hint.textContent="Связанные записи остаются в общей истории.";form.append(hint)}
@@ -721,7 +722,7 @@
     const card=document.createElement("article");card.className="st34-note-card";card.dataset.noteId=String(n.id);
     card.classList.add("st-note-context");
     const mood=noteMood(n);
-    function theme(value){const record=C.getData().notes.find(x=>String(x.id)===String(n.id))||n,dayRow=dayRows(C.getData()).get(observationDayOf(record)),context=observationPeriod(dayRow,record,"note"),color=context?dayMoodColor(context.payload.value):value==null?"#555":dayMoodColor(value);card.style.setProperty("--note-accent",color);card.style.setProperty("--note-icon",context||value!=null?color:"#bbb")}
+    function theme(value){const record=C.getData().notes.find(x=>String(x.id)===String(n.id))||n,dayRow=dayRows(C.getData()).get(observationDayOf(record)),context=observationPeriod(dayRow,record,"note"),color=value!=null?dayMoodColor(value):context?dayMoodColor(context.payload.value):"#555";card.style.setProperty("--note-accent",color);card.style.setProperty("--note-icon",context||value!=null?color:"#bbb")}
     theme(mood);
     const header=document.createElement("div");header.className="st34-note-header";
     const date=document.createElement("time");date.className="st34-note-date";

@@ -30,7 +30,7 @@ test('note creation date shares the top row with edit and delete actions',()=>{
  assert.match(render,/const observed=n\.observedAt\|\|n\.createdAt/);
  assert.match(render,/header\.appendChild\(date\);card\.appendChild\(header\)/);
  assert.ok(render.indexOf('card.appendChild(header)')<render.indexOf('card.appendChild(head)'));
- assert.match(ui,/card\.querySelector\("\.st34-note-header"\)\.appendChild\(controls\)/);
+ assert.match(ui,/historyActions\(card\.querySelector\("\.st34-note-header"\),"заметку"\)/);assert.match(ui,/header\.appendChild\(controls\)/);
  assert.match(ui,/\.st34-note-header\{display:flex;align-items:center;justify-content:space-between/);
  assert.match(ui,/\.st34-note-actions\[hidden\]\{display:none\}/);
  assert.doesNotMatch(render,/dt\(n\.observedAt\)/);
