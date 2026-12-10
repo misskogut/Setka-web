@@ -8,8 +8,8 @@
     {key:'today',label:'Сегодня',icon:'<circle cx="12" cy="12" r="8"></circle><path d="M12 7v5l3 2"></path>',open:()=>C.showToday()},
     {key:'notes',label:'Заметки',icon:'<path d="M12 5v14M5 12h14"></path>',open:()=>C.showNotes()},
     {key:'pulse',label:'Пульс',icon:'<path d="M20 5.8a5 5 0 0 0-8 1 5 5 0 0 0-8-1C1 9.6 6 14.9 12 19c6-4.1 11-9.4 8-13.2Z"></path>',open:()=>C.showPhysio()},
-    {key:'symptoms',label:'Состояния',icon:'<path d="m12 3 8 9-8 9-8-9Z"></path>',open:()=>C.showSymptoms()},
-    {key:'events',label:'События',icon:'<path d="M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14"></path>',open:()=>C.showEvents()},
+    {key:'symptoms',label:'Состояния',icon:'<path d="'+C.contextIconPath("state")+'"></path>',open:()=>C.showSymptoms()},
+    {key:'events',label:'События',icon:'<path d="'+C.contextIconPath("event")+'"></path>',open:()=>C.showEvents()},
     {key:'me',label:'Я',icon:'<circle cx="12" cy="8" r="4"></circle><path d="M5 21v-2a7 7 0 0 1 14 0v2"></path>',open:()=>C.showMe()}
   ];
   const pageByTitle={'Сегодня':'today','Журнал дня':'today','Заметки':'notes','Записать мысль':'notes','Пульс':'pulse','Состояния':'symptoms','Симптомы':'symptoms','Я':'me','События':'events'};
