@@ -2220,7 +2220,7 @@
 
   function showMe(){
     C.setNav("me");const d=C.getData(),sessions=usableSessions();
-    const b=C.screen("Я","Твоя история, сохранённые мысли и персональные наблюдения SETKA.","МОЯ SETKA",C.showPatterns);
+    const b=C.screen("Я","","МОЯ SETKA",C.showPatterns);
     const phase=window.__SETKA_PRIVATE_CORPUS_V40__?.status?.()?.loadState;
     if(phase==="loading"||phase==="error"){
       const notice=document.createElement("div");notice.className="st-card st-account-archive-message";
@@ -2232,8 +2232,6 @@
     const freeCount=window.SetkaObservationsV1.visiblePlayPeriods(window.SetkaObservationsV1.freePlayPeriods(d.patternExposures||[])).length;
     action(b,"История сессий",phase==="loading"&&!sessions.length&&!freeCount?"Загружаем из аккаунта…":`${sessions.length} сессий${freeCount?" · "+freeCount+" периодов свободной игры":""}`,showSessions);
     window.SetkaAIBridgeV1?.mountEntry(b);
-    const notesLink=action(b,"Заметки",phase==="loading"&&!d.notes.length?"Загружаем из аккаунта…":`${d.notes.length} сохранено`,showNotes);window.SetkaAIBridgeV1?.markLink(notesLink,"note");const eventsLink=action(b,"События","История событий",showEvents);window.SetkaAIBridgeV1?.markLink(eventsLink,"event");
-    action(b,"Пульс","Дополнительные наблюдения с совместимого датчика",showPulse);
     action(b,"Очистить мою историю","Удалить данные этой копии с устройства",resetLocal);
   }
 
