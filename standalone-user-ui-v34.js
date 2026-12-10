@@ -295,7 +295,7 @@
     .st-day-page .st-day-moods.st-day-mood-track{display:flex;gap:0;align-items:start;min-width:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;cursor:grab;min-height:96px}
     .st-day-mood-track::-webkit-scrollbar{display:none}
     .st-day-mood-row{--mood-large:70px;--mood-cell:78px}
-    .st-day-mood-track .st-day-mood-cell{padding-top:7px;padding-bottom:4px}
+    .st-day-mood-track :is(.st-day-mood-cell,.st-day-mood-add-cell){padding-top:7px;padding-bottom:4px;box-sizing:content-box}
     .st-day-mood-observation-dots{position:absolute;top:7px;left:50%;width:var(--mood-large);height:var(--mood-large);overflow:visible;pointer-events:none;transform:translateX(-50%) scale(var(--mood-scale,.6285714));transform-origin:center}
     .st-day-period-bar,.st-day-scope-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px;font-size:11px;color:#aaa}
     .st-day-period-bar button,.st-day-scope-bar button{border:1px solid #414141;border-radius:12px;background:#181818;color:#bbb;padding:6px 9px;font:inherit}
@@ -336,15 +336,16 @@
     .st-day-mood-track.dragging{scroll-snap-type:none;cursor:grabbing;user-select:none}
     .st-day-mood-track:before,.st-day-mood-track:after{content:"";flex:0 0 max(0px,calc((100% - var(--mood-cell))/2))}
     .st-day-mood-track.has-add:after{flex-basis:max(0px,calc((100% - var(--mood-cell))/2 - var(--mood-cell)))}
-    .st-day-mood-track .st-day-mood-add-cell{flex:0 0 var(--mood-cell);height:var(--mood-large);display:grid;place-items:center;min-width:0;scroll-snap-align:none}
-    .st-day-mood-track .st-day-mood-cell{flex:0 0 var(--mood-cell);min-width:0;display:grid;justify-items:center;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--mood-large) 17px;align-items:center;scroll-snap-align:center;gap:5px;position:relative}
+    .st-day-mood-track :is(.st-day-mood-cell,.st-day-mood-add-cell){flex:0 0 var(--mood-cell);min-width:0;display:grid;justify-items:center;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--mood-large) 17px;align-items:center;gap:5px;position:relative}
+    .st-day-mood-track .st-day-mood-cell{scroll-snap-align:center}
+    .st-day-mood-track .st-day-mood-add-cell{scroll-snap-align:none}
     .st-day-page .st-day-mood-track .st-day-mood-cell button{width:var(--mood-large);height:var(--mood-large);min-height:0;aspect-ratio:1;box-sizing:border-box;filter:none;opacity:1;background:#080808;border:1.5px solid var(--mood-choice);border-radius:50%;box-shadow:none;font-size:37px;transform:scale(var(--mood-scale,.6285714));transform-origin:center;transition:none;touch-action:pan-x pan-y}
     .st-day-page .st-day-mood-track .st-day-mood-cell button.chosen{background:#080808;border-color:var(--mood-choice);box-shadow:none}
     .st-day-page .st-day-mood-track .st-day-mood-cell canvas.st-day-squish-face{width:88%;height:88%}
     .st-day-mood-track .st-day-mood-cell time{font-size:10px;line-height:1;color:#aaa;white-space:nowrap;font-variant-numeric:tabular-nums}
     .st-day-mood-track .st-day-mood-cell:has(button.chosen) time{color:#eee}
     .st-day-page .st-day-mood-row .st-day-mood-add{width:var(--mood-small);height:var(--mood-small);min-height:0;box-sizing:border-box;flex:none;font-size:24px;display:grid;place-items:center;padding:0;background:#191919;border:1px solid #424242;color:#ddd;filter:none;opacity:1;touch-action:pan-x pan-y}
-    .st-day-mood-row>.st-day-mood-add{position:absolute;left:calc(50% + var(--mood-large)/2 + 8px);top:calc((var(--mood-large) - var(--mood-small))/2)}
+    .st-day-mood-track .st-day-mood-add-cell>.st-day-mood-add{grid-row:1;margin:0;line-height:1;justify-self:center;align-self:center}
     .st-day-mood-empty{min-height:96px;display:grid;place-items:center;text-align:center;color:#aaa;font-size:11px;margin:0 auto;max-width:calc(var(--mood-large) + 20px)}
     .st-day-mood-picker[hidden],.st-day-mood-actions[hidden],.st-day-state-undo[hidden]{display:none!important}
     .st-day-page .st-day-split-main svg.st-day-state-orbit,.st-guide-preview .st-day-split svg.st-day-state-orbit{width:24px;height:24px;flex:0 0 24px;overflow:visible}
@@ -1923,6 +1924,8 @@
     // An explicitly selected overview is independent of the focused face.
     const viewId=resolveDayPeriod(moods,moodDay,editingPast,dayPeriodView);
     const canWrite=editingPast?!viewId:isToday&&(!viewId||viewId===String(latestId)||viewId===currentId);
+    // Adding a new mood belongs to the day, not the currently viewed mood group.
+    const canAddMood=isToday||editingPast;
     function alignWriteView(scope){if(viewId)dayPeriodView={day:moodDay,id:null}}
     const periodStates=dayStateObservations(r).filter(x=>periodMatches(r,x,"state",viewId)),periodEvents=dayEventObservations(r).filter(x=>periodMatches(r,x,"event",viewId)),periodNotes=r.notes.filter(x=>periodMatches(r,x,"note",viewId));
     // This selector controls the date and time of all subsequent marks,
@@ -1942,7 +1945,7 @@
     }
     const mood=daySection(b,isToday?"Как ты себя сейчас чувствуешь?":daySelected>today?"Настроение":"Как ты себя чувствовал?");
     mood.classList.add("st-day-mood-card");
-    const row=document.createElement("div");row.className="st-day-mood-row"+(canWrite?"":" readonly");mood.append(row);
+    const row=document.createElement("div");row.className="st-day-mood-row"+(canAddMood?"":" readonly");mood.append(row);
     const faces=document.createElement("div");faces.className="st-day-moods st-day-mood-track";faces.setAttribute("aria-label","Отметки настроения за день");
     const names=DAY_MOOD_NAMES;
     let periodTimer=0,autoMoodScroll=false;
@@ -1954,8 +1957,8 @@
     const newMark=!!previous&&previous.lastId!==latestId&&moods.some(e=>e.id===previous.lastId)&&!!latestId;
     let focused=moods.findIndex(e=>String(e.id)===(newMark?String(previous.lastId):viewId||String(previous?.id)));
     if(focused<0)focused=moods.length-1;
-    const firstMood=canWrite&&!moods.length;
-    let pickerVisible=canWrite&&(firstMood||dayMoodDraft?.day===moodDay);
+    const firstMood=canAddMood&&!moods.length;
+    let pickerVisible=canAddMood&&(firstMood||dayMoodDraft?.day===moodDay);
     // Continuous scale follows the actual scroll position, not a discrete selected class.
     function paintMoodPosition(position){
       cells.forEach((cell,i)=>{
@@ -1978,7 +1981,7 @@
       if(!smooth||Math.abs(faces.scrollLeft-x)<1){paintMoodPosition(index);activate(index)}
     };
     let drag=null,blockClick=false;
-    const add=canWrite?document.createElement("button"):null;
+    const add=canAddMood?document.createElement("button"):null;
     if(add){add.type="button";add.className="st-day-plus st-day-mood-add";add.textContent="+";add.setAttribute("aria-label","Добавить настроение")}
     for(const [i,e] of moods.entries()){
       const v=e.payload.value,cell=document.createElement("div");cell.className="st-day-mood-cell";
@@ -2001,7 +2004,7 @@
       if(firstMood)row.remove();else{const empty=document.createElement("div");empty.className="st-day-mood-empty";empty.textContent="Настроение не отмечено";row.append(empty)}dayMoodFocus={day:moodDay,id:null,lastId:null};
     }
     if(moods.length){const bar=document.createElement("div");bar.className="st-day-period-bar";const back=document.createElement("button");back.type="button";back.className="st-day-all-periods";back.textContent="Показать за весь день";back.setAttribute("aria-pressed",String(!viewId));back.onclick=()=>{clearTimeout(periodTimer);periodTimer=0;if(viewId)switchPeriod(null);else if(moods[focused])switchPeriod(String(moods[focused].id))};bar.append(back);mood.append(bar)}
-    if(canWrite){
+    if(canAddMood){
       const picker=document.createElement("div");picker.className="st-day-mood-picker"+(firstMood?" first-mood":"");picker.hidden=!pickerVisible;mood.append(picker);
       const choices=document.createElement("div");choices.className="st-day-moods";picker.append(choices);
       const actions=document.createElement("div");actions.className="st-day-mood-actions";picker.append(actions);
