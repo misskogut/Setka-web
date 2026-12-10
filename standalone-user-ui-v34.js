@@ -664,7 +664,7 @@
     const rows=new Map(DAY_TAGS.map(([key,label,path])=>[key,{key,label,path,iconId:key,dashboardHidden:false,hidden:false}]));
     for(const e of (d.events||[]).filter(e=>e.type==="day_context_catalog_v1"&&e.payload?.key).sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){
       const p=e.payload;if(LEGACY_STATE_EVENT_KEYS.has(p.key))continue;
-      const old=rows.get(p.key)||{key:p.key,label:p.label||"Событие",iconId:"plus",dashboardHidden:false,hidden:false};
+      const old=rows.get(p.key)||{key:p.key,label:p.label||"Событие",iconId:ENTITY_ICONS.find(x=>x[1].toLocaleLowerCase("ru-RU")===String(p.label||"").trim().toLocaleLowerCase("ru-RU"))?.[0]||"plus",dashboardHidden:false,hidden:false};
       const iconId=iconEntry(p.iconId)?.[0]||old.iconId;
       rows.set(p.key,{...old,label:typeof p.label==="string"&&p.label.trim()?p.label:old.label,iconId,path:entityIconPath(iconId),hidden:typeof p.hidden==="boolean"?p.hidden:old.hidden,dashboardHidden:typeof p.dashboardHidden==="boolean"?p.dashboardHidden:typeof p.hidden==="boolean"?p.hidden:old.dashboardHidden});
     }
