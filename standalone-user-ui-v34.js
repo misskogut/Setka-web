@@ -1853,7 +1853,7 @@
       }
 
     };
-    window.SetkaAIBridgeV1?.mountEntry(b);
+    if(isToday){const ai=window.SetkaAIBridgeV1;ai?.mountArticles(b);const articles=b.querySelector("[data-ai-projection=\"today-articles\"]");if(articles)calendar.after(articles);ai?.mountPending(mood,"mood",{position:"heading",key:"today-mood",refresh:dayRefresh,seen:true});ai?.mountPending(stateBox,"state",{position:"heading",key:"today-state",refresh:dayRefresh});ai?.mountPending(tagBox,"event",{position:"heading",key:"today-event",refresh:dayRefresh});ai?.mountPending(b,"note",{key:"today-note",refresh:dayRefresh});const pending=b.querySelector("[data-ai-projection=\"today-note\"]");if(pending)noteList.before(pending);ai?.markLink(mood.querySelector("h3"),"mood");ai?.markLink(stateBox.querySelector("h3"),"state");ai?.markLink(tagBox.querySelector("h3"),"event")}
   }
 
   function noteMood(n){const v=Object.prototype.hasOwnProperty.call(n,"noteMoodV1")?n.noteMoodV1:n.noteContextV1?.mood;return [1,2,3,4,5].includes(v)?v:null}
@@ -2056,6 +2056,7 @@
   function showNotes(){
     C.setNav("notes");
     const b=C.screen("Заметки","","МОЯ ПАМЯТЬ",showMe);
+    window.SetkaAIBridgeV1?.mountPending(b,"note",{refresh:refreshNotesFeed,seen:true});
     mountNoteEditor(b,{onSaved:refreshNotesFeed});
     const heading=document.createElement("h3");heading.className="st-notes-feed-heading";heading.textContent="История заметок";b.appendChild(heading);
     const list=document.createElement("div");list.id="stNotesFeed";list.className="st-notes-list";list.setAttribute("role","feed");list.setAttribute("aria-label","История заметок от новых к старым");b.appendChild(list);
@@ -2181,6 +2182,7 @@
   function showEvents(){
     C.setNav("events");
     const b=C.screen("События","Что произошло?","SETKA",C.showToday),d=C.getData();
+    window.SetkaAIBridgeV1?.mountPending(b,"event",{refresh:()=>refreshEventHistory(),seen:true});
     const editor=document.createElement("section");editor.className="st-card";b.append(editor);
     const options=document.createElement("div");options.className="st-event-primary-choices";editor.append(options);
     let selected=null,draftMood=null,draftStates=new Map(),pending=null,busy=false;
@@ -2216,7 +2218,7 @@
         window.dispatchEvent(new Event("setka:v34-sync-request"));if(editor.isConnected)showEvents();
       }catch(e){C.inlineStatus(editor,"Не удалось сохранить событие.","error")}finally{busy=false;save.disabled=false}
     };
-    const history=daySection(b,"История событий"),rows=window.SetkaObservationsV1.eventObservations(d).slice().reverse();
+    const history=daySection(b,"История событий");function refreshEventHistory(){history.replaceChildren();const h=document.createElement("h3");h.textContent="История событий";history.append(h);const rows=window.SetkaObservationsV1.eventObservations(C.getData()).slice().reverse();
     if(!rows.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Здесь появятся события, отмеченные в любом разделе.";history.append(p)}
     for(const e of rows){
       const row=document.createElement("article");row.className="st-event-history-row";
@@ -2231,7 +2233,7 @@
       }
       if(e.source==="note"||e.source==="state"){const open=document.createElement("button");open.type="button";open.className="st34-note-state-add";open.textContent=e.source==="note"?"Заметки":"Состояния";open.onclick=()=>e.source==="note"?showNotes():C.showSymptoms();row.append(open)}
       history.append(row);
-    }
+    }}refreshEventHistory();
   }
   C.showEvents=showEvents;
 
@@ -2249,7 +2251,7 @@
     const freeCount=window.SetkaObservationsV1.visiblePlayPeriods(window.SetkaObservationsV1.freePlayPeriods(d.patternExposures||[])).length;
     action(b,"История сессий",phase==="loading"&&!sessions.length&&!freeCount?"Загружаем из аккаунта…":`${sessions.length} сессий${freeCount?" · "+freeCount+" периодов свободной игры":""}`,showSessions);
     window.SetkaAIBridgeV1?.mountEntry(b);
-    action(b,"Заметки",phase==="loading"&&!d.notes.length?"Загружаем из аккаунта…":`${d.notes.length} сохранено`,showNotes);
+    const notesLink=action(b,"Заметки",phase==="loading"&&!d.notes.length?"Загружаем из аккаунта…":`${d.notes.length} сохранено`,showNotes);window.SetkaAIBridgeV1?.markLink(notesLink,"note");const eventsLink=action(b,"События","История событий",showEvents);window.SetkaAIBridgeV1?.markLink(eventsLink,"event");
     action(b,"Пульс","Дополнительные наблюдения с совместимого датчика",showPulse);
     action(b,"Очистить мою историю","Удалить данные этой копии с устройства",resetLocal);
   }

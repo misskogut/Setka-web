@@ -293,6 +293,7 @@
   function showStates(range=currentRange,keepExpanded=expandedStateId){
     currentRange=range;expandedStateId=keepExpanded;C.setNav("symptoms");
     const b=C.screen("Состояния","Что тебе интересно замечать в себе? Добавляй свои ощущения, эмоции и то, за чем хочется наблюдать.","МОЁ ПРОСТРАНСТВО",C.showPatterns);
+    window.SetkaAIBridgeV1?.mountPending(b,"state",{refresh:()=>showStates(currentRange,expandedStateId),seen:true});
     const states=activeStates();
     if(!states.length){
       const load=window.__SETKA_PRIVATE_CORPUS_V40__?.status?.()?.loadState;
