@@ -559,13 +559,15 @@
     .st-archive-today{width:auto;padding:0 10px}
     .st-notes-list[data-columns="2"],.st-notes-list[data-columns="4"]{display:grid;gap:7px;align-items:stretch;grid-template-columns:repeat(var(--archive-cols),minmax(0,1fr))}
     .st-notes-list[data-columns]>.st-empty,.st-notes-list[data-columns]>.st-secondary,.st-notes-list[data-columns]>.st-archive-expanded{grid-column:1/-1}
-    .st-archive-note-tile{display:flex;flex-direction:column;gap:5px;min-width:0;margin:0;padding:8px;border:1px solid var(--note-accent,#555);border-radius:14px;background:#090909;overflow-wrap:anywhere}
+    .st-archive-note-tile{display:flex;flex-direction:column;align-self:stretch;gap:7px;min-width:0;min-height:104px;margin:0;padding:8px;border:1px solid var(--note-accent,#555);border-radius:14px;background:#090909;overflow-wrap:anywhere}
     .st-archive-note-tile .st-archive-open{display:flex;flex-direction:column;gap:6px;width:100%;min-width:0;text-align:left;padding:0;border:0;background:transparent;color:#eee;font:inherit;cursor:pointer}
-    .st-archive-note-meta{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:10px;color:#aaa}
+    .st-archive-note-meta{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-height:25px;font-size:10px;color:#aaa}
     .st-archive-note-tile .st-note-mood{width:25px;height:25px}
     .st-archive-note-excerpt{font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-    .st-archive-note-tile .st-note-mark-groups{gap:4px;margin-top:3px;justify-content:flex-start}
-    .st-archive-note-tile .st-note-mark-group{gap:3px;justify-content:flex-start}
+    .st-archive-note-footer{margin-top:auto;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;gap:6px;min-width:0}
+    .st-archive-note-footer:empty,.st-archive-note-marks:empty{display:none}
+    .st-archive-note-tile .st-note-mark-groups{gap:4px;margin:0;justify-content:center;align-items:flex-end}
+    .st-archive-note-tile .st-note-mark-group{gap:3px;justify-content:center;align-items:flex-end}
     #st34Layer .st-archive-note-tile{--archive-mark-size:25px;--archive-state-icon:11px;--archive-event-icon:12px;--archive-event-radius:7px}
     #st34Layer .st-archive-note-tile .st-note-mark{width:var(--archive-mark-size);height:var(--archive-mark-size);min-width:0;min-height:0;flex:none;box-sizing:border-box;border-radius:50%;padding:0}
     #st34Layer .st-archive-note-tile .st-note-mark.event{border-radius:var(--archive-event-radius)}
@@ -573,8 +575,9 @@
     #st34Layer .st-archive-note-tile .st-note-mark.event svg{width:var(--archive-event-icon);height:var(--archive-event-icon)}
     .st-archive-note-tile .st-note-mark small{font-size:8px;line-height:8px}
     .st-archive-note-tile .st-note-mark span{font-size:12px!important}
-    .st-notes-list[data-columns="4"] .st-archive-note-tile{padding:5px;gap:4px;border-radius:10px}
-    .st-notes-list[data-columns="4"] .st-archive-note-meta{font-size:9px;gap:2px}
+    .st-notes-list[data-columns="4"] .st-archive-note-tile{padding:5px;gap:5px;min-height:78px;border-radius:10px}
+    .st-notes-list[data-columns="4"] .st-archive-note-meta{font-size:9px;gap:2px;min-height:21px}
+    .st-notes-list[data-columns="4"] .st-archive-note-footer{gap:5px}
     .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-mood{width:21px;height:21px}
     .st-notes-list[data-columns="4"] .st-archive-note-excerpt{font-size:10px;-webkit-line-clamp:3}
     #st34Layer .st-notes-list[data-columns="4"] .st-archive-note-tile{--archive-mark-size:20px;--archive-state-icon:9px;--archive-event-icon:9.3px;--archive-event-radius:5.6px}
@@ -583,11 +586,17 @@
     .st-archive-note-tile .st-note-lotus-mini{width:34px;height:27px;display:inline-grid;place-items:center}
     .st-archive-note-tile .st-note-lotus-mini svg text{font-size:80px}
     .st-archive-note-tile .st-note-lotus-mini svg path{stroke-width:3}
-    .st-archive-note-tile .st34-note-preview-button{width:100%;min-width:0;max-width:100%;border-radius:8px;margin:2px 0 0}
-    .st-archive-note-tile .st-note-visual{width:100%;min-width:0;margin:2px 0 0}
-    .st-archive-note-tile .st-note-visual svg,.st-archive-note-tile .st-note-visual img{max-width:100%;max-height:85px;height:auto}
-    .st-archive-note-tile .st34-note-preview-label,.st-archive-note-tile .st34-note-open-mark{display:none}
-    .st-archive-note-tile .st34-note-no-preview{font-size:10px}
+    /* Identical circular viewport for every saved visual, without stretching the original content. */
+    #st34Layer .st-note-visual-slot{--note-visual-size:120px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;min-width:0;margin-top:8px}
+    #st34Layer .st-archive-note-footer .st-note-visual-slot{--note-visual-size:76px;margin-top:0}
+    #st34Layer .st-notes-list[data-columns="4"] .st-archive-note-footer .st-note-visual-slot{--note-visual-size:48px}
+    #st34Layer .st-note-visual-slot>.st34-note-preview-button,#st34Layer .st-note-visual-slot>.st-note-visual{display:grid;place-items:center;position:relative;width:min(100%,var(--note-visual-size));max-width:var(--note-visual-size);height:auto;aspect-ratio:1;box-sizing:border-box;margin:0;min-width:0;padding:0;background:#050505;border:1px solid #292929;border-radius:50%;overflow:hidden}
+    #st34Layer .st-note-visual-slot>.st-note-visual.footprint{border:0;background:transparent;--footprint-bg:#090909}
+    #st34Layer .st-note-visual-slot .st34-note-preview,#st34Layer .st-note-visual-slot .st-note-visual img,#st34Layer .st-note-visual-slot .st-note-visual svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;aspect-ratio:auto;min-width:0}
+    #st34Layer .st-note-visual-slot .st-note-visual.lotus svg{width:90%;height:90%}
+    #st34Layer .st-note-visual-slot .st-note-visual>small{position:absolute;bottom:5%;font-size:8px;color:#ddd;background:#0009;border-radius:5px;padding:1px 3px}
+    #st34Layer .st-note-visual-slot .st34-note-preview-label,#st34Layer .st-note-visual-slot .st34-note-open-mark{display:none}
+    .st-archive-note-tile .st34-note-no-preview{font-size:10px;text-align:center}
     .st-archive-expanded>.st-secondary{height:32px;font-size:12px;margin:0}
     .st-archive-expanded>.st34-note-card{margin:6px 0}
 
@@ -820,7 +829,6 @@
     });
     // Saved mood is a display badge; context editing is available only via the pencil.
     renderNoteLotusBadge(header,n,card);
-    renderNoteVisual(card,n);
     const markArea=document.createElement("div");card.append(markArea);
     const redrawMarks=()=>{markArea.replaceChildren();renderNoteMarks(markArea,row())};
     redrawMarks();
@@ -840,6 +848,7 @@
       card.updateNoteEditorMood=updateMoodButton;
 
     }
+    appendNoteVisual(card,n);
     parent.appendChild(card);return card;
   }
 
@@ -2268,12 +2277,16 @@
     const ctxVisual=renderStoredNoteContext(card,n);
     if(!ctxVisual&&replay?.config&&!replay.unavailable){
       const open=document.createElement("button");open.type="button";open.className="st34-note-preview-button";open.setAttribute("aria-label","Открыть паттерн в момент заметки");
-      const canvas=document.createElement("canvas");canvas.className="st34-note-preview";canvas.width=compact?240:720;canvas.height=compact?166:500;open.appendChild(canvas);
+      const canvas=document.createElement("canvas");canvas.className="st34-note-preview";canvas.width=canvas.height=compact?192:480;open.appendChild(canvas);
       const mark=document.createElement("span");mark.className="st34-note-open-mark";mark.textContent="Открыть ↗";open.appendChild(mark);
       open.onclick=()=>openNoteMoment(n);card.appendChild(open);
       const label=document.createElement("div");label.className="st34-note-preview-label";label.textContent="ПАТТЕРН В МОМЕНТ ЗАМЕТКИ";card.appendChild(label);
       requestAnimationFrame(()=>{if(compact&&!canvas.isConnected)return;try{Setka.renderPreview?.(canvas,clone(replay.config),replay.frame,replay.pid)}catch(e){console.warn("SETKA note preview failed",e)}});
     }else if(!ctxVisual&&replay?.unavailable){const empty=document.createElement("div");empty.className="st34-note-no-preview";empty.textContent="Сохранённая версия сквиша недоступна.";card.append(empty)}
+  }
+  function appendNoteVisual(parent,n,{compact=false}={}){
+    const slot=document.createElement("div");slot.className="st-note-visual-slot";
+    renderNoteVisual(slot,n,{compact});if(slot.childElementCount)parent.append(slot);
   }
   function renderStoredNoteContext(card,n){
     const ctx=n.noteContextV1||{};
@@ -2323,7 +2336,11 @@
   function archiveNoteColor(n){const mood=archiveNoteMood(n);return mood==null?"#aaa":dayMoodColor(mood)}
   function renderArchiveNoteTile(parent,n){
     const card=document.createElement("article");card.className="st-archive-note-tile";card.dataset.noteId=String(n.id);const mood=archiveNoteMood(n),color=mood==null?"#555":dayMoodColor(mood);card.style.setProperty("--note-accent",color);card.style.setProperty("--note-icon",mood==null?"#bbb":color);
-    const open=document.createElement("button");open.type="button";open.className="st-archive-open";open.setAttribute("aria-label","Открыть заметку: "+String(n.text||"").slice(0,100));const meta=document.createElement("div");meta.className="st-archive-note-meta";if(mood!==null){const face=document.createElement("span");face.className="st-note-mood";contextMoodArt(face,mood,false);meta.append(face)}const time=document.createElement("time"),day=archiveDate(n);time.textContent=day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}):"";meta.append(time);renderNoteLotusBadge(meta,n,card,{compact:true});const text=document.createElement("span");text.className="st-archive-note-excerpt";text.textContent=n.text||"";open.append(meta,text);open.onclick=()=>{if(notesHistoryBusy())return;archiveExpanded=String(n.id);refreshNotesFeed();document.querySelector("#stNotesFeed .st-archive-expanded")?.scrollIntoView({block:"nearest"})};card.append(open);renderNoteVisual(card,n,{compact:true});renderNoteMarks(card,n);parent.append(card);
+    const open=document.createElement("button");open.type="button";open.className="st-archive-open";open.setAttribute("aria-label","Открыть заметку: "+String(n.text||"").slice(0,100));const meta=document.createElement("div");meta.className="st-archive-note-meta";if(mood!==null){const face=document.createElement("span");face.className="st-note-mood";contextMoodArt(face,mood,false);meta.append(face)}const time=document.createElement("time"),day=archiveDate(n);time.textContent=day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}):"";meta.append(time);renderNoteLotusBadge(meta,n,card,{compact:true});const text=document.createElement("span");text.className="st-archive-note-excerpt";text.textContent=n.text||"";open.append(meta,text);open.onclick=()=>{if(notesHistoryBusy())return;archiveExpanded=String(n.id);refreshNotesFeed();document.querySelector("#stNotesFeed .st-archive-expanded")?.scrollIntoView({block:"nearest"})};card.append(open);
+    const footer=document.createElement("div");footer.className="st-archive-note-footer";
+    const marks=document.createElement("div");marks.className="st-archive-note-marks";renderNoteMarks(marks,n);if(marks.childElementCount)footer.append(marks);
+    appendNoteVisual(footer,n,{compact:true});if(footer.childElementCount)card.append(footer);
+    parent.append(card);
   }
 
   // Refresh just the timeline, never the editor or its in-flight save.
