@@ -634,6 +634,7 @@
     return [...tags.values()].filter(x=>!hidden.has(x[0])&&!LEGACY_STATE_EVENT_KEYS.has(x[0]));
   }
   C.getLinkedEventCatalog=()=>linkedEventCatalog(C.getData());
+  C.getDefaultEventCatalog=()=>DAY_TAGS.map(x=>x.slice());
   function mountLinkedEventPicker(parent,get,onChoose){
     const root=document.createElement("div");root.className="st34-note-state-picker st-linked-event-picker";
     const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add";
