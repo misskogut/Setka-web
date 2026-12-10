@@ -196,3 +196,8 @@ body.setka-sheet-layout #st34Layer.st-note-keyboard .st-note-editor-inline .st-n
 body.setka-sheet-layout #st34Layer.st-note-keyboard .st-note-editor-inline .st34-note-state-picker{margin:0}
 body.setka-sheet-layout #st34Layer.st-note-keyboard .st-note-editor-inline .st-row>.st-primary{margin-top:2px;height:40px;min-height:40px}
 body.setka-sheet-layout #st34Layer.st-note-keyboard .st-note-editor-inline .st34-note-state-chips{margin:0}
+
+/* Today: fixed header row outside the only scrolling content area. */
+body.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-header) {display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;padding:6px 0 0;}
+body.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-header) > .st-today-header {flex:0 0 auto;position:static;padding:0 18px 8px;margin:0 0 9px;}
+body.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-header) > #stBody {flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding:0 18px 22px;touch-action:pan-y;}

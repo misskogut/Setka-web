@@ -15,6 +15,7 @@
   const pageByTitle={'Сегодня':'today','Журнал дня':'today','Заметки':'notes','Записать мысль':'notes','Пульс':'pulse','Состояния':'symptoms','Симптомы':'symptoms','Я':'me','События':'events'};
   function panelPage(screenTitle=title(),kicker=wrap.querySelector('.st-kicker')?.textContent){return pageByTitle[screenTitle]||(['ПЕРЕД СЕССИЕЙ','ОЦЕНКА ПОСЛЕ','ГОТОВО'].includes(kicker)?'today':null)}
   const visible=()=>!layer.classList.contains('hidden');
+  const getScroller=()=>wrap.querySelector(':scope > .st-today-header')?wrap.querySelector(':scope > #stBody')||wrap:wrap;
   const title=()=>wrap.querySelector('.st-title')?.textContent?.trim()||'';
   let page=pageByTitle[title()]||'today',contentPage=page,frame=0,savedRoute=null,fromDock=false;
   const drafts=new Map(),savedComposers=new WeakSet();
@@ -169,16 +170,16 @@
     layer.classList.toggle('st-note-keyboard',editing);
     if(!editing)return;
     layer.style.setProperty('--st-note-viewport-top',`${offset}px`);
-    const form=keyboardForm.getBoundingClientRect(),view=wrap.getBoundingClientRect();
+    const scroller=getScroller(),form=keyboardForm.getBoundingClientRect(),view=scroller.getBoundingClientRect();
     const header=keyboardForm.closest('.st34-note-card')?.querySelector('.st34-note-header')?.getBoundingClientRect();
     // Include the original date when space permits; always prioritize the
     // editable text and its Save/Cancel row, not the replay preview.
     const top=header&&form.bottom-header.top<=view.height-12?header.top:form.top;
     if(!wasEditing||top<view.top+6||form.bottom>view.bottom-6){
-      wrap.scrollTop+=top-view.top-6;
+      scroller.scrollTop+=top-view.top-6;
     }
   }
   wrap.addEventListener('focusin',()=>{viewport();requestAnimationFrame(viewport)});
   window.visualViewport?.addEventListener('resize',viewport);window.visualViewport?.addEventListener('scroll',viewport);window.addEventListener('resize',viewport);
-  window.__SETKA_SHEET_LAYOUT_V1__={version:'1.3.0',close,activate};sync();
+  window.__SETKA_SHEET_LAYOUT_V1__={version:'1.3.1',close,activate,getScroller};sync();
 })();

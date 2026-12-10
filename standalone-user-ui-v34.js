@@ -249,7 +249,7 @@
     #stTodayTools{display:flex;flex:0 0 auto!important;gap:6px;align-items:center;justify-content:flex-end;margin-left:auto;min-width:0}
     /* One native header inside the scrolling sheet. Sticky is relative to
        .st-wrap (or the layer in the legacy layout), never the viewport. */
-    #st34Layer .st-top.st-today-header{position:sticky;top:0;z-index:50;box-sizing:border-box;align-items:center;gap:9px;background:#0a0a0a;padding:0 0 8px;margin:0 0 9px;box-shadow:0 -7px 0 #0a0a0a}
+    #st34Layer .st-top.st-today-header{position:static;flex:0 0 auto;z-index:50;box-sizing:border-box;align-items:center;gap:9px;background:#0a0a0a;padding:0 0 8px;margin:0 0 9px}
     #st34Layer .st-top.st-today-header>.st-back{width:36px;height:36px;flex:0 0 36px;font-size:22px}
     #st34Layer .st-top.st-today-header>div:not(#stTodayTools){flex:1;min-width:0}
     #st34Layer .st-top.st-today-header .st-title{font-size:23px;font-weight:650;line-height:1.15;margin:0!important;overflow-wrap:anywhere}
@@ -1330,7 +1330,7 @@
     overlay.focus({preventScroll:true});
     if(!reduced&&visual.animate){motion=visual.animate([{transform:small},{transform:full}],timing);dim=shade.animate([{opacity:0},{opacity:1}],timing);motion.finished.then(()=>{if(!closing&&!finished){details.start();visual.classList.add("is-detailed")}},()=>{})}else{details.start();visual.classList.add("is-detailed")}
   }
-  function dayRefresh(){const wrap=document.querySelector("#st34Layer #stBody")?.parentElement,top=wrap?.scrollTop||0;showToday(true);if(wrap)wrap.scrollTop=top}
+  function dayRefresh(){const wrap=window.__SETKA_SHEET_LAYOUT_V1__?.getScroller?.()||document.querySelector("#st34Layer #stBody")?.parentElement,top=wrap?.scrollTop||0;showToday(true);if(wrap)wrap.scrollTop=top}
   function daySection(parent,title,html=""){const el=document.createElement("section");el.className="st-day-card";el.innerHTML='<h3>'+esc(title)+'</h3>'+html;parent.appendChild(el);return el}
   // Both the single capsule and its two daughters occupy the same
   // outer rectangle; only the internal corners and central gap change.
@@ -1939,7 +1939,7 @@
       }
 
     };
-    if(isToday){const ai=window.SetkaAIBridgeV1;ai?.mountArticles(b);const articles=b.querySelector("[data-ai-projection=\"today-articles\"]");if(articles)calendar.after(articles)}
+    if(isToday)window.SetkaAIBridgeV1?.mountArticles(b,{position:"append"});
   }
 
   function noteMood(n){const v=Object.prototype.hasOwnProperty.call(n,"noteMoodV1")?n.noteMoodV1:n.noteContextV1?.mood;return [1,2,3,4,5].includes(v)?v:null}
@@ -2094,7 +2094,7 @@
       if(!slot.isConnected)return;
       const list=parent.querySelector(".st-day-note-cards"),field=panel.querySelector("textarea"),note=C.getData().notes.find(n=>String(n.id)===String(id));
       if(!list||!note)return;
-      const wrap=parent.parentElement,top=wrap?.scrollTop||0;
+      const wrap=window.__SETKA_SHEET_LAYOUT_V1__?.getScroller?.()||parent.parentElement,top=wrap?.scrollTop||0;
       slot.dataset.savingNote="true";transitioning=true;paint(false);
       // Capture the written field before keyboard dismissal. All coordinates
       // are relative to the scrolling dashboard, not the mobile viewport.

@@ -379,7 +379,7 @@ function markLink(el,kind){if(!el)return;el.dataset.aiKindIndicator=kind;refresh
 async function markKindSeen(k){
  if(busy||locked)return;busy=true;try{const s=read();const kinds=k==="state"||k==="mood"?["state","mood"]:[k];if((s.unreadKindsV1||[]).some(x=>kinds.includes(x))){s.unreadKindsV1=s.unreadKindsV1.filter(x=>!kinds.includes(x));await write(s)}}catch{}finally{busy=false;refreshDots()}
 }
-function scroller(){const layer=document.querySelector("#st34Layer");return window.__SETKA_SHEET_LAYOUT_V1__?layer?.querySelector(".st-wrap"):layer}
+function scroller(){const layer=document.querySelector("#st34Layer");return window.__SETKA_SHEET_LAYOUT_V1__?.getScroller?.()||(window.__SETKA_SHEET_LAYOUT_V1__?layer?.querySelector(".st-wrap"):layer)}
 let preserved=null;
 function refreshPreserving(fn){
  if(typeof fn!=="function")return;const scroll=scroller(),top=scroll?.scrollTop||0;
