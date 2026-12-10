@@ -2256,7 +2256,7 @@
     action(b,"Очистить мою историю","Удалить данные этой копии с устройства",resetLocal);
   }
 
-  C.showToday=showToday;C.showDayJournal=showDayJournal;
+  C.showToday=showToday;C.showAIToday=()=>{const now=new Date();daySelected=dayKey(now);dayMonth=new Date(now.getFullYear(),now.getMonth(),1);dayEditDate=null;dayPeriodView=null;showToday();return true};C.showDayJournal=showDayJournal;
   C.showMe=showMe;
   // An archive may finish loading after Notes is already open. Repaint that view without losing data.
   for(const event of ["setka:v40-private-corpus-load","setka:v40-private-corpus-restored","setka:guest-archive-restored","setka:personal-archive-restored","setka:states-restored"])window.addEventListener(event,()=>{

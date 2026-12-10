@@ -256,7 +256,7 @@
   function stateMini(pts){const p=pts.slice(-7).filter(x=>x.intensity!=null&&Number.isFinite(Number(x.intensity)));if(p.length<2)return "";return '<svg class="st34-state-mini" viewBox="0 0 44 24" aria-hidden="true"><polyline points="'+p.map((x,i)=>[2+i*40/(p.length-1),22-Math.min(10,Math.max(0,Number(x.intensity)))*2].join(",")).join(" ")+'" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
   function renderStateCard(parent,s,range){
     const pts=pointsFor(s,range),latestPoint=latestFor(s),latest=Number.isInteger(latestPoint?.intensity)?latestPoint.intensity:null,trend=trendObservation(pts),setka=setkaObservation(s,range);
-    const card=document.createElement("section");card.className="st34-state-card";const [accent,path]=stateArt(s.name);card.style.setProperty("--state-accent",latestPoint?accent:"#919191");
+    const card=document.createElement("section");card.className="st34-state-card";card.dataset.aiStateId=String(s.id);const [accent,path]=stateArt(s.name);card.style.setProperty("--state-accent",latestPoint?accent:"#919191");
     const head=document.createElement("div");head.className="st34-state-head";head.innerHTML=`<span class="st34-state-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></span><div><div class="st34-state-name">${esc(s.name)}</div><div class="st34-state-last">${latestPoint?esc(latestPoint.event?.payload?.aiTimePrecisionV1==="date"?latestPoint.observationDayV1:dt(latestPoint.observedAt)):"Пока нет отметок"}</div></div>${stateMini(pointsFor(s,0))}<div class="st34-state-now">${latest===null?"—":latest+"/10"}</div>`;card.appendChild(head);
 
     const actions=document.createElement("div");actions.className="st34-state-actions";actions.innerHTML='<button type="button" class="st34-mark-btn" aria-label="Отметить состояние">+ Отметить</button><button type="button" class="st34-details-btn">История ›</button>';card.appendChild(actions);
@@ -290,10 +290,11 @@
     toggle.onclick=()=>{picker.classList.toggle("open");toggle.textContent=picker.classList.contains("open")?"Свернуть":"+ Добавить состояние"};
   }
 
+  function refreshStateAfterAI(b,r,range){if(!b.isConnected)return;const state=activeStates().find(s=>String(s.name).trim().toLocaleLowerCase("ru-RU")===String(r.text).trim().toLocaleLowerCase("ru-RU"));if(!state)return;const previous=[...b.querySelectorAll("[data-ai-state-id]")].find(x=>x.dataset.aiStateId===String(state.id));if(previous?.querySelector(".st34-mark-editor.open"))return;const slot=document.createElement("div");renderStateCard(slot,state,range);const next=slot.firstElementChild;if(previous)previous.replaceWith(next);else {b.querySelector(".st34-state-empty")?.remove();const last=[...b.querySelectorAll(".st34-state-card")].at(-1);if(last)last.after(next);else b.querySelector(".st34-add-wrap")?.after(next)}}
   function showStates(range=currentRange,keepExpanded=expandedStateId){
     currentRange=range;expandedStateId=keepExpanded;C.setNav("symptoms");
     const b=C.screen("Состояния","Что тебе интересно замечать в себе? Добавляй свои ощущения, эмоции и то, за чем хочется наблюдать.","МОЁ ПРОСТРАНСТВО",C.showPatterns);
-    window.SetkaAIBridgeV1?.mountPending(b,"state",{refresh:()=>showStates(currentRange,expandedStateId),seen:true});
+    window.SetkaAIBridgeV1?.mountPending(b,"state",{refresh:r=>refreshStateAfterAI(b,r,currentRange),seen:true});
     const states=activeStates();
     if(!states.length){
       const load=window.__SETKA_PRIVATE_CORPUS_V40__?.status?.()?.loadState;
