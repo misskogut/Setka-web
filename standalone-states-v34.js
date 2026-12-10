@@ -37,6 +37,11 @@
 
     .st34-state-card{padding:10px 11px;margin:7px 0;border-radius:15px;background:#171719;border-color:#29292d}.st34-state-head{align-items:center;gap:8px}.st34-state-ico{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--state-accent) 12%,#202020);color:var(--state-accent);flex:none}.st34-state-ico svg{width:19px;height:19px}.st34-state-head>div:nth-child(2){flex:1;min-width:0}.st34-state-name{font-size:13px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}.st34-state-last{font-size:10px;margin-top:3px;color:#a0a0a5}.st34-state-now{font-size:16px;color:var(--state-accent);margin-left:0}.st34-state-mini{width:40px;height:22px;flex:none;color:var(--state-accent)}.st34-state-actions{display:flex;justify-content:flex-end;gap:7px;margin:6px 0 0}.st34-state-actions button{height:30px;min-width:38px;border:1px solid #37373c;background:#222226;color:#d8d8de;font-size:11px;padding:0 10px;border-radius:10px}.st34-state-actions .st34-mark-btn{color:var(--state-accent);font-weight:600}.st34-add-wrap{margin:5px 0 12px;padding:0;border:0}.st34-add-state{height:auto;min-height:44px;border-radius:14px;text-align:left;padding:10px 12px;background:#1c1c20}.st34-add-hint{font-size:11px;color:#a0a0a5}.st34-state-preset{background:#222229;border-color:#35353a}.st34-states-sync{font-size:10px;color:#8c8c92}.st34-state-card .st34-mark-save{background:#f2f2f2;color:#171717}.st34-state-picker{border-radius:15px}.st34-state-preset:active{background:#463953}
   `;
+  style.textContent+=`
+    .st-states-quick{margin-bottom:14px}.st-state-quick-context[hidden],.st-states-quick [hidden]{display:none!important}.st-state-quick-context{margin-top:12px}.st-state-quick-context p{margin:4px 0}.st-state-quick-context textarea{min-height:86px}
+    .st-state-history-section>h3{font-size:16px;margin:18px 0 10px}.st-state-history-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.st-state-history-metrics>div{display:grid;gap:4px;background:#101010;border:1px solid #303030;border-radius:12px;padding:8px;min-width:0}.st-state-history-metrics b{font-size:17px}.st-state-history-metrics small{font-size:10px;color:#999;overflow-wrap:normal}
+    .st-state-history-timeline{display:grid;gap:6px;margin:12px 0;font-size:12px}.st-state-history-timeline>div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #333;color:#ccc}.st-state-history-timeline>div span:last-child{color:#aaa;white-space:nowrap}.st-state-history-timeline>small{color:#999}
+  `;
   document.head.appendChild(style);
 
   function data(){return C.getData()}
@@ -220,40 +225,6 @@
     [[7,"7 дней"],[30,"30 дней"],[0,"Всё"]].forEach(([v,t])=>{const b=document.createElement("button");b.textContent=t;b.classList.toggle("active",v===currentRange);b.onclick=()=>{currentRange=v;expandedStateId=s.id;showStates(v,s.id)};row.appendChild(b)});parent.appendChild(row);
   }
 
-  function markEditor(card,s,latest,range){
-    const editor=document.createElement("div");editor.className="st34-mark-editor";
-    const value=document.createElement("div");value.className="st34-mark-value";value.textContent=`${latest}/10`;editor.appendChild(value);
-    const slider=document.createElement("input");slider.type="range";slider.min=0;slider.max=10;slider.step=1;slider.value=latest;slider.oninput=()=>value.textContent=`${slider.value}/10`;editor.appendChild(slider);
-    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-state-note-toggle";toggle.textContent="+";toggle.setAttribute("aria-label","Добавить заметку");toggle.setAttribute("aria-expanded","false");
-    const noteField=document.createElement("div");noteField.className="st34-state-note-field";noteField.hidden=true;
-    const ta=document.createElement("textarea");ta.className="st-textarea";ta.placeholder="Что ты замечаешь?";ta.setAttribute("aria-label","Заметка к состоянию");ta.maxLength=5000;noteField.appendChild(ta);
-    toggle.onclick=()=>{noteField.hidden=!noteField.hidden;toggle.setAttribute("aria-expanded",String(!noteField.hidden));if(!noteField.hidden)ta.focus({preventScroll:true})};
-    const save=document.createElement("button");save.type="button";save.className="st34-mark-save";save.textContent="Сохранить отметку";
-    let check=null,note=null,draftEvents=[],draftMood=null;
-    const context=document.createElement("div");context.className="st-note-context-tools";
-    C.mountLinkedEventPicker?.(context,()=>draftEvents,items=>{draftEvents=items;return true});
-    C.mountLinkedMoodPicker?.(context,()=>draftMood,m=>{draftMood=m;return true});
-    save.onclick=async()=>{
-      if(save.disabled)return;save.disabled=true;
-      const d=data(),v=Number(slider.value),now=new Date().toISOString(),text=ta.value.trim();
-      if(!check){check={id:C.id("check"),symptomId:s.id,sessionId:null,phase:"standalone",intensity:v,observedAt:now,localOffsetMinutes:C.localOffset()};d.checkins.push(check)}
-      else{check.intensity=v;check.updatedAt=now;const old=d.checkins.find(x=>x.id===check.id);if(old)Object.assign(old,check);else d.checkins.push(check)}
-      C.applyLinkedEvents?.(check,draftEvents);check.linkedMoodV1=draftMood;
-      const currentCheck=d.checkins.find(x=>x.id===check.id);if(currentCheck&&currentCheck!==check)Object.assign(currentCheck,check);
-      const state=d.symptoms.find(x=>x.id===s.id);if(state){state.lastIntensity=v;state.updatedAt=now}
-      if(text||note){
-        if(!note)note=C.createNoteRecord({text,observedAt:check.observedAt,updatedAt:now,noteOriginV1:"state",stateCheckinIds:[check.id]});
-        else{note.text=text||note.text;note.updatedAt=now}
-        C.storeNoteRecord(note)
-      }
-      const immediate=C.save();if(!immediate&&C.whenSaved&&!await C.whenSaved()){C.inlineStatus(editor,"Не удалось сохранить отметку. Попробуй ещё раз.","error");save.disabled=false;return}
-      C.recordEvent?.("symptom_checkin",{symptomId:s.id,intensity:v},false);if(note)C.recordEvent?.("note_create",{noteId:note.id,noteType:"text",patternId:null,state:null},false);
-      requestStateSync();if(editor.isConnected)showStates(range);
-    };
-    context.append(toggle);editor.append(context,noteField,save);card.appendChild(editor);return editor;
-  }
-
-
   function defaultStateArt(name){
     const n=String(name).toLowerCase();
     if(/сон|заснут/.test(n))return ["#a6b5eb","M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"];
@@ -269,23 +240,29 @@
     const card=document.createElement("section");card.className="st34-state-card";card.dataset.aiStateId=String(s.id);const [accent,path]=stateArt(s.name);card.style.setProperty("--state-accent",latestPoint?accent:"#919191");
     const head=document.createElement("div");head.className="st34-state-head";head.innerHTML=`<span class="st34-state-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></span><div><div class="st34-state-name">${esc(s.name)}</div><div class="st34-state-last">${latestPoint?esc(latestPoint.event?.payload?.aiTimePrecisionV1==="date"?latestPoint.observationDayV1:dt(latestPoint.observedAt)):"Пока нет отметок"}</div></div>${stateMini(pointsFor(s,0))}<div class="st34-state-now">${latest===null?"—":latest+"/10"}</div>`;card.appendChild(head);
 
-    const actions=document.createElement("div");actions.className="st34-state-actions";actions.innerHTML='<button type="button" class="st34-mark-btn" aria-label="Отметить состояние">+ Отметить</button><button type="button" class="st34-details-btn">История ›</button>';card.appendChild(actions);
+    const actions=document.createElement("div");actions.className="st34-state-actions";actions.innerHTML='<button type="button" class="st34-details-btn">История и статистика ›</button>';card.appendChild(actions);
     const iconEdit=document.createElement("button");iconEdit.type="button";iconEdit.textContent="Значок";actions.append(iconEdit);
     const iconPanel=document.createElement("div");iconPanel.hidden=true;card.append(iconPanel);iconEdit.onclick=()=>{iconPanel.hidden=!iconPanel.hidden;if(iconPanel.hidden)return;iconPanel.replaceChildren();C.mountEntityIconPicker?.(iconPanel,s.iconIdV1,id=>{s.iconIdV1=id;s.updatedAt=new Date(Math.max(Date.now(),(Date.parse(s.updatedAt)||0)+1)).toISOString();C.save();requestStateSync();const path=C.entityIconPath?.(id);if(path)head.querySelector(".st34-state-ico path")?.setAttribute("d",path)})};
-    const editor=markEditor(card,s,latest??5,range);
+    // All new marks are made in the shared quick-entry grid above.
     const linked=linkedNotesFor(data(),s.id);
 
     const details=document.createElement("div");details.className="st34-state-details";if(expandedStateId===s.id)details.classList.add("open");
     periods(details,s);
     const summary=document.createElement("div");summary.className="st34-state-summary";summary.innerHTML=`<strong>${esc(trend.title)}</strong><span>${esc(trend.body)}</span>`;details.appendChild(summary);
+    const history=C.stateObservations(data()).filter(x=>x.symptomId===s.id&&Date.parse(x.observedAt)>=cutoff(range)).slice().reverse();
+    const metrics=document.createElement("div");metrics.className="st-state-history-metrics";const rated=history.filter(x=>Number.isInteger(x.intensity));
+    for(const [label,value] of [["Отметок",history.length],["С оценкой",rated.length],["Средняя интенсивность",rated.length?(rated.reduce((a,x)=>a+x.intensity,0)/rated.length).toFixed(1):"—"]]){const item=document.createElement("div"),v=document.createElement("b"),l=document.createElement("small");v.textContent=String(value);l.textContent=label;item.append(v,l);metrics.append(item)}details.append(metrics);
     if(pts.length)details.appendChild(drawGraph(pts));
+    const timeline=document.createElement("div");timeline.className="st-state-history-timeline";const title=document.createElement("b");title.textContent="История отметок";timeline.append(title);
+    for(const x of history.slice(0,40)){const row=document.createElement("div"),date=document.createElement("span"),value=document.createElement("span");date.textContent=x.timeScopeV1==="day"?(x.observationDayV1||dt(x.observedAt))+" · за день":dt(x.observedAt);value.textContent=Number.isInteger(x.intensity)?x.intensity+"/10":"Без оценки";row.append(date,value);timeline.append(row)}
+    if(!history.length){const p=document.createElement("small");p.textContent="В этом периоде отметок пока нет.";timeline.append(p)}
+    details.append(timeline);
     if(linked.length)linkedNoteBlock(details,linked);
     const obs=document.createElement("div");obs.className="st34-setka-observation";obs.innerHTML=`<div class="eyebrow">SETKA И ЭТО СОСТОЯНИЕ</div><strong>${esc(setka.title)}</strong><p>${esc(setka.body)}</p>`;details.appendChild(obs);card.appendChild(details);
 
-    const markBtn=actions.querySelector(".st34-mark-btn"),detailsBtn=actions.querySelector(".st34-details-btn");
-    markBtn.onclick=()=>{const open=editor.classList.toggle("open");markBtn.textContent=open?"Свернуть":"+ Отметить"};
-    detailsBtn.textContent=details.classList.contains("open")?"Скрыть":"История ›";
-    detailsBtn.onclick=()=>{const open=details.classList.toggle("open");expandedStateId=open?s.id:null;detailsBtn.textContent=open?"Скрыть":"История ›"};
+    const detailsBtn=actions.querySelector(".st34-details-btn");
+    detailsBtn.textContent=details.classList.contains("open")?"Свернуть":"История и статистика ›";
+    detailsBtn.onclick=()=>{const open=details.classList.toggle("open");expandedStateId=open?s.id:null;detailsBtn.textContent=open?"Свернуть":"История и статистика ›"};
     parent.appendChild(card);
   }
 
@@ -302,23 +279,50 @@
     toggle.onclick=()=>{picker.classList.toggle("open");toggle.textContent=picker.classList.contains("open")?"Свернуть":"+ Добавить состояние"};
   }
 
-  function refreshStateAfterAI(b,r,range){if(!b.isConnected)return;const state=activeStates().find(s=>String(s.name).trim().toLocaleLowerCase("ru-RU")===String(r.text).trim().toLocaleLowerCase("ru-RU"));if(!state)return;const previous=[...b.querySelectorAll("[data-ai-state-id]")].find(x=>x.dataset.aiStateId===String(state.id));if(previous?.querySelector(".st34-mark-editor.open"))return;const slot=document.createElement("div");renderStateCard(slot,state,range);const next=slot.firstElementChild;if(previous)previous.replaceWith(next);else {b.querySelector(".st34-state-empty")?.remove();const last=[...b.querySelectorAll(".st34-state-card")].at(-1);if(last)last.after(next);else b.querySelector(".st34-add-wrap")?.after(next)}}
   function showStates(range=currentRange,keepExpanded=expandedStateId){
     currentRange=range;expandedStateId=keepExpanded;C.setNav("symptoms");
-    const b=C.screen("Состояния","Что тебе интересно замечать в себе? Добавляй свои ощущения, эмоции и то, за чем хочется наблюдать.","МОЁ ПРОСТРАНСТВО",C.showPatterns);
-    window.SetkaAIBridgeV1?.mountPending(b,"mood",{key:"page-mood",seen:true});
-    window.SetkaAIBridgeV1?.mountPending(b,"state",{refresh:r=>refreshStateAfterAI(b,r,currentRange),seen:true});
-    const states=activeStates();
-    if(!states.length){
-      const load=window.__SETKA_PRIVATE_CORPUS_V40__?.status?.()?.loadState;
-      const e=document.createElement("div");e.className="st34-state-empty";
-      e.textContent=load==="loading"?"Загружаем твои состояния из аккаунта…":load==="error"?"Не удалось загрузить состояния из облака. Данные на сервере не удалены.":"Добавь состояние, которое хочется наблюдать. После нескольких отметок SETKA начнёт показывать понятные изменения и связи с сессиями.";
-      b.appendChild(e);
-      if(load==="error"){const retry=document.createElement("button");retry.type="button";retry.className="st34-add-state";retry.textContent="Повторить загрузку";retry.onclick=()=>window.__SETKA_PRIVATE_CORPUS_V40__?.ensureHydrated?.();b.appendChild(retry)}
+    const b=C.screen("Состояния","","МОЁ ПРОСТРАНСТВО",C.showPatterns);
+    const quick=document.createElement("div");quick.className="st-day-page st-states-quick";b.append(quick);
+    const card=document.createElement("section");card.className="st-day-card st-day-state-card";quick.append(card);
+    const heading=document.createElement("h3");heading.textContent="Мои состояния";const plus=document.createElement("button");plus.type="button";plus.className="st-day-plus";plus.textContent="+";plus.setAttribute("aria-label","Управление состояниями");plus.setAttribute("aria-expanded","false");heading.append(plus);card.append(heading);
+    const grid=document.createElement("div");grid.className="st-day-split-grid";card.append(grid);
+    const manager=document.createElement("div");manager.hidden=true;card.append(manager);
+    const context=document.createElement("div");context.className="st-state-quick-context";context.hidden=true;card.append(context);
+    const status=document.createElement("p");status.className="st-day-small";status.setAttribute("role","status");context.append(status);
+    const tools=document.createElement("div");tools.className="st-note-context-tools";context.append(tools);
+    let openId=null,managing=false,activeId=null,noteId=null,contextMood=null,contextEvents=[];
+    const history=document.createElement("section");history.className="st-state-history-section";const historyTitle=document.createElement("h3");historyTitle.textContent="История и статистика";history.append(historyTitle);const historyCards=document.createElement("div");history.append(historyCards);
+    function redrawHistory(){historyCards.replaceChildren();for(const s of activeStates())renderStateCard(historyCards,s,currentRange);if(!historyCards.children.length){const p=document.createElement("p");p.className="st34-state-empty";p.textContent="Здесь появятся твои состояния и их история.";historyCards.append(p)}}
+    function currentCheck(){return data().checkins.find(x=>x.id===activeId)}
+    function persistContext(){const check=currentCheck();if(!check)return false;check.updatedAt=new Date(Math.max(Date.now(),(Date.parse(check.updatedAt)||0)+1)).toISOString();C.save();requestStateSync();drawGrid();redrawHistory();return true}
+    const moodControl=C.mountLinkedMoodPicker?.(tools,()=>contextMood,m=>{const check=currentCheck();if(!check)return false;contextMood=m;check.linkedMoodV1=m;return persistContext()});
+    const eventsControl=C.mountLinkedEventPicker?.(tools,()=>contextEvents,items=>{const check=currentCheck();if(!check)return false;contextEvents=items;C.applyLinkedEvents?.(check,items);return persistContext()});
+    const noteToggle=document.createElement("button");noteToggle.type="button";noteToggle.className="st34-note-state-add";noteToggle.setAttribute("aria-label","Добавить заметку");noteToggle.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8"/></svg>';tools.append(noteToggle);
+    const noteField=document.createElement("textarea");noteField.className="st-textarea st-context-note-panel";noteField.placeholder="Что хочется записать?";noteField.maxLength=5000;noteField.hidden=true;tools.append(noteField);
+    noteToggle.onclick=()=>{const show=noteField.hidden;if(show)C.closeContextPanels?.(tools,noteField);noteField.hidden=!show;if(show)noteField.focus({preventScroll:true})};
+    noteField.oninput=()=>{const check=currentCheck();if(!check)return;const text=noteField.value.trim(),d=data(),now=new Date().toISOString();if(!text&&!noteId)return;if(!text&&noteId){const deleted=C.mergeNoteDeletions(d.settings,{noteDeletionsV1:{[noteId]:now}});d.settings={...(d.settings||{}),noteDeletionsV1:deleted};d.notes=C.filterDeletedNotes(d.notes,deleted);noteId=null;noteToggle.classList.remove("has-linked-state");persistContext();return}const note=noteId?d.notes.find(x=>x.id===noteId):C.createNoteRecord({text,observedAt:check.observedAt,localOffsetMinutes:check.localOffsetMinutes,noteOriginV1:"state",stateCheckinIds:[check.id]});if(!note)return;note.text=text;note.updatedAt=now;if(!C.storeNoteRecord(note))return;noteId=note.id;noteToggle.classList.add("has-linked-state");persistContext()};
+    function mark(s,intensity){
+      const now=new Date().toISOString(),check={id:C.id("check"),symptomId:s.id,phase:"standalone",sessionId:null,intensity,observedAt:now,localOffsetMinutes:C.localOffset(),updatedAt:now};data().checkins.push(check);
+      if(intensity!==null){s.lastIntensity=intensity;s.updatedAt=now}
+      C.save();requestStateSync();openId=null;activeId=check.id;noteId=null;contextMood=null;contextEvents=[];noteField.value="";noteToggle.classList.remove("has-linked-state");C.closeContextPanels?.(tools);moodControl?.update();eventsControl?.update();context.hidden=false;status.textContent=s.name+" · "+(intensity===null?"Без оценки":intensity+"/10");drawGrid();redrawHistory()
     }
-    showPicker(b,range);
-    states.forEach(s=>renderStateCard(b,s,range));
-    renderCloudStatus(b);
+    function visibility(s,hidden){s.dashboardHiddenV1=hidden;s.updatedAt=new Date(Math.max(Date.now(),(Date.parse(s.updatedAt)||0)+1)).toISOString();C.save();requestStateSync();drawGrid();drawManager()}
+    function drawGrid(){
+      const view=C.getTodayStateView?.()||{stateMap:new Map(),periodStates:[],mood:null,colorOf:()=>"#999"};C.applyQuickStateTheme?.(quick,view.mood);
+      const visible=activeStates().filter(x=>!x.dashboardHiddenV1);
+      C.mountQuickStateGrid?.(grid,{states:visible,stateMap:view.stateMap,periodStates:view.periodStates,openId,managing,colorOf:view.colorOf,onOpen:id=>{openId=id;drawGrid()},onMark:mark,onHide:s=>visibility(s,true)});
+      if(!visible.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Добавь состояния для быстрых отметок через «+».";grid.append(p)}
+    }
+    function drawManager(){manager.replaceChildren();if(!managing)return;
+      const h=document.createElement("b");h.textContent="Добавить на дашборд";manager.append(h);const choices=document.createElement("div");choices.className="st-day-quick";manager.append(choices);
+      const add=(label,fn)=>{const btn=document.createElement("button");btn.type="button";btn.className="st-day-chip";btn.textContent=label;btn.onclick=fn;choices.append(btn)};
+      for(const s of activeStates().filter(x=>x.dashboardHiddenV1))add("+ "+s.name,()=>visibility(s,false));
+      for(const name of PRESETS.filter(name=>!activeStates().some(s=>s.name.toLowerCase()===name.toLowerCase())))add("+ "+name,()=>{if(addState(name)){drawGrid();drawManager();redrawHistory()}});
+      const form=document.createElement("form");form.className="st-day-custom";const input=document.createElement("input");input.placeholder="Своё состояние";input.maxLength=80;input.required=true;const submit=document.createElement("button");submit.type="submit";submit.textContent="Добавить";form.append(input,submit);manager.append(form);form.onsubmit=e=>{e.preventDefault();const existing=activeStates().find(s=>s.name.toLowerCase()===input.value.trim().toLowerCase());if(existing)visibility(existing,false);else if(addState(input.value)){drawGrid();drawManager();redrawHistory()}}
+    }
+    plus.onclick=()=>{managing=!managing;openId=null;plus.textContent=managing?"−":"+";plus.setAttribute("aria-expanded",String(managing));manager.hidden=!managing;card.classList.toggle("st-day-dashboard-editing",managing);context.hidden=managing||!activeId;drawGrid();drawManager()};
+    drawGrid();window.SetkaAIBridgeV1?.mountPending(b,"mood",{key:"page-mood",seen:true,position:"append"});window.SetkaAIBridgeV1?.mountPending(b,"state",{refresh:()=>{drawGrid();redrawHistory()},seen:true,position:"append"});b.append(history);redrawHistory();renderCloudStatus(b);
+    b.refreshStateScreen=()=>{if(!activeId&&!managing&&!openId){drawGrid();redrawHistory()}};
   }
 
   C.addPersonalState=addState;C.personalStatePresets=PRESETS.slice();C.personalStateArt=stateArt;
@@ -337,8 +341,7 @@
   // repaint it with restored states rather than leaving the initial empty UI.
   for(const event of ["setka:v40-private-corpus-restored","setka:v40-private-corpus-load","setka:states-restored"])window.addEventListener(event,()=>{
     const layer=document.getElementById("st34Layer");
-    if(layer&&!layer.classList.contains("hidden")&&!layer.querySelector(".st34-mark-editor.open")&&layer.querySelector(".st-title")?.textContent?.trim()==="Состояния")
-      showStates(currentRange);
+    if(layer&&!layer.classList.contains("hidden")&&layer.querySelector(".st-title")?.textContent?.trim()==="Состояния"){const body=layer.querySelector("#stBody");if(body?.refreshStateScreen)body.refreshStateScreen();else showStates(currentRange)}
   });
   for(const event of ["setka:v40-private-corpus","setka:local-storage"])window.addEventListener(event,()=>{
     const label=document.querySelector("#st34Layer .st34-states-sync-label");

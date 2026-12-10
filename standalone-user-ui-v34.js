@@ -1419,6 +1419,40 @@
     fit();requestAnimationFrame(fit);
     if(typeof ResizeObserver==="function"){dayStateFitObserver=new ResizeObserver(fit);dayStateFitObserver.observe(grid)}
   }
+  // One quick-state surface: identical rows, orbit dots, right-hand intensity and slider in Today and States.
+  function mountQuickStateGrid(stateGrid,{states,stateMap,periodStates=[],canWrite=true,managing=false,openId=null,colorOf=()=>"#999",onOpen=()=>{},onMark=()=>{},onHide=()=>{}}){
+    stateGrid.replaceChildren();
+    for(let start=0;start<states.length;start+=2){
+      const row=document.createElement("div");row.className="st-day-split-row";stateGrid.append(row);
+      const pair=states.slice(start,start+2);
+      for(const st of pair){
+        const prior=stateMap.get(st.id),active=prior?.selected===true,open=openId===st.id;
+        const split=document.createElement("div");split.className="st-day-split"+(active?" chosen":"")+(open?" open":"");row.append(split);
+        const main=document.createElement("button");main.type="button";main.className="st-day-split-main";main.disabled=!canWrite||managing;main.setAttribute("aria-label",st.name);
+        const art=C.personalStateArt?.(st.name),icon=art?.[1]||"M3 12h4l3-6 4 12 3-6h4";
+        const colors=periodStates.filter(x=>x.symptomId===st.id).map(x=>colorOf(x));if(colors.length)split.style.setProperty("--observation-accent",colors.at(-1));main.innerHTML=dayStateOrbit(icon,prior?.count||0,colors)+'<span>'+esc(st.name)+'</span>';main.title=st.name+(active?" · отметок: "+prior.count:"");main.setAttribute("aria-label",st.name+(active?", отметок: "+prior.count:""));main.onclick=()=>onMark(st,null);split.append(main);
+        const edit=document.createElement("button");edit.type="button";edit.className="st-day-split-edit";edit.disabled=!canWrite;edit.setAttribute("aria-label","Интенсивность: "+st.name);edit.setAttribute("aria-expanded",String(open));edit.innerHTML=active&&prior.intensity!==null?esc(String(prior.intensity)):dayIcon("M3 12h8 M17 12h4 M14 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z");
+        if(canWrite&&managing){edit.classList.add("st-day-dashboard-hide");edit.innerHTML=dayIcon("M6 6l12 12 M18 6L6 18");edit.setAttribute("aria-label","Скрыть с дашборда: "+st.name);edit.removeAttribute("aria-expanded");edit.onclick=()=>onHide(st);split.append(edit)}else if(!canWrite&&prior?.intensity==null){edit.classList.add("history-empty");edit.textContent="";edit.setAttribute("aria-label","Отмечено без оценки")}else{edit.onclick=()=>{openId=open?null:st.id;onOpen(openId)};split.append(edit)}
+      }
+      if(canWrite&&!managing&&pair.some(st=>st.id===openId)){
+        const st=pair.find(st=>st.id===openId),prior=stateMap.get(st.id),art=C.personalStateArt?.(st.name);
+        const editor=document.createElement("div");editor.className="st-day-inline st-day-intensity-editor";stateGrid.append(editor);
+        editor.innerHTML='<div class="st-day-intensity-head">'+dayIcon(art?.[1]||"M3 12h4l3-6 4 12 3-6h4")+'<b>'+esc(st.name)+'</b><output></output><button type="button" class="st-day-intensity-close" aria-label="Закрыть">×</button></div><div class="st-day-intensity-rail"><div class="st-day-intensity-track"></div><div class="st-day-intensity-dots" aria-hidden="true"></div><div class="st-day-intensity-thumb-lane" aria-hidden="true"><div class="st-day-intensity-thumb"></div></div><input type="range" min="0" max="10" step="1" aria-label="'+esc(st.name)+': интенсивность"></div><div class="st-day-intensity-labels"><span>Слабо</span><span>Очень сильно</span></div><div class="st-day-intensity-actions"><button type="button" class="st-day-chip">Без оценки</button><button type="button" class="st-day-chip chosen">Отметить</button></div>';
+        const rail=editor.querySelector(".st-day-intensity-rail"),range=rail.querySelector("input"),dots=rail.querySelector(".st-day-intensity-dots"),out=editor.querySelector("output");
+        let draft=null;range.value="5";
+        for(let n=0;n<=10;n++){const dot=document.createElement("i");dots.append(dot)}
+        const [without,save]=editor.querySelectorAll(".st-day-intensity-actions button");
+        function paint(){rail.style.setProperty("--intensity-progress",(Number(range.value)*10)+"%");rail.classList.toggle("unrated",draft===null);for(const [n,dot] of [...dots.children].entries())dot.classList.toggle("lit",draft!==null&&n<=draft);out.textContent=draft===null?"—":draft+"/10";save.disabled=draft===null}
+        range.addEventListener("input",()=>{draft=Number(range.value);paint()});range.addEventListener("change",()=>{draft=Number(range.value);paint()});let draggingTouch=false;const beginDrag=()=>rail.classList.add("dragging");function endDrag(commit=false){if(commit&&draft===null&&rail.classList.contains("dragging")){draft=Number(range.value);paint()}rail.classList.remove("dragging")}range.addEventListener("pointerdown",beginDrag);range.addEventListener("pointerup",()=>{if(!draggingTouch)endDrag(true)});for(const type of ["pointercancel","lostpointercapture","blur"])range.addEventListener(type,()=>{if(!draggingTouch)endDrag()});range.addEventListener("touchstart",()=>{draggingTouch=true;beginDrag()},{passive:true});range.addEventListener("touchend",()=>{draggingTouch=false;endDrag(true)},{passive:true});range.addEventListener("touchcancel",()=>{draggingTouch=false;endDrag()},{passive:true});range.addEventListener("mouseleave",e=>{if(!draggingTouch&&!e.buttons)endDrag()});
+        editor.querySelector(".st-day-intensity-close").onclick=()=>{openId=null;onOpen(openId)};
+        without.onclick=()=>onMark(st,null);save.onclick=()=>{if(draft!==null)onMark(st,draft)};paint()
+      }
+    }
+    fitDayStateLabels(stateGrid);
+  }
+  C.mountQuickStateGrid=mountQuickStateGrid;
+  C.getTodayStateView=()=>{const d=C.getData(),day=dayKey(new Date()),r=dayRows(d).get(day),periodStates=dayStateObservations(r);return {day,stateMap:activeDayStates(r,periodStates),periodStates,mood:dayMoodScore(r),colorOf:x=>observationColor(r,x,"state")}};
+  C.applyQuickStateTheme=applyDayMoodTheme;
   // Information uses the very same SVG renderer as real recorded days.
   // All controls below are a local demonstration, never research events.
   function showTodayInfo(trigger,settings=false){
@@ -1860,33 +1894,7 @@
     if(canWrite&&isToday)plus(stateBox,dayStatePicker,()=>{dayStatePicker=!dayStatePicker;dayStateEdit=null;dayRefresh()},"Настроить состояния на дашборде");
     const stateGrid=document.createElement("div");stateGrid.className="st-day-split-grid";stateBox.append(stateGrid);
     async function writeState(st,selected,intensity){if(!canWrite||dayStatePicker)return;const scope=await askDayScope(r,b);if(!scope||daySelected!==moodDay||!stateBox.isConnected)return;alignWriteView(scope);dayRecord("day_state_v1",{symptomId:st.id,label:st.name,selected:true,intensity,action:"add",observation:true});dayStateEdit=null;dayRefresh()}
-    for(let start=0;start<states.length;start+=2){
-      const row=document.createElement("div");row.className="st-day-split-row";stateGrid.append(row);
-      const pair=states.slice(start,start+2);
-      for(const st of pair){
-        const prior=stateMap.get(st.id),active=prior?.selected===true,open=dayStateEdit===st.id;
-        const split=document.createElement("div");split.className="st-day-split"+(active?" chosen":"")+(open?" open":"");row.append(split);
-        const main=document.createElement("button");main.type="button";main.className="st-day-split-main";main.disabled=!canWrite||dayStatePicker;main.setAttribute("aria-label",st.name);
-        const art=C.personalStateArt?.(st.name),icon=art?.[1]||"M3 12h4l3-6 4 12 3-6h4";
-        const colors=periodStates.filter(x=>x.symptomId===st.id).map(x=>observationColor(r,x,"state"));if(colors.length)split.style.setProperty("--observation-accent",colors.at(-1));main.innerHTML=dayStateOrbit(icon,prior?.count||0,colors)+'<span>'+esc(st.name)+'</span>';main.title=st.name+(active?" · отметок: "+prior.count:"");main.setAttribute("aria-label",st.name+(active?", отметок: "+prior.count:""));main.onclick=()=>writeState(st,true,null);split.append(main);
-        const edit=document.createElement("button");edit.type="button";edit.className="st-day-split-edit";edit.disabled=!canWrite;edit.setAttribute("aria-label","Интенсивность: "+st.name);edit.setAttribute("aria-expanded",String(open));edit.innerHTML=active&&prior.intensity!==null?esc(String(prior.intensity)):dayIcon("M3 12h8 M17 12h4 M14 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z");
-        if(canWrite&&dayStatePicker){edit.classList.add("st-day-dashboard-hide");edit.innerHTML=dayIcon("M6 6l12 12 M18 6L6 18");edit.setAttribute("aria-label","Скрыть с дашборда: "+st.name);edit.removeAttribute("aria-expanded");edit.onclick=()=>setStateDashboardVisibility(st,true);split.append(edit)}else if(!canWrite&&prior?.intensity==null){edit.classList.add("history-empty");edit.textContent="";edit.setAttribute("aria-label","Отмечено без оценки")}else{edit.onclick=()=>{dayStateEdit=open?null:st.id;dayRefresh()};split.append(edit)}
-      }
-      if(canWrite&&!dayStatePicker&&pair.some(st=>st.id===dayStateEdit)){
-        const st=pair.find(st=>st.id===dayStateEdit),prior=stateMap.get(st.id),art=C.personalStateArt?.(st.name);
-        const editor=document.createElement("div");editor.className="st-day-inline st-day-intensity-editor";stateGrid.append(editor);
-        editor.innerHTML='<div class="st-day-intensity-head">'+dayIcon(art?.[1]||"M3 12h4l3-6 4 12 3-6h4")+'<b>'+esc(st.name)+'</b><output></output><button type="button" class="st-day-intensity-close" aria-label="Закрыть">×</button></div><div class="st-day-intensity-rail"><div class="st-day-intensity-track"></div><div class="st-day-intensity-dots" aria-hidden="true"></div><div class="st-day-intensity-thumb-lane" aria-hidden="true"><div class="st-day-intensity-thumb"></div></div><input type="range" min="0" max="10" step="1" aria-label="'+esc(st.name)+': интенсивность"></div><div class="st-day-intensity-labels"><span>Слабо</span><span>Очень сильно</span></div><div class="st-day-intensity-actions"><button type="button" class="st-day-chip">Без оценки</button><button type="button" class="st-day-chip chosen">Отметить</button></div>';
-        const rail=editor.querySelector(".st-day-intensity-rail"),range=rail.querySelector("input"),dots=rail.querySelector(".st-day-intensity-dots"),out=editor.querySelector("output");
-        let draft=null;range.value="5";
-        for(let n=0;n<=10;n++){const dot=document.createElement("i");dots.append(dot)}
-        const [without,save]=editor.querySelectorAll(".st-day-intensity-actions button");
-        function paint(){rail.style.setProperty("--intensity-progress",(Number(range.value)*10)+"%");rail.classList.toggle("unrated",draft===null);for(const [n,dot] of [...dots.children].entries())dot.classList.toggle("lit",draft!==null&&n<=draft);out.textContent=draft===null?"—":draft+"/10";save.disabled=draft===null}
-        range.addEventListener("input",()=>{draft=Number(range.value);paint()});range.addEventListener("change",()=>{draft=Number(range.value);paint()});let draggingTouch=false;const beginDrag=()=>rail.classList.add("dragging");function endDrag(commit=false){if(commit&&draft===null&&rail.classList.contains("dragging")){draft=Number(range.value);paint()}rail.classList.remove("dragging")}range.addEventListener("pointerdown",beginDrag);range.addEventListener("pointerup",()=>{if(!draggingTouch)endDrag(true)});for(const type of ["pointercancel","lostpointercapture","blur"])range.addEventListener(type,()=>{if(!draggingTouch)endDrag()});range.addEventListener("touchstart",()=>{draggingTouch=true;beginDrag()},{passive:true});range.addEventListener("touchend",()=>{draggingTouch=false;endDrag(true)},{passive:true});range.addEventListener("touchcancel",()=>{draggingTouch=false;endDrag()},{passive:true});range.addEventListener("mouseleave",e=>{if(!draggingTouch&&!e.buttons)endDrag()});
-        editor.querySelector(".st-day-intensity-close").onclick=()=>{dayStateEdit=null;dayRefresh()};
-        without.onclick=()=>writeState(st,true,null);save.onclick=()=>{if(draft!==null)writeState(st,true,draft)};paint()
-      }
-    }
-    fitDayStateLabels(stateGrid);
+    mountQuickStateGrid(stateGrid,{states,stateMap,periodStates,canWrite,managing:dayStatePicker,openId:dayStateEdit,colorOf:x=>observationColor(r,x,"state"),onOpen:id=>{dayStateEdit=id;dayRefresh()},onMark:(st,intensity)=>writeState(st,true,intensity),onHide:st=>setStateDashboardVisibility(st,true)});
     if(canWrite&&!dayStatePicker){const latest=dayStateObservations(r).findLast(x=>x.event?.payload?.observation===true);if(latest){const bar=document.createElement("div");bar.className="st-day-state-undo";const label=document.createElement("span");label.textContent="Последняя отметка: "+(latest.label||"Состояние");const undo=chip(bar,"Отменить",async()=>{undo.disabled=true;const saved=await deleteJournalItem({kind:"state",id:latest.symptomId,eventId:latest.id,label:latest.label},stateBox,moodDay);if(saved&&daySelected===moodDay)dayRefresh();else undo.disabled=false});bar.prepend(label);stateBox.append(bar)}}
     if(canWrite&&dayStatePicker){
       const picker=document.createElement("div");picker.className="st-day-inline";picker.innerHTML='<b>Добавить на дашборд</b><div class="st-day-quick"></div>';stateBox.append(picker);

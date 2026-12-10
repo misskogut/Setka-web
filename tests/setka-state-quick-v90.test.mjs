@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";import vm from "node:vm";
+const read=p=>fs.readFileSync(new URL("../"+p,import.meta.url),"utf8");
+test("Today and States use the same quick state grid; separate history",()=>{const ui=read("standalone-user-ui-v34.js"),st=read("standalone-states-v34.js");new vm.Script(ui);new vm.Script(st);assert.ok(ui.includes("C.mountQuickStateGrid=mountQuickStateGrid"));assert.ok(ui.includes("mountQuickStateGrid(stateGrid,{states,stateMap"));assert.ok(st.includes("C.mountQuickStateGrid?.(grid"));assert.ok(st.includes("data().checkins.push(check)"));assert.ok(st.includes("История и статистика"));assert.ok(!st.includes("Сохранить отметку"));assert.ok(st.includes("dashboardHiddenV1=hidden"));});
