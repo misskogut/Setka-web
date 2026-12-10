@@ -562,6 +562,7 @@
     };
   }
 
+  function aiNoteBadge(author){const b=document.createElement("span");b.className="st-ai-origin-icon";b.textContent="ИИ";b.title="Добавлено с ИИ: "+String(author||"Личный ИИ");b.setAttribute("aria-label",b.title);return b}
   function renderNoteCard(parent,n,{compact=false}={}){
     const replay=window.__SETKA_NOTE_REPLAY_V34__?.replayOf(n);
     const card=document.createElement("article");card.className="st34-note-card";card.dataset.noteId=String(n.id);
@@ -573,7 +574,7 @@
     const date=document.createElement("time");date.className="st34-note-date";
     const observed=n.observedAt||n.createdAt;date.textContent=observed?dt(observed):"";
     if(observed&&Number.isFinite(Date.parse(observed)))date.dateTime=new Date(observed).toISOString();if(n.aiTimePrecisionV1==="date"&&n.observationDayV1){date.dateTime=n.observationDayV1;date.textContent=dayDate(n.observationDayV1).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"})}
-    header.appendChild(date);card.appendChild(header);if(n.aiOriginV1?.kind==="personal_ai"){const provenance=document.createElement("small");provenance.className="st-ai-author";provenance.textContent="Записано ИИ: "+String(n.aiOriginV1.author||"Личный ИИ")+" · одобрено";card.append(provenance)}const moodSlot=document.createElement("button");moodSlot.type="button";moodSlot.className="st-note-mood";header.append(moodSlot);
+    header.appendChild(date);card.appendChild(header);if(n.aiOriginV1?.kind==="personal_ai")header.append(aiNoteBadge(n.aiOriginV1.author));const moodSlot=document.createElement("button");moodSlot.type="button";moodSlot.className="st-note-mood";header.append(moodSlot);
     const head=document.createElement("div");
     head.innerHTML=`<div class="st34-note-text">${esc(n.text)}</div>`;
     noteActions(card,head,n);
@@ -1000,7 +1001,7 @@
   function renderJournalRow(parent,x,onDelete){
     const row=document.createElement(x.fn?"button":"div");row.className="st-day-entry st-journal-entry";row.style.setProperty("--observation-accent",x.color||"#aaa");
     row.innerHTML='<time>'+esc(x.timeScopeV1==="day"?(x.aiDateOnly?"Без времени":"За день"):new Date(x.at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}))+'</time><span class="st-journal-icon">'+dayIcon(journalArt[x.kind]||journalArt.note)+'</span><div><b>'+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></div>';
-    if(x.aiAuthor){const p=document.createElement("small");p.className="st-ai-author";p.textContent="Записано ИИ: "+x.aiAuthor;row.lastElementChild.append(p)}if(x.fn){row.type="button";row.onclick=x.fn}
+    if(x.aiAuthor)row.lastElementChild.append(aiNoteBadge(x.aiAuthor));if(x.fn){row.type="button";row.onclick=x.fn}
     if(x.kind==="note"&&x.noteText){
       const body=row.lastElementChild;body.querySelector("span")?.remove();const content=document.createElement("p");content.className="st-journal-note-text";content.style.margin="3px 0 0";content.textContent=x.noteText;body.append(content);
       const toggle=document.createElement("button");toggle.type="button";toggle.className="st-journal-note-expand";toggle.setAttribute("aria-expanded","false");toggle.textContent="Развернуть";body.append(toggle);
@@ -1833,7 +1834,7 @@
       }
 
     };
-    if(isToday){const ai=window.SetkaAIBridgeV1;ai?.mountArticles(b);const articles=b.querySelector("[data-ai-projection=\"today-articles\"]");if(articles)calendar.after(articles);ai?.mountPending(mood,"mood",{position:"heading",key:"today-mood",refresh:dayRefresh,seen:true});ai?.mountPending(stateBox,"state",{position:"heading",key:"today-state",refresh:dayRefresh});ai?.mountPending(tagBox,"event",{position:"heading",key:"today-event",refresh:dayRefresh});ai?.mountPending(b,"note",{key:"today-note",refresh:dayRefresh});const pending=b.querySelector("[data-ai-projection=\"today-note\"]");if(pending)noteList.before(pending);ai?.markLink(mood.querySelector("h3"),"mood");ai?.markLink(stateBox.querySelector("h3"),"state");ai?.markLink(tagBox.querySelector("h3"),"event")}
+    if(isToday){const ai=window.SetkaAIBridgeV1;ai?.mountArticles(b);const articles=b.querySelector("[data-ai-projection=\"today-articles\"]");if(articles)calendar.after(articles)}
   }
 
   function noteMood(n){const v=Object.prototype.hasOwnProperty.call(n,"noteMoodV1")?n.noteMoodV1:n.noteContextV1?.mood;return [1,2,3,4,5].includes(v)?v:null}
@@ -1946,7 +1947,7 @@
     return form;
   }
   function dayNoteCard(n,row=dayRows(C.getData()).get(observationDayOf(n))){
-    const card=document.createElement("article");card.className="st-day-note-saved";card.dataset.noteId=String(n.id);card.style.setProperty("--observation-accent",observationColor(row,n,"note"));const time=document.createElement("time");time.dateTime=n.observedAt||"";const date=dayDate(observationDayOf(n));time.textContent=date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+(scopeOf(n)==="day"?(n.aiTimePrecisionV1==="date"?"Без времени":"За весь день"):new Date(n.observedAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}));const p=document.createElement("p");p.textContent=n.text||(n.noteType==="voice"?"Голосовая запись":"");card.append(time,p);if(n.aiOriginV1?.kind==="personal_ai"){const provenance=document.createElement("small");provenance.className="st-ai-author";provenance.textContent="Записано ИИ: "+String(n.aiOriginV1.author||"Личный ИИ")+" · одобрено";card.append(provenance)}
+    const card=document.createElement("article");card.className="st-day-note-saved";card.dataset.noteId=String(n.id);card.style.setProperty("--observation-accent",observationColor(row,n,"note"));const time=document.createElement("time");time.dateTime=n.observedAt||"";const date=dayDate(observationDayOf(n));time.textContent=date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+(scopeOf(n)==="day"?(n.aiTimePrecisionV1==="date"?"Без времени":"За весь день"):new Date(n.observedAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}));const p=document.createElement("p");p.textContent=n.text||(n.noteType==="voice"?"Голосовая запись":"");card.append(time,p);if(n.aiOriginV1?.kind==="personal_ai")time.append(aiNoteBadge(n.aiOriginV1.author));
     if(dayEditDate===observationDayOf(n)&&daySelected===dayEditDate){
       const edit=document.createElement("button");edit.type="button";edit.className="st-day-past-note-edit";edit.innerHTML=dayIcon("M4 20l4-.8L20 7l-4-4L4.8 15.8 4 20Z M13 6l5 5");edit.setAttribute("aria-label","Редактировать заметку");
       edit.onclick=()=>{const x=C.getData().notes.find(v=>String(v.id)===String(n.id));if(!x||x.publicPublished||["pending","published"].includes(x.publicModerationStatus)){C.inlineStatus(card,"Опубликованную заметку сначала нужно снять с публикации.","error");return}if(card.querySelector("textarea"))return;

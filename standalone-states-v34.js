@@ -294,6 +294,7 @@
   function showStates(range=currentRange,keepExpanded=expandedStateId){
     currentRange=range;expandedStateId=keepExpanded;C.setNav("symptoms");
     const b=C.screen("Состояния","Что тебе интересно замечать в себе? Добавляй свои ощущения, эмоции и то, за чем хочется наблюдать.","МОЁ ПРОСТРАНСТВО",C.showPatterns);
+    window.SetkaAIBridgeV1?.mountPending(b,"mood",{key:"page-mood",seen:true});
     window.SetkaAIBridgeV1?.mountPending(b,"state",{refresh:r=>refreshStateAfterAI(b,r,currentRange),seen:true});
     const states=activeStates();
     if(!states.length){
