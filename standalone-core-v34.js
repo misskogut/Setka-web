@@ -150,16 +150,7 @@ function filterDeletedNotes(notes,deleted){
   const nav=document.createElement("div");nav.id="st34Nav";nav.innerHTML='<button data-p="today"><span>◉</span>Сегодня</button><button data-p="patterns" class="active"><span>⌁</span>Паттерны</button><button data-p="symptoms"><span>◇</span>Симптомы</button><button data-p="me"><span>○</span>Я</button>';document.body.appendChild(nav);
   const noteBtn=document.createElement("button");noteBtn.id="st34Note";noteBtn.type="button";noteBtn.textContent="+";game.querySelector(".game-ui")?.appendChild(noteBtn);
   const timer=document.createElement("div");timer.id="st34Timer";game.querySelector(".game-ui")?.appendChild(timer);
-  const quick=document.createElement("div");quick.id="st34QuickMarks";quick.hidden=true;
-  const moodQuick=document.createElement("button");moodQuick.type="button";moodQuick.textContent="☺";moodQuick.setAttribute("aria-label","Отметить настроение во время игры");moodQuick.setAttribute("aria-expanded","false");
-  const stateQuick=document.createElement("button");stateQuick.type="button";stateQuick.textContent="◇";stateQuick.setAttribute("aria-label","Отметить состояние во время игры");
-  const moodChoices=document.createElement("div");moodChoices.hidden=true;moodChoices.className="st-game-mood-choices";
-  for(const [value,emoji] of FACES){const b=document.createElement("button");b.type="button";b.textContent=emoji;b.setAttribute("aria-label","Настроение "+emoji);b.onclick=()=>{const offset=localOffset(),at=new Date();const day=new Date(at.getTime()+offset*60000).toISOString().slice(0,10);const e=recordEvent("day_mood_v1",{value,confirmed:true,selected:true,day,localOffsetMinutes:offset,sessionId:activeSession?.id||null},true);if(e){moodQuick.textContent=emoji;moodChoices.hidden=true;moodQuick.setAttribute("aria-expanded","false");window.dispatchEvent(new Event("setka:v34-sync-request"))}};moodChoices.append(b)}
-  moodQuick.onclick=()=>{moodChoices.hidden=!moodChoices.hidden;moodQuick.setAttribute("aria-expanded",String(!moodChoices.hidden))};
-  stateQuick.onclick=()=>{moodChoices.hidden=true;window.SetkaStandaloneV34?.showSymptoms?.()};
-  for(const name of ["pointerdown","pointerup","pointermove","click","touchstart","touchend"])quick.addEventListener(name,e=>e.stopPropagation());
-  quick.append(moodQuick,stateQuick,moodChoices);game.querySelector(".game-ui")?.append(quick);
-  const markStyle=document.createElement("style");markStyle.textContent="#st34QuickMarks{position:absolute;left:76px;top:calc(env(safe-area-inset-top,0px) + 62px);display:flex;align-items:center;gap:5px;z-index:141;pointer-events:auto}#st34QuickMarks[hidden],#st34QuickMarks .st-game-mood-choices[hidden]{display:none!important}#st34QuickMarks button{width:36px;height:36px;border-radius:50%;border:1px solid #999;background:#0009;color:#fff;font-size:20px;touch-action:manipulation}#st34QuickMarks .st-game-mood-choices{position:absolute;top:43px;left:0;display:flex;gap:4px;padding:5px;border:1px solid #555;border-radius:20px;background:#101010ed}";document.head.append(markStyle);
+
 
   function setNav(p){nav.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.p===p))}
   function screen(title,copy="",kicker="SETKA",back=showPatterns){const mainTab=["Сегодня","Заметки","Пульс","Состояния","События","Я"].includes(title);layer.classList.remove("hidden");window.dispatchEvent(new CustomEvent("setka:overlay-visibility",{detail:{visible:true,title}}));wrap.innerHTML=`<div class="st-top${mainTab?" st-top-main":""}"><button class="st-back">‹</button><div>${mainTab?"":`<div class="st-kicker">${esc(kicker)}</div>`}<div class="st-title">${esc(title)}</div></div></div>${copy?`<div class="st-copy">${esc(copy)}</div>`:""}<div id="stBody"></div>`;wrap.querySelector(".st-back").onclick=back;recordEvent("screen",{title,kicker},false);updateGameControls();return wrap.querySelector("#stBody")}
@@ -196,7 +187,7 @@ function filterDeletedNotes(notes,deleted){
   let ticker=0,lastTick=Date.now(),lastInteraction=Date.now();
   ["pointerdown","touchstart","keydown"].forEach(ev=>document.addEventListener(ev,()=>lastInteraction=Date.now(),{passive:true}));
   function startTicker(){clearInterval(ticker);ticker=setInterval(()=>{if(!activeSession)return;const now=Date.now(),dtm=Math.max(0,now-lastTick);lastTick=now;if(!document.hidden&&game.classList.contains("active")&&layer.classList.contains("hidden")){if(activeSession.phase==="measured")activeSession.measuredActiveMs+=dtm;if(activeSession.phase==="after_feedback")activeSession.afterFeedbackActiveMs+=dtm}if(activeSession.phase==="measured"){const timed=Number(activeSession.plannedSeconds)>0,left=timed?Math.max(0,activeSession.plannedSeconds*1000-(activeSession.measuredActiveMs||0)):null;timer.textContent=`${(INTENTS.find(x=>x[0]===activeSession.requestKey)?.[1]||"СЕССИЯ").toUpperCase()} · ${timed?fmt(left):"+"+fmt(activeSession.measuredActiveMs||0)}`;if(timed&&left<=0)postSurvey("timer")}else if(activeSession.phase==="after_feedback")timer.textContent=`СВОБОДНО · +${fmt(now-Date.parse(activeSession.continuationStartedAt||new Date().toISOString()))}`;updateSession();updateGameControls()},500)}
-  function updateGameControls(){const inGame=game.classList.contains("active"),live=!!activeSession&&["measured","after_feedback"].includes(activeSession.phase);noteBtn.classList.toggle("show",inGame&&window.SetkaPatternRegistryV1?.get?.(Setka.getState?.()?.patternId)?.capabilities?.notes!==false);timer.classList.toggle("show",inGame&&live);quick.hidden=!inGame||!layer.classList.contains("hidden")||game.classList.contains("st34-hidden-ui");if(quick.hidden){moodChoices.hidden=true;moodQuick.setAttribute("aria-expanded","false")}nav.classList.toggle("hidden",inGame&&layer.classList.contains("hidden")&&(!window.__SETKA_SHEET_LAYOUT_V1__||game.classList.contains("st34-hidden-ui")))}
+  function updateGameControls(){const inGame=game.classList.contains("active"),live=!!activeSession&&["measured","after_feedback"].includes(activeSession.phase);noteBtn.classList.toggle("show",inGame&&window.SetkaPatternRegistryV1?.get?.(Setka.getState?.()?.patternId)?.capabilities?.notes!==false);timer.classList.toggle("show",inGame&&live);nav.classList.toggle("hidden",inGame&&layer.classList.contains("hidden")&&(!window.__SETKA_SHEET_LAYOUT_V1__||game.classList.contains("st34-hidden-ui")))}
   timer.onclick=()=>{if(activeSession?.phase==="measured")postSurvey("early");else if(activeSession?.phase==="after_feedback")finishSession()};
 
   // Shared optional state rating card for the pre- and post-session forms.
@@ -239,23 +230,25 @@ function filterDeletedNotes(notes,deleted){
     return true
   }
   // Drafts are transient UI state, not stored entities. Confirm uses existing observation types.
-  function commitObservationDraft({trigger,events=[],states=[],mood=null,text=""}){
+  function commitObservationDraft({trigger,events=[],states=[],mood=null,text="",sessionId=null}){
     if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__||storageState?.resetting)return null;
     const eventMap=new Map(),stateMap=new Map(),catalog=new Map((window.SetkaStandaloneV34.getLinkedEventCatalog?.()||[]).map(([key,label])=>[key,label]));
     for(const x of events){if(!catalog.has(x.key))return null;eventMap.set(x.key,{key:x.key,label:catalog.get(x.key)})}
     for(const x of states){const def=data.symptoms.find(v=>v.id===x.stateId||v.id===x.id);if(!def||def.active===false||!(x.intensity===null||Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10))return null;stateMap.set(def.id,{def,intensity:x.intensity})}
-    if(trigger==="event"&&!eventMap.size||trigger==="state"&&!stateMap.size||!["event","state"].includes(trigger)||!(mood===null||[1,2,3,4,5].includes(mood)))return null;
+    if(trigger==="event"&&!eventMap.size||trigger==="state"&&!stateMap.size||trigger==="squish"&&!eventMap.size&&!stateMap.size&&mood===null||!["event","state","squish"].includes(trigger)||!(mood===null||[1,2,3,4,5].includes(mood)))return null;
     text=String(text||"").trim().slice(0,5000);
     const now=new Date().toISOString(),offset=localOffset(),day=new Date(Date.parse(now)+offset*60000).toISOString().slice(0,10);
-    const checks=[...stateMap.values()].map(({def,intensity})=>({id:id("check"),symptomId:def.id,phase:"standalone",sessionId:null,intensity,observedAt:now,localOffsetMinutes:offset,updatedAt:now}));
+    const checks=[...stateMap.values()].map(({def,intensity})=>({id:id("check"),symptomId:def.id,phase:"standalone",sessionId:trigger==="squish"?sessionId:null,intensity,observedAt:now,localOffsetMinutes:offset,updatedAt:now}));
     const note=text?createNoteRecord({text,observedAt:now,localOffsetMinutes:offset,noteOriginV1:trigger,stateCheckinIds:checks.map(x=>x.id)}):null;
     const linked=[...eventMap.values()].map(x=>({...x,observedAt:now,localOffsetMinutes:offset})),records=[];
     if(linked.length){for(const [i,x] of linked.entries())records.push({key:x.key,label:x.label,occurrenceId:id("occurrence"),selected:true,day,observedAt:now,localOffsetMinutes:offset,mood:i===0?mood:null,noteId:note?.id||null,stateCheckinIds:checks.map(x=>x.id)})}
-    else if(mood!==null)checks[0].linkedMoodV1=mood
+    else if(mood!==null&&checks.length)checks[0].linkedMoodV1=mood
     if(note&&!storeNoteRecord(note))return null;
     data.checkins.push(...checks);
     for(const {def,intensity} of stateMap.values())if(intensity!==null){def.lastIntensity=intensity;def.updatedAt=now}
-    const created=records.map(p=>recordEvent("day_context_v1",p,false,false,true));save();
+    const created=records.map(p=>recordEvent("day_context_v1",p,false,false,true));
+    if(trigger==="squish"&&!records.length&&!checks.length&&mood!==null)created.push(recordEvent("day_mood_v1",{value:mood,confirmed:true,selected:true,day,observedAt:now,localOffsetMinutes:offset,sessionId},true,false,true));
+    save();
     for(const e of created)if(e)window.dispatchEvent(new CustomEvent("setka:standalone-event",{detail:e}));
     window.dispatchEvent(new Event("setka:v34-sync-request"));
     return {eventIds:records.map(x=>x.occurrenceId),checkIds:checks.map(x=>x.id),noteId:note?.id||null}
@@ -266,14 +259,24 @@ function filterDeletedNotes(notes,deleted){
     const b=screen("Записать мысль","Снимок текущей конфигурации уже зафиксирован.","ЗАМЕТКА",()=>{hideLayer();updateGameControls()});
     const ta=document.createElement("textarea");ta.className="st-textarea";ta.placeholder="Что пришло сейчас?";b.appendChild(ta);
     const sb=document.createElement("button");sb.className="st-primary";sb.textContent="Сохранить";
-    const status=document.createElement("p");status.className="st-muted";status.setAttribute("role","status");let note=null;
+    const status=document.createElement("p");status.className="st-muted";status.setAttribute("role","status");let note=null,receipt=null;
     const context=document.createElement("div");context.className="st-note-context-tools";b.append(context);let draftMood=null,draftEvents=[];const draftStates=new Map();
     const C=window.SetkaStandaloneV34;
-    C.mountLinkedMoodPicker?.(context,()=>draftMood,v=>{if(note)return false;draftMood=v;return true});
-    C.noteStatePicker?.(context,x=>{if(note)return false;draftStates.set(x.name.toLowerCase(),x);return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true});
-    C.mountLinkedEventPicker?.(context,()=>draftEvents,x=>{if(note)return false;draftEvents=x;return true});
+    C.mountLinkedMoodPicker?.(context,()=>draftMood,v=>{if(note||receipt||sb.disabled)return false;draftMood=v;return true});
+    C.noteStatePicker?.(context,x=>{if(note||receipt||sb.disabled)return false;const key=x.name.toLowerCase();if(x.remove)draftStates.delete(key);else draftStates.set(key,x);return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true,getSelected:()=>[...draftStates.values()]});
+    C.mountLinkedEventPicker?.(context,()=>draftEvents,x=>{if(note||receipt||sb.disabled)return false;draftEvents=x;return true});
     sb.onclick=async()=>{
-      const text=ta.value.trim();if(!text)return;sb.disabled=true;
+      const text=ta.value.trim();if(sb.disabled)return;
+      if(!note&&!receipt&&!text&&draftMood===null&&!draftStates.size&&!draftEvents.length){status.textContent="Запиши мысль или выбери настроение, состояние либо событие.";return}
+      sb.disabled=true;status.textContent="";
+      if(receipt||!text&&!note){
+        const retry=!!receipt;
+        if(!receipt)receipt=commitObservationDraft({trigger:"squish",events:draftEvents,states:[...draftStates.values()],mood:draftMood,sessionId:session?.id||null});
+        if(!receipt){status.textContent="Не удалось сохранить отметки. Проверь выбор и попробуй ещё раз.";sb.disabled=false;return}
+        if(retry)save();
+        if(!await persisting){status.textContent="Не удалось сохранить на устройстве. Попробуй ещё раз.";sb.disabled=false;return}
+        window.dispatchEvent(new Event("setka:gameplay-composer-saved"));hideLayer();updateGameControls();return;
+      }
       if(!note){note=createNoteRecord({text,phase,sessionId:session?.id||null,sessionType:session?.type||null,visitId,noteOriginV1:"squish",
         sessionElapsedMs:elapsedMs,requestKey:req,patternId:st?.patternId||null,patternVersion:st?.patternVersion||1,
         sourceType:st?.sourceType||null,sourceId:st?.sourceId||null,communityId:st?.communityId||null,configHash:st?.configKey||null,
