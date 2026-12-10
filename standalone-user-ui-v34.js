@@ -2161,6 +2161,8 @@
     if(await C.clearLocalHistory())location.reload();else C.inlineStatus(root,"Не удалось очистить историю. Попробуй ещё раз.","error");
   }
 
+  function eventCategoryButton(parent,label,selected,onClick){const button=document.createElement("button");button.type="button";button.className="st34-state-preset";button.textContent=label;button.setAttribute("aria-pressed",String(selected));if(onClick)button.onclick=onClick;else{button.setAttribute("aria-disabled","true");button.tabIndex=-1}parent.append(button);return button}
+  C.eventCategoryButton=eventCategoryButton;
   function showEvents(){
     C.setNav("events");
     const b=C.screen("События","Что произошло?","SETKA",C.showToday),d=C.getData();
@@ -2177,7 +2179,7 @@
     const noteBtn=document.createElement("button");noteBtn.type="button";noteBtn.className="st34-note-state-add";noteBtn.textContent="+";noteBtn.setAttribute("aria-label","Добавить заметку");controls.append(noteBtn);
     const noteBox=document.createElement("textarea");noteBox.className="st-textarea";noteBox.placeholder="Что хочется записать?";noteBox.maxLength=5000;noteBox.hidden=true;details.append(noteBox);noteBtn.onclick=()=>{noteBox.hidden=!noteBox.hidden;if(!noteBox.hidden)noteBox.focus({preventScroll:true})};
     const save=document.createElement("button");save.type="button";save.className="st-primary";save.textContent="Отметить событие";details.append(save);
-    for(const [key,label,path] of linkedEventCatalog(d)){const button=document.createElement("button");button.type="button";button.className="st34-state-preset";button.textContent=label;button.setAttribute("aria-pressed","false");button.onclick=()=>{if(pending||busy)return;selected={key,label};for(const c of options.children)c.setAttribute("aria-pressed",String(c===button));details.hidden=false};options.append(button)}
+    for(const [key,label,path] of linkedEventCatalog(d)){const button=eventCategoryButton(options,label,false,()=>{if(pending||busy)return;selected={key,label};for(const c of options.children)c.setAttribute("aria-pressed",String(c===button));details.hidden=false})}
     save.onclick=async()=>{
       if(busy||!selected)return;busy=true;save.disabled=true;
       try{
@@ -2205,7 +2207,7 @@
     for(const e of rows){
       const row=document.createElement("article");row.className="st-event-history-row";
       const title=document.createElement("b");title.textContent=e.label;row.append(title);
-      const meta=document.createElement("small");meta.textContent=dt(e.observedAt)+" · "+({day:"Сегодня",note:"К заметке",state:"К состоянию",event:"Отдельная отметка"}[e.source]||"Событие");row.append(meta);
+      const meta=document.createElement("small");const sourceEvent=(d.events||[]).find(x=>x.id===e.sourceId||x.payload?.occurrenceId===e.id);const dateOnly=e.aiTimePrecisionV1==="date"||sourceEvent?.payload?.aiTimePrecisionV1==="date";meta.textContent=(dateOnly?dayDate(e.observationDayV1||localDay(e.observedAt,e.localOffsetMinutes)).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}):dt(e.observedAt))+" · "+({day:"Сегодня",note:"К заметке",state:"К состоянию",event:"Отдельная отметка"}[e.source]||"Событие");row.append(meta);const aiOrigin=e.aiOriginV1||sourceEvent?.payload?.aiOriginV1;if(aiOrigin?.kind==="personal_ai")title.append(aiNoteBadge(aiOrigin.author));
       if(e.source==="event"){
         if(e.mood!==null){const mood=document.createElement("span");mood.textContent=face(e.mood);row.append(mood)}
         const checks=new Map(d.checkins.map(x=>[x.id,x]));
