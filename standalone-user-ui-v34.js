@@ -444,6 +444,7 @@
     #st34Layer .st-context-selected-mark svg{width:18px;height:18px}#st34Layer .st-context-selected-mark small{font-size:10px;line-height:11px;color:#fff}
     #st34Layer .st-note-context-tools .st34-note-state-add.has-linked-state{border-style:solid}
     #st34Layer .st-note-context-tools .st34-note-state-add{border-radius:50%}
+    #st34Layer .st-note-context-tools .st34-note-state-add:not(.st-context-mood-button)>svg{width:22px;height:22px;flex:none;stroke-width:1.8}
 
     .st-context-has-mood{border-color:var(--context-accent,#555)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--context-accent,#555) 22%,transparent)}
     .st-event-input-card.st-context-has-mood .st-event-primary-choices button[aria-pressed=true]{background:color-mix(in srgb,var(--context-accent) 21%,#191919);border-color:var(--context-accent);color:#fff}
@@ -970,7 +971,7 @@
   }
   function mountLinkedEventPicker(parent,get,onChoose){
     const root=document.createElement("div");root.className="st34-note-state-picker st-linked-event-picker";
-    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add st-event-add-toggle";toggle.innerHTML=dayIcon("M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14");
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add st-event-add-toggle";toggle.innerHTML=dayIcon(contextIconPaths.event);
     const marks=document.createElement("div");marks.className="st-context-selected-marks st-event-selected-marks";
     const panel=document.createElement("div");panel.className="st34-note-state-panel st-unified-event-grid";panel.hidden=true;
     let busy=false;
@@ -1038,6 +1039,8 @@
   function offsetDay(k,days){const date=dayDate(k);date.setDate(date.getDate()+days);return dayKey(date)}
   function dayDistance(from,to){const a=dayDate(from),b=dayDate(to);return Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000)}
   function shiftDay(k,amount,monthly=false){const date=dayDate(k);if(monthly){const n=date.getDate();date.setDate(1);date.setMonth(date.getMonth()+amount);date.setDate(Math.min(n,new Date(date.getFullYear(),date.getMonth()+1,0).getDate()))}else date.setDate(date.getDate()+amount*7);return dayKey(date)}
+  const contextIconPaths=Object.freeze({state:"m12 3 8 9-8 9-8-9Z",event:"M3 4h8l10 10-7 7L4 11 3 4Z M7.5 7.5h.01"});
+  C.contextIconPath=kind=>contextIconPaths[kind];
   const dayIcon=(path,cls="")=>'<svg class="'+cls+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
   // A dot is one observation. No circle outline; after six, distribute
   // the actual number evenly and reduce dot size to keep separation.
@@ -1334,7 +1337,7 @@
     for(const item of items){const spec=item.deleteSpec;let x=null;if(item.kind==="mood"){x=moods.find(e=>e.wallAt===item.at);item.color=dayMoodColor(x?.payload.value)}else if(item.kind==="note")x=r.notes.find(n=>n.id===spec?.id);else if(item.kind==="state")x=dayStateObservations(r).find(e=>e.id===(spec?.eventId||spec?.checkId))||dayStateObservations(r).find(e=>e.observedAt===item.at);else if(item.kind==="event")x=dayEventObservations(r).find(e=>e.id===spec?.eventId)||dayEventObservations(r).find(e=>e.observedAt===item.at&&e.label===item.title);if(x){const origin=x.aiOriginV1||x.payload?.aiOriginV1||x.event?.payload?.aiOriginV1;if(origin?.kind==="personal_ai"){item.aiAuthor=origin.author;item.aiDateOnly=origin.timePrecision==="date"}item.timeScopeV1=scopeOf(x);item.periodId=String(item.kind==="mood"?x.id:observationPeriod(r,x,item.kind)?.id??"");if(item.kind!=="mood")item.color=observationColor(r,x,item.kind)}}
     return items.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))
   }
-  const journalArt={mood:"M8 14q4 4 8 0 M9 9h.1 M15 9h.1 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",state:"M3 12h4l3-6 4 12 3-6h4",event:"M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14",session:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M10 8l6 4-6 4z",note:"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",pulse:"M3 12h4l3-6 4 12 3-6h4"};
+  const journalArt={mood:"M8 14q4 4 8 0 M9 9h.1 M15 9h.1 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",state:"M3 12h4l3-6 4 12 3-6h4",event:contextIconPaths.event,session:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M10 8l6 4-6 4z",note:"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",pulse:"M3 12h4l3-6 4 12 3-6h4"};
   // Manual corrections use the same append-only events and note tombstones as existing screens.
   async function deleteJournalItem(spec,root,day){
     if(!spec||day!==daySelected||(day<dayKey(new Date())&&dayEditDate!==day))return false;
