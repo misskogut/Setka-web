@@ -217,9 +217,6 @@ function candidates(){
  for(const v of o?.stateObservations?.(d)||[]){if(excluded.has(String(v.noteId))||excludedChecks.has(String(v.id))||v.sessionId&&!sessionIds.has(String(v.sessionId)))continue;push("state",v,v.label||(d.symptoms||[]).find(s=>s.id===v.symptomId)?.name||"",{entity_key:v.symptomId,intensity:Number.isInteger(v.intensity)?v.intensity:null,linked_note_id:v.noteId||noteByCheck.get(String(v.id))||null,session_id:v.sessionId||null,phase:v.phase})}
  const moods=["Очень плохое","Плохое","Нейтральное","Хорошее","Прекрасное"];
  for(const v of o?.moodObservations?.(d)||[]){if(v.source==="note"&&excluded.has(String(v.sourceId))||v.source==="state"&&excludedChecks.has(String(v.sourceId))||v.sessionId&&!sessionIds.has(String(v.sessionId)))continue;push("mood",v,moods[v.value-1],{mood_value:v.value,source:v.source,source_id:v.sourceId,linked_note_id:v.source==="note"?v.sourceId:null,session_id:v.sessionId||null})}
- const active=new Map(),removed=new Set();
- for(const e of (d.events||[]).filter(e=>e.type==="day_mood_v1").sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){const p=e.payload||{};if(p.selected===false){if(p.replacesEventId)removed.add(String(p.replacesEventId));continue}if([1,2,3,4,5].includes(p.value)){if(p.timeScopeV1==="day")for(const [id,old] of active)if(old.payload.day===p.day&&old.payload.timeScopeV1==="day")active.delete(id);active.set(String(e.id),e)}}
- for(const [id,e] of active){if(removed.has(id))continue;const p=e.payload;push("mood",{id,...p,observedAt:p.observedAt||e.wallAt,recordedAtV1:e.wallAt},moods[p.value-1],{mood_value:p.value})}
  for(const s of realSessions){const seconds=Math.round(((Number(s.measuredActiveMs)||0)+(Number(s.afterFeedbackActiveMs)||0))/1000);push("session",{...s,observedAt:s.startedAt},"Сессия со сквишем",{duration_seconds:seconds,request_key:s.requestKey||null,pre_mood:s.preState??null,post_mood:s.postState??null})}
  for(const s of o?.visiblePlayPeriods?.(o?.freePlayPeriods?.(d.patternExposures||[])||[])||[]){if(s.demo||s.synthetic)continue;push("session",{...s,id:s.id||s.startedAt,observedAt:s.startedAt},"Свободная игра со сквишами",{duration_seconds:Math.round(s.durationMs/1000)})}
  if(cycle){for(const p of cycle.periods)rows.push({kind:"cycle_period",id:"cycle-period:"+p.start,date:p.start,time:null,time_scope:"day",observed_at:null,text:"Отметка начала менструации",period_length_days:p.period_length,source:p.source});for(const m of cycle.marks)rows.push({kind:"cycle_mark",id:"cycle-mark:"+m.date+":"+m.label,date:m.date,time:null,time_scope:"day",observed_at:null,text:m.label,source:"cycle_calendar"})}
@@ -251,7 +248,7 @@ function duplicates(d,r,value,f,mood){
  if(r.kind==="note")return (d.notes||[]).some(x=>match(x)&&norm(x.text)===norm(value));
  if(r.kind==="event")return (o.eventObservations(d)||[]).some(x=>match(x)&&norm(x.label)===norm(value));
  if(r.kind==="state")return (o.stateObservations(d)||[]).some(x=>match(x)&&norm(x.label||(d.symptoms||[]).find(y=>y.id===x.symptomId)?.name)===norm(value));
- const existing=[...(o.moodObservations(d)||[]),...(d.events||[]).filter(e=>e.type==="day_mood_v1"&&e.payload?.selected===true).map(e=>({...e.payload,observationDayV1:e.payload.day,observedAt:e.payload.observedAt||e.wallAt}))];
+ const existing=o.moodObservations(d)||[];
  return existing.some(x=>match(x)&&(x.value===mood||f.timeScopeV1==="day"&&o.observationScope(x)==="day"));
 }
 function eventDraft(p,c=currentCatalog()){

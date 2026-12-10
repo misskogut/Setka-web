@@ -691,7 +691,7 @@
       form.append(editor);const rail=editor.querySelector(".st-day-intensity-rail"),range=rail.querySelector("input"),out=editor.querySelector("output"),dots=rail.querySelector(".st-day-intensity-dots");range.value=String(value??5);for(let i=0;i<=10;i++)dots.append(document.createElement("i"));function paint(){out.textContent=value===null?"—":value+"/10";rail.style.setProperty("--intensity-progress",Number(range.value)*10+"%");[...dots.children].forEach((dot,i)=>dot.classList.toggle("lit",value!==null&&i<=value))}range.oninput=()=>{value=Number(range.value);paint()};paint();
       const unrated=document.createElement("button");unrated.type="button";unrated.className="st-secondary";unrated.textContent="Без оценки";unrated.onclick=()=>{value=null;paint()};form.append(unrated);
       historyEditActions(form,close,async()=>{const d=C.getData();if(value!==x.intensity){if(x.source==="note"){const n=d.notes.find(n=>n.id===x.noteId);if(!n||!changeNoteState(n,{name:s.name,stateId:s.id,intensity:value}))return false}
-        else if(x.event){if(!remove())return false;C.recordEvent("day_state_v1",{...x.event.payload,selected:true,intensity:value,observation:true,action:"add",observedAt:x.observedAt},false)}
+        else if(x.event){C.recordEvent("day_state_v1",{...x.event.payload,occurrenceId:x.id,selected:true,intensity:value,observation:true,action:"edit",observedAt:x.observedAt},false)}
         else{const check=d.checkins.find(c=>c.id===x.id);if(!check)return false;check.intensity=value;check.updatedAt=new Date(Math.max(Date.now(),(Date.parse(check.updatedAt)||0)+1)).toISOString()}}
         if(await saveHistoryChange(form)){refresh();return true}return false});
     });return frame.card
@@ -1146,7 +1146,7 @@
     for(const c of C.stateObservations(d,{includeDayEvents:false})){const k=observationDayOf(c);if(k)at(k).checks.push(c)}
     for(const e of d.events||[]){
       if(e.type==="sensor_connected"&&e.payload?.sourceType==="ble_heart_rate"){const k=localDay(e.wallAt,e.payload?.localOffsetMinutes);if(k){const r=at(k);r.pulse=true;(r.pulseTimes??=[]).push({at:e.wallAt,offset:e.payload?.localOffsetMinutes})}}
-      if(e.type==="day_context_v1"&&e.payload?.occurrenceId)continue;
+      if(e.type==="day_mood_v1"||e.type==="day_context_v1"&&e.payload?.occurrenceId)continue;
       if(!["day_mood_v1","day_context_v1","day_state_v1"].includes(e.type)||!/^\d{4}-\d{2}-\d{2}$/.test(e.payload?.day||""))continue;at(e.payload.day).marks.push(e)
     }
     for(const e of window.SetkaObservationsV1.linkedEventObservations(d)){const k=observationDayOf(e);if(k)(at(k).linkedEvents??=[]).push(e)}
@@ -2132,7 +2132,7 @@
     if(isToday)window.SetkaAIBridgeV1?.mountArticles(b,{position:"append"});
   }
 
-  function noteMood(n){const d=C.getData(),related=window.SetkaObservationsV1.primaryEventObservations(d).find(e=>e.noteId===n.id),check=(C.linkedNoteStates?.(n)||[]).map(x=>x.check).find(x=>[1,2,3,4,5].includes(x.linkedMoodV1));const v=Object.prototype.hasOwnProperty.call(n,"noteMoodV1")?n.noteMoodV1:related?.mood??check?.linkedMoodV1??n.noteContextV1?.mood;return [1,2,3,4,5].includes(v)?v:null}
+  function noteMood(n){const d=C.getData(),related=window.SetkaObservationsV1.primaryEventObservations(d).find(e=>e.noteId===n.id),check=(C.linkedNoteStates?.(n)||[]).map(x=>x.check).find(x=>[1,2,3,4,5].includes(x.linkedMoodV1));const v=Object.prototype.hasOwnProperty.call(n,"noteMoodV1")?n.noteMoodV1:related?.mood??check?.linkedMoodV1;return [1,2,3,4,5].includes(v)?v:null}
   function paintNoteMood(el,value){el.replaceChildren();if(value===null)return;const canvas=window.SETKA_MOOD_SQUISH?.staticFace?.(value);if(canvas)el.append(canvas);else el.textContent=face(value)}
   function noteMoodPicker(parent,get,onChoose){
     const root=document.createElement("div");root.className="st-note-mood-picker";root.hidden=true;parent.append(root);
@@ -2144,18 +2144,11 @@
     const mark=dayFootprint({...r,notes:[...r.notes,n]},key<dayKey(new Date())),events=new Map(dayEventObservations(r).map(e=>[e.key,e]));
     return {version:1,kind:"day",day:key,mood:mark.mood,footprint:{...mark,styleId:readDayFootprintStyle()},states:[...activeDayStates(r)].filter(([,x])=>x.selected).map(([id,x])=>({id,name:(d.symptoms||[]).find(s=>s.id===id)?.name||x.label||"Состояние",intensity:x.intensity??null})),events:[...events.values()].map(x=>({key:x.key,label:x.label}))}
   }
-  function attachNoteMark(n,choice){
-    if(choice.intensity!==null)return C.attachStateToNote?.(n,choice);
-    const name=String(choice.name||"").trim();if(!name)return false;
-    const d=C.getData();let state=d.symptoms.find(s=>s.id===choice.stateId||String(s.name||"").toLowerCase()===name.toLowerCase());if(!state){state={id:C.id("sym"),name,active:true,lastIntensity:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};d.symptoms.push(state)}
-    if(!Array.isArray(n.noteUnratedStatesV1))n.noteUnratedStatesV1=[];
-    if(!n.noteUnratedStatesV1.some(x=>x.name.toLowerCase()===name.toLowerCase()))n.noteUnratedStatesV1.push({id:state.id,name,intensity:null,observedAt:n.contextRef?.observedAt||n.observedAt,localOffsetMinutes:n.localOffsetMinutes});
-    n.updatedAt=new Date(Math.max(Date.now(),(Date.parse(n.updatedAt)||0)+1)).toISOString();return true
-  }
+  function attachNoteMark(n,choice){return C.attachStateToNote?.(n,choice)}
   C.attachNoteMark=attachNoteMark;
   function explicitNoteStates(n){
     const d=C.getData(),out=new Map(),removed=new Set(d.events.filter(e=>e.type==="day_state_v1"&&e.payload?.replacesCheckId).map(e=>String(e.payload.replacesCheckId)));
-    for(const x of C.noteUnratedCheckins({notes:[n],symptoms:d.symptoms}))if(!removed.has(String(x.id)))out.set(x.label.toLocaleLowerCase("ru-RU"),{stateId:x.symptomId,name:x.label,intensity:null,checkId:x.id});
+    for(const x of C.noteUnratedCheckins({notes:[n],symptoms:d.symptoms,checkins:d.checkins}))if(!removed.has(String(x.id)))out.set(x.label.toLocaleLowerCase("ru-RU"),{stateId:x.symptomId,name:x.label,intensity:null,checkId:x.id});
     for(const {state,check} of C.linkedNoteStates?.(n)||[])if(!removed.has(String(check.id)))out.set(state.name.toLocaleLowerCase("ru-RU"),{stateId:state.id,name:state.name,intensity:check.intensity,checkId:check.id});
     return [...out.values()]
   }
@@ -2177,10 +2170,10 @@
   }
   function noteMarks(n){
     const context=n.noteContextV1||{},states=new Map(),d=C.getData(),replaced=new Set((d.events||[]).filter(e=>e.type==="day_state_v1"&&e.payload?.replacesCheckId).map(e=>String(e.payload.replacesCheckId)));
-    const liveUnrated=C.noteUnratedCheckins({notes:[n],symptoms:d.symptoms}).filter(x=>!replaced.has(String(x.id))).map(x=>({id:x.symptomId,name:x.label,intensity:null}));
-    for(const x of [...(Array.isArray(context.states)?context.states:[]),...liveUnrated])if(x?.name)states.set(x.name.toLowerCase(),x);
+    const liveUnrated=C.noteUnratedCheckins({notes:[n],symptoms:d.symptoms,checkins:d.checkins}).filter(x=>!replaced.has(String(x.id))).map(x=>({id:x.symptomId,name:x.label,intensity:null}));
+    for(const x of liveUnrated)if(x?.name)states.set(x.name.toLowerCase(),x);
     for(const {state,check} of C.linkedNoteStates?.(n)||[])if(!replaced.has(String(check.id))||["pre","post"].includes(check.phase))states.set(state.name.toLowerCase(),{id:state.id,name:state.name,intensity:check.intensity});
-    const linked=new Map();for(const x of [...(Array.isArray(context.events)?context.events:[]),...(n.linkedEventsV1||[]),...(C.linkedNoteStates?.(n)||[]).flatMap(({check})=>check.linkedEventsV1||[])])if(x?.key)linked.set(x.key,x);
+    const linked=new Map();for(const x of [...(n.linkedEventsV1||[]),...(C.linkedNoteStates?.(n)||[]).flatMap(({check})=>check.linkedEventsV1||[])])if(x?.key)linked.set(x.key,x);
     for(const e of window.SetkaObservationsV1.primaryEventObservations(d))if(e.noteId===n.id){linked.set(e.key,e);for(const x of stateRefs(e.stateCheckinIds,d))states.set(x.name.toLowerCase(),x)}
     return {states:[...states.values()],events:[...linked.values()]}
   }

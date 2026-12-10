@@ -120,8 +120,8 @@
     return (d.notes||[]).flatMap(note=>[...(Array.isArray(note.stateCheckinIds)?[...new Set(note.stateCheckinIds.map(String))]:[]).filter(id=>checks.has(id)).map(id=>({note,check:checks.get(id)})),...(unrated.get(note.id)||[]).map(check=>({note,check}))]).sort((a,b)=>Date.parse(b.check.observedAt)-Date.parse(a.check.observedAt));
   }
   function attachStateToNote(d,n,choice,clock,id,offset){
-    const name=String(choice.name||"").trim(),v=Number(choice.intensity);
-    if(!name||!Number.isInteger(v)||v<0||v>10)return null;
+    const name=String(choice.name||"").trim(),v=choice.intensity===null?null:Number(choice.intensity);
+    if(!name||v!==null&&(!Number.isInteger(v)||v<0||v>10))return null;
     let state=(d.symptoms||[]).find(x=>x.id===choice.stateId||x.name?.toLowerCase()===name.toLowerCase());
     if(!state){state={id:id("sym"),name,active:true,lastIntensity:0,createdAt:clock,updatedAt:clock};d.symptoms.push(state)}
     const old=linkedStateRows(d,n).find(x=>x.state.id===state.id);if(old)return old.check;
@@ -130,7 +130,7 @@
     const check={id:id("check"),symptomId:state.id,sessionId:C.getActiveSession()?.id||null,phase:"standalone",intensity:v,observedAt:at,localOffsetMinutes:n.localOffsetMinutes??offset,...(context?{contextRef:{...context}}:{})};
     d.checkins.push(check);n.stateCheckinIds=[...(Array.isArray(n.stateCheckinIds)?n.stateCheckinIds:[]),check.id];
     n.updatedAt=clock;
-    if(Date.parse(at)>=latest){state.lastIntensity=v;state.updatedAt=clock}
+    if(v!==null&&Date.parse(at)>=latest){state.lastIntensity=v;state.updatedAt=clock}
     return check;
   }
   C.linkedNoteStates=n=>linkedStateRows(data(),n);

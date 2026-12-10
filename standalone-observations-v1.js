@@ -18,6 +18,7 @@
       const def=defs.find(s=>s.id===x.id)||defs.find(s=>String(s.name||"").toLowerCase()===name.toLowerCase());
       const symptomId=def?.id||"legacy-note-state:"+name.toLowerCase(),observedAt=x.observedAt||n.observedAt;
       if(!Number.isFinite(Date.parse(observedAt)))continue;
+      if((d.checkins||[]).some(c=>String(c.symptomId)===String(symptomId)&&((n.stateCheckinIds||[]).map(String).includes(String(c.id))||String(c.noteId||"")===String(n.id))))continue;
       out.push({id:"note-state:"+n.id+":"+symptomId,symptomId,label:def?.name||name,noteId:n.id,phase:"standalone",sessionId:null,intensity:null,observedAt,localOffsetMinutes:x.localOffsetMinutes??n.localOffsetMinutes,timeScopeV1:observationScope(n),observationDayV1:observationDay(n),recordedAtV1:n.recordedAtV1||n.observedAt,source:"note"})
     }
     return out
@@ -28,15 +29,15 @@
       const p=e.payload;if(!p?.symptomId||!p.day)continue;
       if(p.replacesCheckId)replaced.add(String(p.replacesCheckId));
       if(p.observation===true){
-        if(p.selected===true)observations.set(String(e.id),e);
+        if(p.selected===true)observations.set(String(p.occurrenceId||e.id),e);
         else if(p.replacesEventId)removed.add(String(p.replacesEventId));
       }else latest.set(p.day+"|"+p.symptomId,e);
     }
     const notesById=new Map((d.notes||[]).map(n=>[String(n.id),n])),notesByCheck=new Map((d.notes||[]).flatMap(n=>(n.stateCheckinIds||[]).map(id=>[String(id),n])));
     const rows=[...(d.checkins||[]).map(x=>{const n=notesById.get(String(x.noteId))||notesByCheck.get(String(x.id));return n&&(observationDay(n)||observationScope(n)==="day")?{...x,timeScopeV1:observationScope(n),observationDayV1:observationDay(n),recordedAtV1:n.recordedAtV1||n.observedAt}:x}),...noteUnratedCheckins(d)].filter(x=>!replaced.has(String(x.id))||["pre","post"].includes(x.phase));
     if(includeDayEvents)for(const e of [...latest.values(),...observations.values()]){
-      const p=e.payload;if(p.selected!==true||removed.has(String(e.id)))continue;
-      rows.push({id:e.id,symptomId:p.symptomId,label:p.label,sessionId:null,phase:"standalone",intensity:Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,observedAt:p.observedAt||e.wallAt,recordedAtV1:e.wallAt,localOffsetMinutes:p.localOffsetMinutes,day:p.day,observationDayV1:p.day,timeScopeV1:observationScope(e),source:"day",event:e})
+      const p=e.payload;if(p.selected!==true||removed.has(String(p.occurrenceId||e.id)))continue;
+      rows.push({id:p.occurrenceId||e.id,symptomId:p.symptomId,label:p.label,sessionId:null,phase:"standalone",intensity:Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,observedAt:p.observedAt||e.wallAt,recordedAtV1:e.wallAt,localOffsetMinutes:p.localOffsetMinutes,day:p.day,observationDayV1:p.day,timeScopeV1:observationScope(e),source:"day",event:e})
     }
     const valid=rows.filter(x=>Number.isFinite(Date.parse(x.observedAt))&&(includeUnrated||Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10));
     return [...new Map(valid.map(x=>[String(x.id),x])).values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))
@@ -52,12 +53,22 @@
       put("session-mood:"+s.id+":pre",s.preState,s.startedAt,s.localOffsetMinutes,"session",s.id,"pre",s.id);
       put("session-mood:"+s.id+":post",s.postState,s.feedbackSubmittedAt||s.endedAt,s.feedbackLocalOffsetMinutes??s.localOffsetMinutes,"session",s.id,"post",s.id)
     }
-    for(const n of d.notes||[])if(Object.prototype.hasOwnProperty.call(n,"noteMoodV1"))
+    const primary=primaryEventObservations(d);
+    for(const n of d.notes||[])if(Object.prototype.hasOwnProperty.call(n,"noteMoodV1")&&!primary.some(e=>e.noteId===n.id&&e.mood===n.noteMoodV1))
       put("note-mood:"+n.id,n.noteMoodV1,n.noteMoodAtV1||n.observedAt,n.noteMoodOffsetV1??n.localOffsetMinutes,"note",n.id,null,n.sessionId||null,observationScope(n),observationDay(n),n.recordedAtV1||n.observedAt);
-    for(const e of primaryEventObservations(d))put("event-mood:"+e.id,e.mood,e.observedAt,e.localOffsetMinutes,"event",e.id,null,null,observationScope(e),observationDay(e),e.recordedAtV1||e.observedAt);
+    for(const e of primary)put("event-mood:"+e.id,e.mood,e.observedAt,e.localOffsetMinutes,"event",e.id,null,null,observationScope(e),observationDay(e),e.recordedAtV1||e.observedAt);
     for(const c of stateObservations(d,{includeDayEvents:false}))
-      if(Object.prototype.hasOwnProperty.call(c,"linkedMoodV1"))put("state-mood:"+c.id,c.linkedMoodV1,c.observedAt,c.localOffsetMinutes,"state",c.id,null,c.sessionId||null,observationScope(c),observationDay(c),c.recordedAtV1||c.observedAt);
-    return [...new Map(out.map(x=>[x.id,x])).values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))
+      if(Object.prototype.hasOwnProperty.call(c,"linkedMoodV1")&&!primary.some(e=>e.stateCheckinIds.includes(c.id)&&e.mood===c.linkedMoodV1)&&!(d.notes||[]).some(n=>(n.stateCheckinIds||[]).includes(c.id)&&n.noteMoodV1===c.linkedMoodV1))put("state-mood:"+c.id,c.linkedMoodV1,c.observedAt,c.localOffsetMinutes,"state",c.id,null,c.sessionId||null,observationScope(c),observationDay(c),c.recordedAtV1||c.observedAt);
+    const direct=new Map(),removed=new Set();
+    for(const e of (d.events||[]).filter(x=>x.type==="day_mood_v1").sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){
+      const p=e.payload||{};
+      if(p.selected===false){const id=p.replacesEventId||[...direct.values()].filter(v=>v.payload.day===p.day).at(-1)?.id;if(id){removed.add(String(id));direct.delete(String(id))}continue}
+      if(![1,2,3,4,5].includes(p.value))continue;
+      if(observationScope(e)==="day")for(const [id,old] of direct)if(old.payload.day===p.day&&observationScope(old)==="day")direct.delete(id);
+      direct.set(String(e.id),e)
+    }
+    for(const e of direct.values()){const p=e.payload;put(String(e.id),p.value,p.observedAt||e.wallAt,p.localOffsetMinutes,"day",e.id,e.phase,e.sessionId||p.sessionId||null,observationScope(e),observationDay(e),e.wallAt)}
+    return [...new Map(out.filter(x=>!removed.has(String(x.id))).map(x=>[x.id,x])).values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))
   }
   // A primary event is an occurrence, not a day-wide category toggle. Corrections
   // append to the existing day_context_v1 stream and keep the occurrence identity.
@@ -68,12 +79,14 @@
   }
   // Explicit links only. A snapshot of the day's context is not a new occurrence.
   function linkedEventObservations(d){
-    const out=new Map(primaryEventObservations(d).map(e=>[e.id,e]));
+    const primary=primaryEventObservations(d),out=new Map(primary.map(e=>[e.id,e]));
     function collect(row,source){
       for(const x of Array.isArray(row.linkedEventsV1)?row.linkedEventsV1:[]){
         const key=String(x?.key||"").trim(),label=String(x?.label||"").trim();
         const observedAt=x?.observedAt||row.observedAt;
         if(!key||!label||!row.id||!Number.isFinite(Date.parse(observedAt)))continue;
+        if(primary.some(e=>e.key===key&&(source==="note"?e.noteId===row.id:e.stateCheckinIds.includes(row.id))))continue;
+        if(source==="state"&&(d.notes||[]).some(n=>(n.stateCheckinIds||[]).includes(row.id)&&(n.linkedEventsV1||[]).some(e=>e.key===key)))continue;
         const id=source+"-event:"+row.id+":"+key;
         out.set(id,{id,key,label,source,sourceId:row.id,observedAt,localOffsetMinutes:x.localOffsetMinutes??row.localOffsetMinutes,timeScopeV1:observationScope(row),observationDayV1:observationDay(row),recordedAtV1:row.recordedAtV1||row.observedAt});
       }
