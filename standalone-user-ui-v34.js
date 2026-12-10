@@ -478,8 +478,8 @@
     /* Canonical event surface shared by Today, Events, context pickers and AI. */
     #st34Layer .st-unified-event-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-width:0;align-items:stretch}
     #st34Layer .st-unified-event-grid[hidden]{display:none!important}
-    #st34Layer .st-unified-event-grid .st-unified-event-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;width:100%;min-width:0;min-height:60px;height:60px;max-height:60px;padding:5px 3px;background:#191919;color:#999;border:1px solid #303030;border-radius:12px;font:400 10.5px/1.15 -apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif;box-shadow:none;white-space:normal;touch-action:manipulation}
-    #st34Layer .st-unified-event-grid .st-unified-event-tile>svg{width:24px;height:24px;flex:none;overflow:visible;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:inherit}
+    #st34Layer .st-unified-event-grid .st-unified-event-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;width:100%;min-width:0;min-height:70px;height:70px;max-height:70px;padding:5px 3px;background:#191919;color:#999;border:1px solid #303030;border-radius:12px;font:400 10.5px/1.15 -apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif;box-shadow:none;white-space:normal;touch-action:manipulation}
+    #st34Layer .st-unified-event-grid .st-unified-event-tile>svg{width:32px;height:32px;flex:none;overflow:visible;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:inherit}
     #st34Layer .st-unified-event-grid .st-unified-event-tile>svg path{stroke-width:1.6}
     #st34Layer .st-unified-event-grid .st-unified-event-tile>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-width:0;max-width:100%;text-align:center;font-size:10.5px;line-height:1.15;overflow-wrap:anywhere;white-space:normal}
     #st34Layer .st-unified-event-grid .st-unified-event-tile:is(.chosen,[aria-pressed=true]){background:#080808;border-color:var(--observation-accent,var(--context-accent,var(--note-accent,var(--day-accent,#aaa))));color:#eee;box-shadow:none}
@@ -906,7 +906,11 @@
     }
     return [...rows.values()].filter(x=>!LEGACY_STATE_EVENT_KEYS.has(x.key))
   }
-  function linkedEventCatalog(d){return eventCatalogRows(d).filter(x=>!x.hidden).map(x=>[x.key,x.label,x.path])}
+  // Legacy "hidden" hid a dashboard shortcut, not the canonical category.
+  function linkedEventCatalog(d){return eventCatalogRows(d).map(x=>[x.key,x.label,x.path])}
+  const eventDashboardHidden=row=>row.hidden===true||row.dashboardHidden===true;
+  function findEventCategoryByName(rows,label){const key=String(label||"").trim().toLocaleLowerCase("ru-RU");return rows.find(x=>String(x.label||"").trim().toLocaleLowerCase("ru-RU")===key)}
+  function eventCategoryCreateTarget(rows,label){const existing=findEventCategoryByName(rows,label);return existing&&eventDashboardHidden(existing)?existing:null}
   function eventDisplay(key,label){const row=eventCatalogRows(C.getData()).find(x=>x.key===key);return row||{key,label,path:entityIconPath("plus")}}
   C.eventDisplay=eventDisplay;
   C.getLinkedEventCatalog=()=>linkedEventCatalog(C.getData());
@@ -930,22 +934,22 @@
   function paintEventTile(button,info,{selected=false,count=0,colors=[],accent=null}={}){
     button.classList.add("st-unified-event-tile");button.classList.toggle("chosen",selected);button.setAttribute("aria-pressed",String(selected));
     if(accent||colors.length)button.style.setProperty("--observation-accent",accent||colors.at(-1));else button.style.removeProperty("--observation-accent");
-    button.innerHTML=dayStateOrbit(info.path||entityIconPath("plus"),count,colors)+"<span>"+esc(info.label)+"</span>";
+    button.innerHTML=dayStateOrbit(info.path||entityIconPath("plus"),count,colors,{glyphScale:.67})+"<span>"+esc(info.label)+"</span>";
     button.title=info.label+(count?" · отметок: "+count:"");button.setAttribute("aria-label",info.label+(count?", отметок: "+count:""));return button
   }
   function newEventTile(parent,info,opts={},onClick){parent.classList.add("st-unified-event-grid");const button=document.createElement("button");button.type="button";paintEventTile(button,info,opts);if(onClick)button.onclick=onClick;parent.append(button);return button}
   function eventCatalogManager(parent,onChanged){
     const root=document.createElement("div");root.className="st-event-catalog-manager";parent.append(root);
     function draw(){
-      root.replaceChildren();const rows=eventCatalogRows(C.getData()).filter(x=>!x.hidden);
+      root.replaceChildren();const rows=eventCatalogRows(C.getData());
       function group(title,items){const h=document.createElement("h4");h.textContent=title;root.append(h);const grid=document.createElement("div");grid.className="st-unified-event-grid st-event-management-grid";root.append(grid);
         for(const row of items){const tile=document.createElement("div");tile.className="st-event-management-tile";grid.append(tile);
           const edit=document.createElement("button");edit.type="button";edit.className="st-event-tile-main";paintEventTile(edit,row);edit.setAttribute("aria-label","Изменить событие: "+row.label);edit.onclick=()=>openEditor(row);tile.append(edit);
-          const visibility=document.createElement("button");visibility.type="button";visibility.className="st-event-tile-visibility";visibility.innerHTML=dayIcon(row.dashboardHidden?"M12 5v14 M5 12h14":"M6 6l12 12 M18 6L6 18");visibility.setAttribute("aria-label",(row.dashboardHidden?"Добавить на дашборд: ":"Скрыть с дашборда: ")+row.label);
-          visibility.onclick=()=>{try{writeEventCategory(row,{dashboardHidden:!row.dashboardHidden});draw();onChanged?.()}catch(e){C.inlineStatus(root,e.message,"error")}};tile.append(visibility)
+          const visibility=document.createElement("button");visibility.type="button";visibility.className="st-event-tile-visibility";visibility.innerHTML=dayIcon(eventDashboardHidden(row)?"M12 5v14 M5 12h14":"M6 6l12 12 M18 6L6 18");visibility.setAttribute("aria-label",(eventDashboardHidden(row)?"Добавить на дашборд: ":"Скрыть с дашборда: ")+row.label);
+          visibility.onclick=()=>{try{writeEventCategory(row,{hidden:false,dashboardHidden:!eventDashboardHidden(row)});draw();onChanged?.()}catch(e){C.inlineStatus(root,e.message,"error")}};tile.append(visibility)
         }if(!items.length){const p=document.createElement("small");p.textContent="Пока пусто";grid.append(p)}
       }
-      group("На дашборде «Сегодня»",rows.filter(x=>!x.dashboardHidden));group("Другие мои события",rows.filter(x=>x.dashboardHidden));
+      group("На дашборде «Сегодня»",rows.filter(x=>!eventDashboardHidden(x)));group("Другие мои события",rows.filter(eventDashboardHidden));
       const create=document.createElement("button");create.type="button";create.className="st-secondary";create.textContent="+ Создать событие";create.onclick=()=>openEditor(null);root.append(create);
     }
     function openEditor(row){
@@ -953,9 +957,14 @@
       let iconId=row?.iconId||"plus";const preview=document.createElement("div");preview.className="st-event-icon-preview";preview.innerHTML=dayIcon(entityIconPath(iconId));form.append(preview);
       const name=document.createElement("input");name.className="st-input";name.placeholder="Название события";name.setAttribute("aria-label","Название события");name.maxLength=80;name.required=true;name.value=row?.label||"";form.append(name);
       iconPicker(form,iconId,id=>{iconId=id;preview.innerHTML=dayIcon(entityIconPath(id))});
-      const check=document.createElement("label");check.className="st-event-dashboard-check";const cb=document.createElement("input");cb.type="checkbox";cb.checked=!row?.dashboardHidden;check.append(cb,document.createTextNode("Добавить на дашборд «Сегодня»"));if(row)form.append(check);
+      const check=document.createElement("label");check.className="st-event-dashboard-check";const cb=document.createElement("input");cb.type="checkbox";cb.checked=!row||!eventDashboardHidden(row);check.append(cb,document.createTextNode("Добавить на дашборд «Сегодня»"));if(row)form.append(check);
       const actions=document.createElement("div");actions.className="st-row";const cancel=document.createElement("button");cancel.type="button";cancel.className="st-secondary";cancel.textContent="Отмена";cancel.onclick=draw;const save=document.createElement("button");save.type="submit";save.className="st-primary";save.textContent="Сохранить";actions.append(cancel,save);form.append(actions);
-      form.onsubmit=e=>{e.preventDefault();try{writeEventCategory(row||{key:C.id("daytag"),hidden:false},{label:name.value,iconId,dashboardHidden:row?!cb.checked:false});draw();onChanged?.()}catch(e){C.inlineStatus(form,e.message,"error")}};
+      form.onsubmit=e=>{e.preventDefault();try{
+        const restore=!row&&eventCategoryCreateTarget(eventCatalogRows(C.getData()),name.value);
+        if(restore)writeEventCategory(restore,{hidden:false,dashboardHidden:false});
+        else writeEventCategory(row||{key:C.id("daytag"),hidden:false},{label:name.value,iconId,hidden:false,dashboardHidden:row?!cb.checked:false});
+        draw();onChanged?.();if(restore)C.inlineStatus(root,"Существующее событие возвращено на дашборд.");
+      }catch(e){C.inlineStatus(form,e.message,"error")}};
     }
     draw();return {root,draw};
   }
@@ -1038,9 +1047,9 @@
     const dotRadius=Math.min(1.05,2*radius*Math.sin(spacing/2)*.33);
     return Array.from({length:n},(_,i)=>({x:12+radius*Math.sin(i*spacing),y:12-radius*Math.cos(i*spacing),r:dotRadius}));
   }
-  function dayStateOrbit(path,count=0,colors=[]){
+  function dayStateOrbit(path,count=0,colors=[],{glyphScale=.55}={}){
     const dots=stateOrbitGeometry(count).map((p,i)=>'<circle cx="'+p.x.toFixed(3)+'" cy="'+p.y.toFixed(3)+'" r="'+p.r.toFixed(3)+'" fill="'+(colors[i]||"currentColor")+'" stroke="none"/>').join("");
-    return '<svg class="st-day-state-orbit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(5.4 5.4) scale(.55)"><path d="'+path+'"/></g>'+dots+'</svg>';
+    return '<svg class="st-day-state-orbit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate('+((24-24*glyphScale)/2).toFixed(2)+' '+((24-24*glyphScale)/2).toFixed(2)+') scale('+glyphScale+')"><path d="'+path+'"/></g>'+dots+'</svg>';
   }
   // A purely visual preference, scoped to the active user on this browser.
   const DAY_FOOTPRINT_STYLES=Object.freeze([
