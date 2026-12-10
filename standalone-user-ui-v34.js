@@ -425,6 +425,25 @@
     .st-note-context-tools .st34-note-state-add svg{width:18px;height:18px}
     .st-note-context-tools .st34-note-state-picker.open{flex-basis:100%}
     .st-event-primary-controls .st34-note-state-picker{margin:0}
+    #st34Layer .st-note-context-tools{display:flex!important;flex-flow:row wrap;align-items:center;justify-content:flex-start;gap:7px}
+    #st34Layer .st-note-context-tools[hidden]{display:none!important}
+    .st-note-context-tools .st34-note-state-picker{display:contents!important}
+    .st-note-context-tools .st34-note-state-picker>button,.st-note-context-tools>.st34-note-state-add{order:0;flex:0 0 auto;width:40px;height:40px;padding:4px}
+    .st-note-context-tools .st34-note-state-panel,.st-note-context-tools .st-note-mood-picker,.st-note-context-tools .st-context-note-panel{order:10;flex:0 0 100%;width:100%;box-sizing:border-box;margin:2px 0}
+    .st-note-context-tools .st-note-mood-picker{justify-content:flex-start;gap:8px}
+    .st-note-context-tools .st-note-mood-picker button{width:clamp(37px,12vw,51px);height:clamp(37px,12vw,51px)}
+    .st-context-mood-empty canvas{filter:grayscale(1);opacity:.82}
+    .st-context-mood-button canvas,.st-event-history-mood canvas{display:block;width:100%;height:100%;object-fit:contain}
+    .st-context-mood-button{border-color:var(--context-mood-color,#555)!important}
+    .st-context-has-mood{border-color:var(--context-accent,#555)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--context-accent,#555) 22%,transparent)}
+    .st-event-input-card.st-context-has-mood .st-event-primary-choices button[aria-pressed=true]{background:color-mix(in srgb,var(--context-accent) 21%,#191919);border-color:var(--context-accent);color:#fff}
+    .st-event-history-mood{display:inline-block;width:38px;height:38px}
+    .st-context-state-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.st-context-state-grid .st-day-split{display:flex;min-width:0;height:44px;border:1px solid #39393e;border-radius:14px;background:#202025;overflow:hidden}.st-context-state-grid .st-day-split.chosen{border-color:var(--context-accent,#ddd)}.st-context-state-grid .st-day-split-main{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:3px 5px;background:none;color:#eee;border:0;text-align:left;font-size:11px}.st-context-state-grid .st-day-split-main span{overflow-wrap:anywhere;line-height:1.12}.st-context-state-grid .st-day-split-edit{flex:0 0 30px;border:0;border-left:1px solid #39393e;background:none;color:#ccc;padding:2px;font-size:12px}.st-context-state-grid .st-day-split-edit svg{width:16px;height:16px}
+    #st34Layer .st-context-state-intensity .st-day-intensity-rail input[type=range]{position:absolute;left:0;top:0;width:100%;height:32px;min-height:0;padding:0;margin:0;appearance:none;-webkit-appearance:none;background:transparent;border:0;box-shadow:none;touch-action:pan-y;cursor:pointer}
+    .st-context-state-intensity{margin-top:8px}
+    .st-context-state-intensity[hidden]{display:none!important}
+    .st-event-icon-choice svg,.st-event-tile-main svg,.st-entity-icon-grid svg{stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+
     .st-event-primary-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
     .st-event-primary-choices button{min-height:43px}
     .st-event-input-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.st-event-input-heading .st-day-plus{width:32px;height:32px;display:grid;place-items:center;border:1px solid #444;border-radius:50%;background:transparent;color:#eee}.st-event-input-heading svg,.st-event-tile-visibility svg{width:18px;height:18px}
@@ -587,7 +606,7 @@
     card.appendChild(head);
     const row=()=>C.getData().notes.find(x=>String(x.id)===String(n.id))||n;
     const locked=x=>x.publicPublished||["pending","published"].includes(x.publicModerationStatus);
-    const refreshMood=()=>{const value=noteMood(row());theme(value);moodSlot.hidden=value===null;paintNoteMood(moodSlot,value);moodSlot.setAttribute("aria-label","Настроение: "+(value===null?"не выбрано":face(value)))};
+    const refreshMood=()=>{const value=noteMood(row());theme(value);moodSlot.hidden=value===null;contextMoodArt(moodSlot,value);moodSlot.setAttribute("aria-label","Настроение: "+(value===null?"не выбрано":face(value)))};
     refreshMood();
     const picker=noteMoodPicker(card,()=>noteMood(row()),async value=>{
       const x=row();if(locked(x))return false;x.noteMoodV1=value;x.noteMoodAtV1=x.observationDayV1?x.observedAt:new Date().toISOString();x.noteMoodOffsetV1=x.observationDayV1?x.localOffsetMinutes:C.localOffset();x.updatedAt=new Date(Math.max(Date.now(),(Date.parse(x.updatedAt)||0)+1)).toISOString();C.save();
@@ -610,7 +629,7 @@
     redrawMarks();
     const tools=document.createElement("div");tools.className="st-note-context-tools";tools.hidden=locked(row());card.append(tools);
     if(n.id&&!locked(row())){
-      const moodAdd=document.createElement("button");moodAdd.type="button";moodAdd.className="st34-note-state-add";moodAdd.textContent="☺";moodAdd.setAttribute("aria-label","Настроение");moodAdd.onclick=()=>picker.toggle();tools.append(moodAdd);
+      const moodAdd=document.createElement("button");moodAdd.type="button";moodAdd.className="st34-note-state-add st-context-mood-button";contextMoodArt(moodAdd,noteMood(row()));moodAdd.setAttribute("aria-label","Настроение");moodAdd.onclick=()=>{tools.append(picker.root);picker.toggle()};tools.append(moodAdd);
       mountLinkedEventPicker(tools,()=>row().linkedEventsV1||[],async items=>{const x=row();if(locked(x))return false;const previous=x.linkedEventsV1,updated=x.updatedAt;applyLinkedEvents(x,items);C.save();if(C.whenSaved&&!await C.whenSaved()){x.linkedEventsV1=previous;x.updatedAt=updated;C.save();return false}redrawMarks();window.dispatchEvent(new Event("setka:v34-sync-request"));return true});
       if(C.noteStatePicker)C.noteStatePicker(tools,async choice=>{const x=row();if(locked(x)||!attachNoteMark(x,choice))return false;C.save();if(C.whenSaved&&!await C.whenSaved())return false;redrawMarks();window.dispatchEvent(new Event("setka:v34-sync-request"));return true},()=>noteMarks(row()).states.map(x=>x.name),{allowUnrated:true});
     }
@@ -625,8 +644,8 @@
     ["sport","Спорт","M6.5 6v12 M17.5 6v12 M3 9v6 M21 9v6 M6.5 12h11 M3 12h3.5 M17.5 12H21"],
     ["hobby","Хобби","M12 3a9 9 0 0 0 0 18h1.5a2 2 0 0 0 1.1-3.7 1.3 1.3 0 0 1 .7-2.4H18a3 3 0 0 0 3-3c0-5-4-9-9-9z M7.5 10h.1 M11 7h.1 M16 8.5h.1 M6.5 14h.1"],
     ["social","Общение","M20 11a7.5 7.5 0 0 1-7.5 7.5H9l-5 3 1.5-5A7.5 7.5 0 1 1 20 11z M8.5 11h.1 M12 11h.1 M15.5 11h.1"],
-    ["rest","Отдых","M4 8h14v5a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6z M18 9h2a2.5 2.5 0 0 1 0 5h-2 M3 21h18 M8 3v2 M12 3v2"],
-    ["trip","Поездка","M3 16V9l2-5h14l2 5v7 M3 16h18 M3 10h18 M5 16v3 M19 16v3 M7 13h.1 M17 13h.1"],
+    ["rest","Отдых","M3 17v-6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v2h8v-2a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v6H3z M6 17v3 M18 17v3 M6 9V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3"],
+    ["trip","Поездка","M5 17h14a2 2 0 0 0 2-2v-3l-2-2-2-5H7l-2 5-2 2v3a2 2 0 0 0 2 2z M5 10h14 M5 17v2 M19 17v2 M7 14h.1 M17 14h.1"],
     ["sleep","Сон","M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"]
   ];
 
@@ -639,8 +658,8 @@
     ["headphones","Наушники","M3 14v-2a9 9 0 0 1 18 0v2 M3 14h4v7H5a2 2 0 0 1-2-2z M21 14h-4v7h2a2 2 0 0 0 2-2z"],
     ["heart","Сердце","M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6z"],
     ["bag","Покупки","M4 7h16l1 14H3z M8 8V6a4 4 0 0 1 8 0v2"],
-    ["plane","Самолёт","M22 2 2 10l8 3 3 9 9-20z M10 13 22 2"],
-    ["bike","Велосипед","M6 15a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M18 15a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M6 19l5-10 7 10H6 M9 9h4 M15 5h3l1 4"],
+    ["plane","Самолёт","M17 21v-8l-5-5V4a2 2 0 0 0-4 0v4l-5 5v3l5-2v4l-2 2v1l4-1 4 1v-1l-2-2v-4l5 2"],
+    ["bike","Велосипед","M5.5 14a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M18.5 14a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M5.5 18l5-9 8 9h-13 M8 9h4 M15 5h3l1 5"],
     ["sun","Солнце","M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2"],
     ["tree","Природа","M12 2 5 12h4l-5 7h16l-5-7h4z M12 19v3"],
     ["flower","Цветок","M12 12c-8 0-8-8-3-7 0-6 6-6 6 0 5-1 5 7-3 7 8 0 8 8 3 7 0 6-6 6-6 0-5 1-5-7 3-7z"],
@@ -710,9 +729,9 @@
       let iconId=row?.iconId||"plus";const preview=document.createElement("div");preview.className="st-event-icon-preview";preview.innerHTML=dayIcon(entityIconPath(iconId));form.append(preview);
       const name=document.createElement("input");name.className="st-input";name.placeholder="Название события";name.setAttribute("aria-label","Название события");name.maxLength=80;name.required=true;name.value=row?.label||"";form.append(name);
       iconPicker(form,iconId,id=>{iconId=id;preview.innerHTML=dayIcon(entityIconPath(id))});
-      const check=document.createElement("label");check.className="st-event-dashboard-check";const cb=document.createElement("input");cb.type="checkbox";cb.checked=!row?.dashboardHidden;check.append(cb,document.createTextNode("Добавить на дашборд «Сегодня»"));form.append(check);
+      const check=document.createElement("label");check.className="st-event-dashboard-check";const cb=document.createElement("input");cb.type="checkbox";cb.checked=!row?.dashboardHidden;check.append(cb,document.createTextNode("Добавить на дашборд «Сегодня»"));if(row)form.append(check);
       const actions=document.createElement("div");actions.className="st-row";const cancel=document.createElement("button");cancel.type="button";cancel.className="st-secondary";cancel.textContent="Отмена";cancel.onclick=draw;const save=document.createElement("button");save.type="submit";save.className="st-primary";save.textContent="Сохранить";actions.append(cancel,save);form.append(actions);
-      form.onsubmit=e=>{e.preventDefault();try{writeEventCategory(row||{key:C.id("daytag"),hidden:false},{label:name.value,iconId,dashboardHidden:!cb.checked});draw();onChanged?.()}catch(e){C.inlineStatus(form,e.message,"error")}};
+      form.onsubmit=e=>{e.preventDefault();try{writeEventCategory(row||{key:C.id("daytag"),hidden:false},{label:name.value,iconId,dashboardHidden:row?!cb.checked:false});draw();onChanged?.()}catch(e){C.inlineStatus(form,e.message,"error")}};
     }
     draw();return {root,draw};
   }
@@ -724,7 +743,7 @@
     function draw(){panel.replaceChildren();const choices=new Map(linkedEventCatalog(C.getData()).map(x=>[x[0],{key:x[0],label:x[1],path:x[2]}]));for(const x of get())if(!choices.has(x.key))choices.set(x.key,{...x,path:"M12 4v16 M4 12h16"});
       for(const x of choices.values()){const b=document.createElement("button");b.type="button";b.className="st34-state-preset";b.innerHTML=dayIcon(x.path)+"<span>"+esc(x.label)+"</span>";b.classList.add("st-event-icon-choice");b.setAttribute("aria-pressed",String(get().some(y=>y.key===x.key)));b.onclick=async()=>{if(b.disabled)return;for(const c of panel.children)c.disabled=true;try{const old=get(),next=old.some(y=>y.key===x.key)?old.filter(y=>y.key!==x.key):[...old,{key:x.key,label:x.label}];if(await onChoose(next)!==false){panel.hidden=true;root.classList.remove("open");update()}}finally{for(const c of panel.children)c.disabled=false;draw()}};panel.append(b)}
     }
-    toggle.onclick=()=>{panel.hidden=!panel.hidden;root.classList.toggle("open",!panel.hidden);if(!panel.hidden)draw();update()};root.append(toggle,panel);parent.append(root);update();return {root,update};
+    toggle.onclick=()=>{const open=panel.hidden;if(open)closeContextPanels(parent,panel);panel.hidden=!open;root.classList.toggle("open",open);if(open)draw();update()};root.append(toggle,panel);parent.append(root);update();return {root,update};
   }
   function applyLinkedEvents(row,items){
     const previous=new Map((row.linkedEventsV1||[]).map(x=>[x.key,x]));
@@ -732,10 +751,22 @@
     row.updatedAt=new Date(Math.max(Date.now(),(Date.parse(row.updatedAt)||0)+1)).toISOString();
   }
   C.mountLinkedEventPicker=mountLinkedEventPicker;C.applyLinkedEvents=applyLinkedEvents;
+  function closeContextPanels(parent,except){
+    for(const panel of parent.querySelectorAll(".st-note-mood-picker,.st34-note-state-panel,.st-context-note-panel"))if(panel!==except){panel.hidden=true;const wrap=panel.closest(".st34-note-state-picker");wrap?.classList.remove("open");wrap?.querySelector("button")?.setAttribute("aria-expanded","false")}
+  }
+  C.closeContextPanels=closeContextPanels;
+  function contextMoodArt(el,value,live=false){
+    el.replaceChildren();const v=value??3;const canvas=window.SETKA_MOOD_SQUISH?.staticFace?.(v);
+    el.dataset.value=String(v);el.classList.toggle("st-context-mood-empty",value==null);
+    if(canvas){canvas.className="st-day-squish-face";el.append(canvas)}else el.innerHTML=dayIcon("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M8 10h.1 M16 10h.1 M8 15q4 3 8 0");
+    el.style.setProperty("--context-mood-color",value==null?"#888":dayMoodColor(v));
+    if(live&&value!=null&&el.tagName==="BUTTON")requestAnimationFrame(()=>{if(el.isConnected&&el.dataset.value===String(v)&&!el.classList.contains("st-context-mood-empty"))window.SETKA_MOOD_SQUISH?.update(el.parentElement,v,{live:true,day:"context",activeId:el.dataset.moodId})});
+  }
+  C.contextMoodArt=contextMoodArt;
   C.mountLinkedMoodPicker=(parent,get,onChoose)=>{
-    const button=document.createElement("button");button.type="button";button.className="st34-note-state-add";
-    const update=()=>{const m=get();button.textContent=m==null?"☺":face(m);button.setAttribute("aria-label","Настроение"+(m==null?"":": "+face(m)))};
-    parent.append(button);const picker=noteMoodPicker(parent,get,async v=>{const ok=await onChoose(v);update();return ok});button.onclick=()=>picker.toggle();update();return {button,root:picker.root,update};
+    const button=document.createElement("button");button.type="button";button.className="st34-note-state-add st-context-mood-button";button.dataset.moodId=C.id("contextmood");
+    const update=()=>{const m=get();contextMoodArt(button,m,true);button.setAttribute("aria-label","Настроение"+(m==null?"":": "+DAY_MOOD_NAMES[m-1]));const card=parent.closest(".st-ai-pending,.st-event-input-card,.st-note-editor");if(card){card.classList.toggle("st-context-has-mood",m!=null);card.style.setProperty("--context-accent",m==null?"#555":dayMoodColor(m))}};
+    parent.append(button);const picker=noteMoodPicker(parent,get,async v=>{const ok=await onChoose(v);if(ok!==false)update();return ok});button.onclick=()=>picker.toggle();update();return {button,root:picker.root,update};
   };
   // Preserve historic raw tags; never fabricate a state measurement from them.
   const LEGACY_STATE_EVENT_KEYS=new Set(["stress"]);
@@ -1915,8 +1946,8 @@
   function paintNoteMood(el,value){el.replaceChildren();if(value===null)return;const canvas=window.SETKA_MOOD_SQUISH?.staticFace?.(value);if(canvas)el.append(canvas);else el.textContent=face(value)}
   function noteMoodPicker(parent,get,onChoose){
     const root=document.createElement("div");root.className="st-note-mood-picker";root.hidden=true;parent.append(root);
-    const draw=()=>{root.replaceChildren();for(let value=1;value<=5;value++){const b=document.createElement("button");b.type="button";b.className="st-note-mood";b.style.setProperty("--mood-choice",dayMoodColor(value));b.setAttribute("aria-label",face(value));b.setAttribute("aria-pressed",String(get()===value));paintNoteMood(b,value);b.onclick=async()=>{const next=get()===value?null:value;for(const x of root.children)x.disabled=true;try{if(await onChoose(next)!==false)root.hidden=true}finally{for(const x of root.children)x.disabled=false;draw()}};root.append(b)}};
-    return {root,toggle(){root.hidden=!root.hidden;if(!root.hidden)draw()}}
+    const draw=()=>{root.replaceChildren();for(let value=1;value<=5;value++){const b=document.createElement("button");b.type="button";b.className="st-note-mood";b.style.setProperty("--mood-choice",dayMoodColor(value));b.setAttribute("aria-label",face(value));b.setAttribute("aria-pressed",String(get()===value));contextMoodArt(b,get()===value?value:null);if(get()!==value){b.dataset.value=String(value);paintNoteMood(b,value);b.classList.add("st-context-mood-empty")}b.onclick=async()=>{const next=get()===value?null:value;for(const x of root.children)x.disabled=true;try{if(await onChoose(next)!==false)root.hidden=true}finally{for(const x of root.children)x.disabled=false;draw()}};root.append(b)}};
+    return {root,toggle(){const open=root.hidden;if(open)closeContextPanels(parent,root);root.hidden=!open;if(open)draw()}}
   }
   function captureDayNoteContext(d,n){
     const key=observationDayOf(n),r=dayRows(d).get(key)||{marks:[],notes:[],checks:[],sessions:[],ex:[],ms:0};
@@ -1993,7 +2024,7 @@
     form.stopDictation=()=>dictation?.stop(true);
     const draftStates=new Map(),draftChips=document.createElement("div");draftChips.className="st34-note-state-chips";
     const drawDraft=()=>{draftChips.replaceChildren();for(const [key,choice] of draftStates){const chip=C.noteStateChip(choice.name,choice.intensity),remove=document.createElement("button");remove.type="button";remove.setAttribute("aria-label","Убрать "+choice.name);remove.textContent="×";remove.onclick=()=>{if(note)return;draftStates.delete(key);drawDraft()};chip.appendChild(remove);draftChips.appendChild(chip)}};
-    const actions=form.querySelector(".st-row"),tools=document.createElement("div");tools.className="st-note-context-tools";form.insertBefore(tools,actions);let draftMood=null;const moodButton=document.createElement("button");moodButton.type="button";moodButton.className="st34-note-state-add";moodButton.textContent="☺";moodButton.setAttribute("aria-label","Настроение");let draftEvents=[];let eventPicker=null;if(allowStates){tools.append(moodButton);const moodPicker=noteMoodPicker(tools,()=>draftMood,value=>{if(note)return false;draftMood=value;moodButton.textContent=value===null?"☺":face(value);return true});moodButton.onclick=()=>moodPicker.toggle()}
+    const actions=form.querySelector(".st-row"),tools=document.createElement("div");tools.className="st-note-context-tools";form.insertBefore(tools,actions);let draftMood=null;let moodControl=null;let draftEvents=[];let eventPicker=null;if(allowStates)moodControl=C.mountLinkedMoodPicker(tools,()=>draftMood,value=>{if(note)return false;draftMood=value;return true});
     if(allowStates){form.insertBefore(draftChips,actions);
       if(C.noteStatePicker){C.noteStatePicker(tools,choice=>{if(note)return false;draftStates.set(choice.name.toLowerCase(),choice);drawDraft();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true})}
     }
@@ -2011,7 +2042,7 @@
       C.save();C.inlineStatus(form,"Сохраняем заметку…");
       const saved=C.whenSaved?await C.whenSaved():true;window.dispatchEvent(new CustomEvent("setka:v34-sync-request"));
       if(saved){
-        const id=note.id;note=null;delete form.dataset.pendingNoteId;draftStates.clear();drawDraft();draftMood=null;draftEvents=[];eventPicker?.update();moodButton.textContent="☺";if(origin!=="day"){field.value="";field.blur()}
+        const id=note.id;note=null;delete form.dataset.pendingNoteId;draftStates.clear();drawDraft();draftMood=null;draftEvents=[];eventPicker?.update();moodControl?.update();if(origin!=="day"){field.value="";field.blur()}
         C.recordEvent("note_create",{noteId:id,noteType:"text",patternId:null,state:null},false);
         C.inlineStatus(form,"Заметка сохранена.");
         if(form.isConnected)onSaved(id);
@@ -2242,57 +2273,60 @@
     const editor=document.createElement("section");editor.className="st-card";b.append(editor);
     const header=document.createElement("div");header.className="st-event-input-heading";const heading=document.createElement("b");heading.textContent="Мои события";const manage=document.createElement("button");manage.type="button";manage.className="st-day-plus";manage.innerHTML=dayIcon("M12 5v14 M5 12h14");manage.setAttribute("aria-label","Управление событиями");manage.setAttribute("aria-expanded","false");header.append(heading,manage);editor.append(header);
     const options=document.createElement("div");options.className="st-event-primary-choices";editor.append(options);
-    let selected=null,draftMood=null,draftStates=new Map(),pending=null,busy=false,initial=null,dirty=false;
+    editor.classList.add("st-event-input-card");
+    let initial=null,draftMood=null,draftStates=new Map(),noteId=null,busy=false,manager=null;
     const details=document.createElement("div");details.hidden=true;editor.append(details);
-    const controls=document.createElement("div");controls.className="st-event-primary-controls";details.append(controls);
-    C.mountLinkedMoodPicker(controls,()=>draftMood,m=>{if(busy||!initial)return false;draftMood=m;markDirty();return true});
+    const status=document.createElement("p");status.className="st-day-small";status.setAttribute("role","status");details.append(status);
+    const controls=document.createElement("div");controls.className="st-event-primary-controls st-note-context-tools";details.append(controls);
+    function updateOccurrence(){
+      if(!initial)return false;
+      const result=C.recordEvent("day_context_v1",{...initial,mood:draftMood,noteId,stateCheckinIds:[...draftStates.values()].map(x=>x.checkId)},false);
+      if(!result){status.textContent="Не удалось сохранить дополнение.";return false}
+      window.dispatchEvent(new Event("setka:v34-sync-request"));refreshEventHistory();return true
+    }
+    const moodControl=C.mountLinkedMoodPicker(controls,()=>draftMood,m=>{if(!initial)return false;draftMood=m;return updateOccurrence()});
     const chips=document.createElement("div");chips.className="st34-note-state-chips";details.append(chips);
-    const drawStates=()=>{chips.replaceChildren();for(const [k,x] of draftStates){const c=C.noteStateChip(x.name,x.intensity),rm=document.createElement("button");rm.type="button";rm.textContent="×";rm.setAttribute("aria-label","Убрать "+x.name);rm.onclick=()=>{if(!busy){draftStates.delete(k);markDirty();drawStates()}};c.append(rm);chips.append(c)}};
-    C.noteStatePicker?.(controls,x=>{if(busy||!initial)return false;draftStates.set(x.name.toLowerCase(),x);markDirty();drawStates();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true});
-    const noteBtn=document.createElement("button");noteBtn.type="button";noteBtn.className="st34-note-state-add";noteBtn.textContent="+";noteBtn.setAttribute("aria-label","Добавить заметку");controls.append(noteBtn);
-    const noteBox=document.createElement("textarea");noteBox.className="st-textarea";noteBox.placeholder="Что хочется записать?";noteBox.maxLength=5000;noteBox.hidden=true;details.append(noteBox);noteBtn.onclick=()=>{noteBox.hidden=!noteBox.hidden;if(!noteBox.hidden)noteBox.focus({preventScroll:true})};
-    const save=document.createElement("button");save.type="button";save.className="st-primary";save.textContent="Сохранить дополнения";save.hidden=true;details.append(save);
-    function markDirty(){dirty=true;save.hidden=false}
-    noteBox.addEventListener("input",markDirty);
-    const status=document.createElement("p");status.className="st-day-small";status.setAttribute("role","status");details.prepend(status);
-    let manager=null;
-    manage.onclick=()=>{if(busy||dirty||pending)return;if(manager){manager.root.remove();manager=null;manage.setAttribute("aria-expanded","false");manage.innerHTML=dayIcon("M12 5v14 M5 12h14");options.hidden=false;details.hidden=!initial;drawOptions();return}options.hidden=true;details.hidden=true;manager=eventCatalogManager(editor);manage.setAttribute("aria-expanded","true");manage.innerHTML=dayIcon("M5 12h14")};
+    function removeState(key){
+      const item=draftStates.get(key);if(!item)return false;
+      C.recordEvent("day_state_v1",{symptomId:item.stateId,label:item.name,day:initial.day,selected:false,replacesCheckId:item.checkId,observation:true,action:"remove",observedAt:initial.observedAt,localOffsetMinutes:initial.localOffsetMinutes},false);
+      draftStates.delete(key);drawStates();return updateOccurrence()
+    }
+    function drawStates(){chips.replaceChildren();for(const [key,x] of draftStates){const c=C.noteStateChip(x.name,x.intensity),rm=document.createElement("button");rm.type="button";rm.textContent="×";rm.setAttribute("aria-label","Убрать "+x.name);rm.onclick=()=>removeState(key);c.append(rm);chips.append(c)}}
+    function setState(x){
+      if(!initial)return false;const key=x.name.toLocaleLowerCase("ru-RU"),current=draftStates.get(key),now=new Date().toISOString(),d=C.getData();
+      if(x.remove)return removeState(key);
+      let state=d.symptoms.find(s=>s.id===x.stateId||String(s.name).toLocaleLowerCase("ru-RU")===key);
+      if(!state){state={id:C.id("sym"),name:x.name,active:true,lastIntensity:0,createdAt:now,updatedAt:now};d.symptoms.push(state)}
+      const intensity=Number.isInteger(x.intensity)?x.intensity:null;
+      const check=current?d.checkins.find(c=>c.id===current.checkId):null;
+      const record={id:check?.id||C.id("check"),symptomId:state.id,phase:"standalone",sessionId:null,intensity,observedAt:initial.observedAt,localOffsetMinutes:initial.localOffsetMinutes,updatedAt:now};
+      if(check)Object.assign(check,record);else d.checkins.push(record);
+      if(intensity!==null){state.lastIntensity=intensity;state.updatedAt=now}
+      draftStates.set(key,{name:state.name,stateId:state.id,intensity,checkId:record.id});drawStates();return updateOccurrence()
+    }
+    C.noteStatePicker?.(controls,setState,()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true,getSelected:()=>[...draftStates.values()]});
+    const noteBtn=document.createElement("button");noteBtn.type="button";noteBtn.className="st34-note-state-add";noteBtn.innerHTML=dayIcon("M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8");noteBtn.setAttribute("aria-label","Добавить заметку");controls.append(noteBtn);
+    const noteBox=document.createElement("textarea");noteBox.className="st-textarea st-context-note-panel";noteBox.placeholder="Что хочется записать?";noteBox.maxLength=5000;noteBox.hidden=true;controls.append(noteBox);
+    noteBtn.onclick=()=>{const open=noteBox.hidden;if(open)closeContextPanels(controls,noteBox);noteBox.hidden=!open;if(open)noteBox.focus({preventScroll:true})};
+    noteBox.addEventListener("input",()=>{
+      if(!initial)return;const d=C.getData(),text=noteBox.value.trim(),now=new Date().toISOString();
+      if(!text&&!noteId)return;
+      if(!text&&noteId){const deleted=C.mergeNoteDeletions(d.settings,{noteDeletionsV1:{[noteId]:now}});d.settings={...(d.settings||{}),noteDeletionsV1:deleted};d.notes=C.filterDeletedNotes(d.notes,deleted);noteId=null;noteBtn.classList.remove("has-linked-state");updateOccurrence();return}
+      const n=noteId?d.notes.find(x=>x.id===noteId):C.createNoteRecord({text,observedAt:initial.observedAt,localOffsetMinutes:initial.localOffsetMinutes,noteOriginV1:"event",stateCheckinIds:[]});
+      if(!n)return;n.text=text;n.updatedAt=now;if(!C.storeNoteRecord(n))return;noteId=n.id;noteBtn.classList.add("has-linked-state");updateOccurrence()
+    });
+    manage.onclick=()=>{if(busy)return;if(manager){manager.root.remove();manager=null;manage.setAttribute("aria-expanded","false");manage.innerHTML=dayIcon("M12 5v14 M5 12h14");options.hidden=false;details.hidden=!initial;drawOptions();return}options.hidden=true;details.hidden=true;manager=eventCatalogManager(editor);manage.setAttribute("aria-expanded","true");manage.innerHTML=dayIcon("M5 12h14")};
     function drawOptions(){options.replaceChildren();for(const [key,label,path] of linkedEventCatalog(C.getData())){const button=eventCategoryButton(options,label,initial?.key===key,async()=>{
-      if(pending||busy)return;
-      if(dirty){status.textContent="Сначала сохрани дополнения к текущему событию.";return}
-      busy=true;try{
+      if(busy)return;busy=true;try{
         const now=new Date().toISOString(),offset=C.localOffset();
-        selected={key,label};initial={...selected,occurrenceId:C.id("occurrence"),selected:true,day:localDay(now,offset),observedAt:now,localOffsetMinutes:offset};
-        const e=C.recordEvent("day_context_v1",{...initial,mood:null,noteId:null,stateCheckinIds:[]},false);
-        if(!e)throw Error("event unavailable");
+        initial={key,label,occurrenceId:C.id("occurrence"),selected:true,day:localDay(now,offset),observedAt:now,localOffsetMinutes:offset};
+        draftMood=null;draftStates.clear();noteId=null;noteBox.value="";noteBtn.classList.remove("has-linked-state");closeContextPanels(controls);drawStates();moodControl.update();
+        if(!updateOccurrence())throw Error("event unavailable");
         for(const c of options.children)c.setAttribute("aria-pressed",String(c===button));
-        details.hidden=false;status.textContent="Событие добавлено. Можно дополнить его.";refreshEventHistory();
-        window.dispatchEvent(new Event("setka:v34-sync-request"));
+        details.hidden=false;status.textContent="Событие добавлено.";
         if(C.whenSaved&&!await C.whenSaved())status.textContent="Запись создана локально; сохранение пока не подтверждено.";
       }catch(e){status.textContent="Не удалось сохранить событие.";details.hidden=false}finally{busy=false}
     },key)}}drawOptions();
-    save.onclick=async()=>{
-      if(busy||!initial||(!dirty&&!pending))return;busy=true;save.disabled=true;
-      try{
-        if(!pending){
-          const now=initial.observedAt,offset=initial.localOffsetMinutes,stateCheckinIds=[];
-          const text=noteBox.value.trim(),note=text?C.createNoteRecord({text,observedAt:now,updatedAt:now,noteOriginV1:"event",stateCheckinIds:[]}):null;
-          for(const choice of draftStates.values()){
-            const name=String(choice.name||"").trim();if(!name)continue;
-            let state=d.symptoms.find(s=>s.id===choice.stateId||String(s.name||"").toLowerCase()===name.toLowerCase());
-            if(!state){state={id:C.id("sym"),name,active:true,lastIntensity:0,createdAt:now,updatedAt:now};d.symptoms.push(state)}
-            const intensity=Number.isInteger(choice.intensity)&&choice.intensity>=0&&choice.intensity<=10?choice.intensity:null;
-            const check={id:C.id("check"),symptomId:state.id,phase:"standalone",sessionId:null,intensity,observedAt:now,localOffsetMinutes:offset,updatedAt:now};
-            d.checkins.push(check);stateCheckinIds.push(check.id);if(intensity!==null){state.lastIntensity=intensity;state.updatedAt=now}
-          }
-          if(note){note.stateCheckinIds=stateCheckinIds.slice();if(!C.storeNoteRecord(note))throw Error("note conflict")}
-          pending=C.recordEvent("day_context_v1",{...initial,mood:draftMood,noteId:note?.id||null,stateCheckinIds},false);
-          if(!pending)throw Error("event unavailable");
-        }else C.save();
-        if(C.whenSaved&&!await C.whenSaved()){C.inlineStatus(editor,"Не удалось подтвердить сохранение. Повтори, запись не будет продублирована.","error");return}
-        window.dispatchEvent(new Event("setka:v34-sync-request"));if(editor.isConnected)showEvents();
-      }catch(e){C.inlineStatus(editor,"Не удалось сохранить событие.","error")}finally{busy=false;save.disabled=false}
-    };
     window.SetkaAIBridgeV1?.mountPending(b,"event",{position:"append",refresh:()=>refreshEventHistory(),seen:true});
     const history=daySection(b,"История событий");function refreshEventHistory(){history.replaceChildren();const h=document.createElement("h3");h.textContent="История событий";history.append(h);const rows=window.SetkaObservationsV1.eventObservations(C.getData()).slice().reverse();
     if(!rows.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Здесь появятся события, отмеченные в любом разделе.";history.append(p)}
@@ -2301,7 +2335,7 @@
       const title=document.createElement("b");const info=eventDisplay(e.key,e.label);title.className="st-event-history-title";title.innerHTML=dayIcon(info.path)+"<span>"+esc(info.label)+"</span>";row.append(title);
       const meta=document.createElement("small");const sourceEvent=(d.events||[]).find(x=>x.id===e.sourceId||x.payload?.occurrenceId===e.id);const dateOnly=e.aiTimePrecisionV1==="date"||sourceEvent?.payload?.aiTimePrecisionV1==="date";meta.textContent=(dateOnly?dayDate(e.observationDayV1||localDay(e.observedAt,e.localOffsetMinutes)).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}):dt(e.observedAt))+" · "+({day:"Сегодня",note:"К заметке",state:"К состоянию",event:"Отдельная отметка"}[e.source]||"Событие");row.append(meta);const aiOrigin=e.aiOriginV1||sourceEvent?.payload?.aiOriginV1;if(aiOrigin?.kind==="personal_ai")title.append(aiNoteBadge(aiOrigin.author));
       if(e.source==="event"){
-        if(e.mood!==null){const mood=document.createElement("span");mood.textContent=face(e.mood);row.append(mood)}
+        if(e.mood!==null){const mood=document.createElement("span");mood.className="st-event-history-mood";contextMoodArt(mood,e.mood);row.style.setProperty("--context-accent",dayMoodColor(e.mood));row.classList.add("st-context-has-mood");row.append(mood)}
         const checks=new Map(d.checkins.map(x=>[x.id,x]));
         for(const id of e.stateCheckinIds){const c=checks.get(id),s=d.symptoms.find(x=>x.id===c?.symptomId);if(s){const text=document.createElement("small");text.textContent=s.name+(c.intensity===null?"":" · "+c.intensity+"/10");row.append(text)}}
         const n=d.notes.find(x=>x.id===e.noteId);if(n){const text=document.createElement("p");text.textContent=n.text;row.append(text)}

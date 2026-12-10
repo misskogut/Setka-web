@@ -130,28 +130,31 @@
   }
   C.linkedNoteStates=n=>linkedStateRows(data(),n);
   C.attachStateToNote=(n,choice)=>attachStateToNote(data(),n,choice,new Date(Math.max(Date.now(),(Date.parse(n.updatedAt)||0)+1)).toISOString(),C.id,C.localOffset());
-  C.noteStatePicker=(parent,onChoose,excluded=()=>[],{allowUnrated=false}={})=>{
+  C.noteStatePicker=(parent,onChoose,excluded=()=>[],{allowUnrated=false,getSelected=null}={})=>{
     const root=document.createElement("div");root.className="st34-note-state-picker";
     const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add";toggle.textContent="◇";toggle.setAttribute("aria-label","Добавить состояние");toggle.setAttribute("aria-expanded","false");
     const panel=document.createElement("div");panel.className="st34-note-state-panel";panel.hidden=true;
-    const caption=document.createElement("div");caption.className="st34-linked-notes-title";caption.textContent="Выбери состояние";
-    const choices=document.createElement("div");choices.className="st34-state-preset-row";
-    const intensity=document.createElement("div");intensity.className="st34-note-state-intensity";intensity.hidden=true;
-    const value=document.createElement("span"),slider=document.createElement("input");slider.type="range";slider.min=0;slider.max=10;slider.step=1;slider.setAttribute("aria-label","Интенсивность состояния");slider.oninput=()=>value.textContent=slider.value+"/10";
-    const add=document.createElement("button");add.type="button";add.className="st34-note-state-apply";add.textContent="Добавить";let selected=null;
-    function renderChoices(){
-      choices.replaceChildren();selected=null;intensity.hidden=true;
-      const current=activeStates(),skip=new Set(excluded().map(x=>x.toLowerCase()));
-      const options=[...current.map(s=>({name:s.name,stateId:s.id,intensity:Number(s.lastIntensity)||0})),...PRESETS.filter(name=>!current.some(s=>s.name.toLowerCase()===name.toLowerCase())).map(name=>({name,intensity:5}))].filter(o=>!skip.has(o.name.toLowerCase()));
-      for(const option of options){const b=document.createElement("button");b.type="button";b.className="st34-state-preset";b.textContent=option.name;b.setAttribute("aria-pressed","false");b.onclick=()=>{selected=option;for(const x of choices.children)x.setAttribute("aria-pressed",String(x===b));slider.value=Math.max(0,Math.min(10,option.intensity));value.textContent=slider.value+"/10";intensity.hidden=false};choices.appendChild(b)}
-      if(!options.length){const hint=document.createElement("span");hint.textContent="Все состояния уже добавлены";choices.appendChild(hint)}
+    const choices=document.createElement("div");choices.className="st-context-state-grid";panel.append(choices);
+    const intensity=document.createElement("div");intensity.className="st-day-inline st-day-intensity-editor st-context-state-intensity";intensity.hidden=true;panel.append(intensity);
+    const svg=path=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+    let busy=false;
+    function setOpen(open){if(open)C.closeContextPanels?.(parent,panel);root.classList.toggle("open",open);panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));if(open)render();else intensity.hidden=true;toggle.classList.toggle("has-linked-state",excluded().length>0)}
+    async function apply(option,value,remove=false){if(busy)return;busy=true;try{if(await onChoose({...option,intensity:value,remove})!==false)setOpen(false)}finally{busy=false}}
+    function edit(option,prior){
+      intensity.hidden=false;intensity.innerHTML='<div class="st-day-intensity-head"><b>'+esc(option.name)+'</b><output></output><button type="button" class="st-day-intensity-close" aria-label="Закрыть">×</button></div><div class="st-day-intensity-rail"><div class="st-day-intensity-track"></div><div class="st-day-intensity-dots"></div><div class="st-day-intensity-thumb-lane"><div class="st-day-intensity-thumb"></div></div><input type="range" min="0" max="10" step="1" aria-label="Интенсивность"></div><div class="st-day-intensity-labels"><span>Слабо</span><span>Очень сильно</span></div>';
+      const rail=intensity.querySelector(".st-day-intensity-rail"),slider=rail.querySelector("input"),dots=rail.querySelector(".st-day-intensity-dots"),out=intensity.querySelector("output");slider.value=String(prior?.intensity??5);for(let i=0;i<=10;i++)dots.append(document.createElement("i"));
+      function paint(){rail.style.setProperty("--intensity-progress",Number(slider.value)*10+"%");out.textContent=slider.value+"/10";[...dots.children].forEach((dot,i)=>dot.classList.toggle("lit",i<=Number(slider.value)))}
+      slider.oninput=paint;slider.onchange=()=>apply(option,Number(slider.value));slider.onpointerdown=()=>rail.classList.add("dragging");slider.onpointerup=()=>rail.classList.remove("dragging");slider.onpointercancel=()=>rail.classList.remove("dragging");intensity.querySelector(".st-day-intensity-close").onclick=()=>{intensity.hidden=true};paint()
     }
-    function setOpen(open){root.classList.toggle("open",open);panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));if(open)renderChoices();else if(excluded().length){toggle.textContent="◇";toggle.classList.add("has-linked-state");toggle.setAttribute("aria-label","Состояния: "+excluded().join(", "))}}
-    toggle.onclick=()=>setOpen(panel.hidden);
-    add.onclick=async()=>{if(!selected||add.disabled)return;add.disabled=true;try{if(await onChoose({...selected,intensity:Number(slider.value)})!==false)setOpen(false)}finally{add.disabled=false}};
-    intensity.append(value,slider,add);if(allowUnrated){const without=document.createElement("button");without.type="button";without.className="st34-note-state-apply";without.textContent="Без оценки";without.onclick=async()=>{if(!selected||add.disabled||without.disabled)return;without.disabled=add.disabled=true;try{if(await onChoose({...selected,intensity:null})!==false)setOpen(false)}finally{without.disabled=add.disabled=false}};intensity.append(without)}panel.append(caption,choices,intensity);root.append(toggle,panel);parent.appendChild(root);return root;
+    function render(){
+      choices.replaceChildren();intensity.hidden=true;const current=activeStates(),skip=new Set(excluded().map(x=>x.toLocaleLowerCase("ru-RU"))),selected=new Map((getSelected?.()||[]).map(x=>[x.name.toLocaleLowerCase("ru-RU"),x]));
+      for(const s of current){const key=s.name.toLocaleLowerCase("ru-RU"),prior=selected.get(key),option={name:s.name,stateId:s.id};if(skip.has(key)&&!getSelected)continue;
+        const tile=document.createElement("div");tile.className="st-day-split"+(prior?" chosen":"");const main=document.createElement("button");main.type="button";main.className="st-day-split-main";main.innerHTML=svg(stateArt(s.name)[1])+"<span>"+esc(s.name)+"</span>";main.onclick=()=>apply(option,null,!!prior);const settings=document.createElement("button");settings.type="button";settings.className="st-day-split-edit";settings.setAttribute("aria-label","Интенсивность: "+s.name);settings.innerHTML=prior?.intensity!=null?esc(String(prior.intensity)):svg("M3 12h8 M17 12h4 M14 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z");settings.onclick=()=>edit(option,prior);tile.append(main,settings);choices.append(tile)
+      }if(!choices.children.length){const p=document.createElement("small");p.textContent="Добавь состояния в личной библиотеке.";choices.append(p)}
+    }
+    toggle.onclick=()=>setOpen(panel.hidden);root.append(toggle,panel);parent.append(root);return root
   };
-  C.noteStateChip=(name,v)=>{const chip=document.createElement("span");chip.className="st34-note-state-chip";const icon=document.createElement("span");icon.textContent="◇";chip.append(icon);chip.title=name+(v==null?"":" · "+v+"/10");chip.setAttribute("aria-label",chip.title);return chip};
+  C.noteStateChip=(name,v)=>{const chip=document.createElement("span");chip.className="st34-note-state-chip";const icon=document.createElement("span");const path=stateArt(name)[1];icon.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';chip.append(icon);chip.title=name+(v==null?"":" · "+v+"/10");chip.setAttribute("aria-label",chip.title);return chip};
   function linkedNoteBlock(parent,rows,limit=Infinity){
     if(!rows.length)return;
     const box=document.createElement("div");box.className="st34-linked-notes";
