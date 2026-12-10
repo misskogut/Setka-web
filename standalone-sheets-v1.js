@@ -140,12 +140,12 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&visible()&&!document.querySelector('#st34InfoOverlay,#st34Choice,.modal-backdrop.active'))close('escape')});
   new MutationObserver(queueSync).observe(layer,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
   new MutationObserver(queueSync).observe(game,{attributes:true,attributeFilter:['class']});
-  window.addEventListener('setka:standalone-event',e=>{
-    if(e.detail?.type==='note_create'){
-      const editor=wrap.querySelector('textarea');if(editor&&!wrap.querySelector('.st-note-editor-inline'))savedComposers.add(editor);
-      drafts.delete('notes');contentPage=null;
-    }
-  });
+  function clearSavedComposer(){
+    const editor=wrap.querySelector('textarea');if(editor&&!wrap.querySelector('.st-note-editor-inline'))savedComposers.add(editor);
+    drafts.delete('notes');contentPage=null;
+  }
+  window.addEventListener('setka:standalone-event',e=>{if(e.detail?.type==='note_create')clearSavedComposer()});
+  window.addEventListener('setka:gameplay-composer-saved',clearSavedComposer);
   layer.addEventListener('transitionend',e=>{
     if(e.target===layer&&e.propertyName==='transform')window.dispatchEvent(new CustomEvent('setka:sheet-settled',{detail:{open:visible(),page}}));
   });
