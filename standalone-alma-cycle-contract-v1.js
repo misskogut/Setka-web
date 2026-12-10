@@ -35,6 +35,18 @@
  const hasData=v=>!!(v&&Object.values(v.slots||{}).some(x=>x?.value));
  const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString().slice(0,10)===v;
  const length=v=>v!=null&&Number.isInteger(Number(v))&&Number(v)>=1&&Number(v)<=60?Number(v):null;
+ // Date-only projection of ALMA's existing calendar/lotus rules (Vv, _o, Gm).
+ function lotusForDate(snapshot,day){
+  const p=snapshot?.profile;
+  if(snapshot?.configured!==true||!obj(p)||!date(day)||!date(p.lastPeriodStart))return null;
+  const cycle=Number(p.cycleLength),period=Number(p.periodLength);
+  if(!Number.isInteger(cycle)||cycle<15||cycle>60||!Number.isInteger(period)||period<1||period>10||period>=cycle)return null;
+  const delta=Math.round((Date.parse(day)-Date.parse(p.lastPeriodStart))/86400000);
+  const n=((delta%cycle)+cycle)%cycle+1,ov=Math.max(period+5,cycle-14);
+  const phase=n<=period?"menstruation":n===ov?"ovulation":n>=ov-4&&n<ov?"fertile":n<ov-4?"follicular":"luteal";
+  const [petals,color]=phase==="menstruation"?[1,"#ff435f"]:phase==="ovulation"?[7,"#c45cff"]:phase==="fertile"||phase==="luteal"&&n<=ov+2?[5,"#48a8ff"]:[3,"#4fd39a"];
+  return {day,lotus:{day:n,petals,color}};
+ }
  function summary(v,owner){
   const x=cloud(v,owner);if(!x?.consent.accepted)return null;
   const snap=x.slots.snapshot?.value||{},profile=obj(snap.profile)?snap.profile:{};
@@ -50,5 +62,5 @@
   events.sort((a,b)=>a.date.localeCompare(b.date)||a.label.localeCompare(b.label));
   return {owner,consentAt:new Date(x.consent.at).toISOString(),updatedAt:new Date(Math.max(x.consent.at,...Object.values(x.slots).map(r=>r.at))).toISOString(),configured:snap.configured===true,periodCount:days.length,markCount:events.length,periods:days,events,profile,raw:x.slots};
  }
- globalThis.SETKA_ALMA_CYCLE_CONTRACT_V1=Object.freeze({FIELD,BACKUP,NOTICE,KEYS,names,slot,empty,normalize,merge,cloud,summary,hasData,validOwner,clone});
+ globalThis.SETKA_ALMA_CYCLE_CONTRACT_V1=Object.freeze({FIELD,BACKUP,NOTICE,KEYS,names,slot,empty,normalize,merge,cloud,summary,lotusForDate,hasData,validOwner,clone});
 })();
