@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";import vm from "node:vm";
+const ui=fs.readFileSync(new URL("../standalone-user-ui-v34.js",import.meta.url),"utf8");
+test("shared event tiles and individual selected marks",()=>{new vm.Script(ui);assert.match(ui,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);assert.ok(ui.includes("paintEventTile(btn,{key,label,path}"));assert.ok(ui.includes("newEventTile(panel,x"));assert.ok(ui.includes("paintEventTile(edit,row)"));assert.ok(ui.includes("newEventTile(parent,info,{selected},onClick)"));assert.ok(ui.includes("st-selected-event-mark"));assert.ok(!ui.includes('toggle.innerHTML=n?get().map'));assert.ok(ui.includes("Lucide 0.456.0"));});

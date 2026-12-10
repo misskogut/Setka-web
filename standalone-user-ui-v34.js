@@ -474,6 +474,24 @@
     .st-observation-history-content[hidden],.st-observation-history-card button[hidden]{display:none!important}
     .st-observation-history-edit{display:grid;gap:10px}.st-observation-history-edit label{display:grid;gap:6px;font-size:12px;color:#aaa}.st-observation-history-edit select{width:100%;min-height:42px;color:#eee;background:#141414;border:1px solid #444;border-radius:14px;padding:8px}.st-observation-history-edit small{color:#999;font-size:11px}
     .st-observation-history-card .st34-note-text{margin:7px 0}
+    /* Canonical event surface shared by Today, Events, context pickers and AI. */
+    #st34Layer .st-unified-event-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-width:0;align-items:stretch}
+    #st34Layer .st-unified-event-grid[hidden]{display:none!important}
+    #st34Layer .st-unified-event-grid .st-unified-event-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;width:100%;min-width:0;min-height:60px;height:60px;max-height:60px;padding:5px 3px;background:#191919;color:#999;border:1px solid #303030;border-radius:12px;font:400 10.5px/1.15 -apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif;box-shadow:none;white-space:normal;touch-action:manipulation}
+    #st34Layer .st-unified-event-grid .st-unified-event-tile>svg{width:24px;height:24px;flex:none;overflow:visible;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:inherit}
+    #st34Layer .st-unified-event-grid .st-unified-event-tile>svg path{stroke-width:1.6}
+    #st34Layer .st-unified-event-grid .st-unified-event-tile>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-width:0;max-width:100%;text-align:center;font-size:10.5px;line-height:1.15;overflow-wrap:anywhere;white-space:normal}
+    #st34Layer .st-unified-event-grid .st-unified-event-tile:is(.chosen,[aria-pressed=true]){background:#080808;border-color:var(--observation-accent,var(--context-accent,var(--note-accent,var(--day-accent,#aaa))));color:#eee;box-shadow:none}
+    #st34Layer .st-unified-event-grid .st-unified-event-tile:is(.chosen,[aria-pressed=true])>svg{color:var(--observation-accent,var(--context-accent,var(--note-icon,var(--day-accent,#ddd))))}
+    #st34Layer .st-note-context-tools .st-event-selected-marks{display:contents}
+    #st34Layer .st-note-context-tools .st-selected-event-mark{border-radius:12px;border-color:var(--context-accent,var(--note-accent,#777));color:var(--context-accent,var(--note-icon,#bbb));background:#080808}
+    #st34Layer .st-event-selected-marks .st-selected-event-mark svg,#st34Layer .st-note-mark.event svg{width:20px;height:20px;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+    #st34Layer .st-note-context-tools .st-event-add-toggle.has-linked-state{border-style:solid}
+    #st34Layer .st-note-context-tools .st-unified-event-grid{order:10;flex:0 0 100%;width:100%;box-sizing:border-box;padding:9px}
+    #st34Layer .st-event-management-tile .st-unified-event-tile{padding-top:10px}
+    #st34Layer .st-entity-icon-grid button{background:#191919;border-color:#303030;color:#aaa;border-radius:12px}
+    #st34Layer .st-entity-icon-grid button svg,#st34Layer .st-event-icon-preview svg{stroke-width:1.6}
+    #st34Layer .st-entity-icon-grid button[aria-pressed=true]{background:#080808;border-color:#eee;color:#eee}
     .st-event-history-row{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12)}
     .st-event-history-row small{display:block;color:#aaa;margin:4px 0}
     .st34-note-card{position:relative;border:1px solid rgba(255,255,255,.16);border-radius:24px;background:#090909;padding:17px;margin:12px 0;overflow:hidden}
@@ -850,13 +868,20 @@
     }}input.oninput=render;render();
   }
   C.mountEntityIconPicker=iconPicker;
+  function paintEventTile(button,info,{selected=false,count=0,colors=[],accent=null}={}){
+    button.classList.add("st-unified-event-tile");button.classList.toggle("chosen",selected);button.setAttribute("aria-pressed",String(selected));
+    if(accent||colors.length)button.style.setProperty("--observation-accent",accent||colors.at(-1));else button.style.removeProperty("--observation-accent");
+    button.innerHTML=dayStateOrbit(info.path||entityIconPath("plus"),count,colors)+"<span>"+esc(info.label)+"</span>";
+    button.title=info.label+(count?" · отметок: "+count:"");button.setAttribute("aria-label",info.label+(count?", отметок: "+count:""));return button
+  }
+  function newEventTile(parent,info,opts={},onClick){parent.classList.add("st-unified-event-grid");const button=document.createElement("button");button.type="button";paintEventTile(button,info,opts);if(onClick)button.onclick=onClick;parent.append(button);return button}
   function eventCatalogManager(parent,onChanged){
     const root=document.createElement("div");root.className="st-event-catalog-manager";parent.append(root);
     function draw(){
       root.replaceChildren();const rows=eventCatalogRows(C.getData()).filter(x=>!x.hidden);
-      function group(title,items){const h=document.createElement("h4");h.textContent=title;root.append(h);const grid=document.createElement("div");grid.className="st-event-primary-choices st-event-management-grid";root.append(grid);
+      function group(title,items){const h=document.createElement("h4");h.textContent=title;root.append(h);const grid=document.createElement("div");grid.className="st-unified-event-grid st-event-management-grid";root.append(grid);
         for(const row of items){const tile=document.createElement("div");tile.className="st-event-management-tile";grid.append(tile);
-          const edit=document.createElement("button");edit.type="button";edit.className="st-event-tile-main";edit.innerHTML=dayIcon(row.path)+"<span>"+esc(row.label)+"</span>";edit.setAttribute("aria-label","Изменить событие: "+row.label);edit.onclick=()=>openEditor(row);tile.append(edit);
+          const edit=document.createElement("button");edit.type="button";edit.className="st-event-tile-main";paintEventTile(edit,row);edit.setAttribute("aria-label","Изменить событие: "+row.label);edit.onclick=()=>openEditor(row);tile.append(edit);
           const visibility=document.createElement("button");visibility.type="button";visibility.className="st-event-tile-visibility";visibility.innerHTML=dayIcon(row.dashboardHidden?"M12 5v14 M5 12h14":"M6 6l12 12 M18 6L6 18");visibility.setAttribute("aria-label",(row.dashboardHidden?"Добавить на дашборд: ":"Скрыть с дашборда: ")+row.label);
           visibility.onclick=()=>{try{writeEventCategory(row,{dashboardHidden:!row.dashboardHidden});draw();onChanged?.()}catch(e){C.inlineStatus(root,e.message,"error")}};tile.append(visibility)
         }if(!items.length){const p=document.createElement("small");p.textContent="Пока пусто";grid.append(p)}
@@ -877,13 +902,20 @@
   }
   function mountLinkedEventPicker(parent,get,onChoose){
     const root=document.createElement("div");root.className="st34-note-state-picker st-linked-event-picker";
-    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add";
-    const panel=document.createElement("div");panel.className="st34-note-state-panel st-day-quick";panel.hidden=true;
-    const update=()=>{const n=get().length;toggle.classList.toggle("has-linked-state",n>0);toggle.innerHTML=n?get().map(x=>dayIcon(eventDisplay(x.key,x.label).path)).join(""):dayIcon("M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14");toggle.setAttribute("aria-label","События"+(n?": "+n:""));toggle.setAttribute("aria-expanded",String(!panel.hidden))};
-    function draw(){panel.replaceChildren();const choices=new Map(linkedEventCatalog(C.getData()).map(x=>[x[0],{key:x[0],label:x[1],path:x[2]}]));for(const x of get())if(!choices.has(x.key))choices.set(x.key,{...x,path:"M12 4v16 M4 12h16"});
-      for(const x of choices.values()){const b=document.createElement("button");b.type="button";b.className="st34-state-preset";b.innerHTML=dayIcon(x.path)+"<span>"+esc(x.label)+"</span>";b.classList.add("st-event-icon-choice");b.setAttribute("aria-pressed",String(get().some(y=>y.key===x.key)));b.onclick=async()=>{if(b.disabled)return;for(const c of panel.children)c.disabled=true;try{const old=get(),next=old.some(y=>y.key===x.key)?old.filter(y=>y.key!==x.key):[...old,{key:x.key,label:x.label}];if(await onChoose(next)!==false){panel.hidden=true;root.classList.remove("open");update()}}finally{for(const c of panel.children)c.disabled=false;draw()}};panel.append(b)}
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add st-event-add-toggle";toggle.innerHTML=dayIcon("M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14");
+    const marks=document.createElement("div");marks.className="st-context-selected-marks st-event-selected-marks";
+    const panel=document.createElement("div");panel.className="st34-note-state-panel st-unified-event-grid";panel.hidden=true;
+    let busy=false;
+    function setOpen(open){if(open)closeContextPanels(parent,panel);panel.hidden=!open;root.classList.toggle("open",open);if(open)draw();toggle.setAttribute("aria-expanded",String(open))}
+    async function choose(x){if(busy)return;busy=true;try{const old=get(),next=old.some(y=>y.key===x.key)?old.filter(y=>y.key!==x.key):[...old,{key:x.key,label:x.label}];if(await onChoose(next)!==false){setOpen(false);update()}}finally{busy=false}}
+    const update=()=>{const items=get();toggle.classList.toggle("has-linked-state",items.length>0);toggle.setAttribute("aria-label","События"+(items.length?": "+items.length:""));toggle.setAttribute("aria-expanded",String(!panel.hidden));marks.replaceChildren();
+      for(const x of items){const info=eventDisplay(x.key,x.label),mark=document.createElement("button");mark.type="button";mark.className="st-context-selected-mark st-selected-event-mark";mark.innerHTML=dayIcon(info.path);mark.title=info.label;mark.setAttribute("aria-label",info.label+" — изменить выбор");mark.onclick=()=>setOpen(panel.hidden);marks.append(mark)}
+      if(!panel.hidden)draw()
+    };
+    function draw(){panel.replaceChildren();const choices=new Map(linkedEventCatalog(C.getData()).map(([key,label,path])=>[key,{key,label,path}]));for(const x of get())if(!choices.has(x.key))choices.set(x.key,eventDisplay(x.key,x.label));
+      for(const x of choices.values())newEventTile(panel,x,{selected:get().some(y=>y.key===x.key)},()=>choose(x))
     }
-    toggle.onclick=()=>{const open=panel.hidden;if(open)closeContextPanels(parent,panel);panel.hidden=!open;root.classList.toggle("open",open);if(open)draw();update()};root.append(toggle,panel);parent.append(root);update();return {root,update};
+    toggle.onclick=()=>setOpen(panel.hidden);root.append(toggle,panel);parent.append(root,marks);update();return {root,update};
   }
   function applyLinkedEvents(row,items){
     const previous=new Map((row.linkedEventsV1||[]).map(x=>[x.key,x]));
@@ -2019,7 +2051,7 @@
       custom(picker,"Своё состояние",add);chip(picker,"Готово",()=>{dayStatePicker=false;dayRefresh()},"st-day-dashboard-done")
     }
     if(!states.length&&!dayStatePicker){const p=document.createElement("p");p.className="st-day-small";p.textContent=isToday?"Добавь то, за чем хочется наблюдать.":"Состояния не отмечены.";stateBox.append(p)}
-    const tagBox=daySection(b,isToday?"Что было сегодня?":daySelected>today?"События дня":"Что было в этот день?",'<div class="st-day-tags"></div>'),tagGrid=tagBox.querySelector(".st-day-tags");
+    const tagBox=daySection(b,isToday?"Что было сегодня?":daySelected>today?"События дня":"Что было в этот день?",'<div class="st-day-tags st-unified-event-grid"></div>'),tagGrid=tagBox.querySelector(".st-day-tags");
     const observations=periodEvents,counts=new Map();
     const categories=eventCatalogRows(d),tags=new Map(categories.map(x=>[x.key,[x.key,x.label,x.path]]));
     const hidden=new Set(categories.filter(x=>x.dashboardHidden||x.hidden).map(x=>x.key));
@@ -2028,8 +2060,8 @@
     for(const [key,label,path] of tags.values()){
       const n=counts.get(key)||0;
       if(canWrite?((hidden.has(key)||LEGACY_STATE_EVENT_KEYS.has(key))&&!(editingPast&&n)):!n)continue;
-      const btn=document.createElement("button");btn.type="button";btn.disabled=!canWrite||dayTagPicker;btn.classList.toggle("chosen",n>0);btn.setAttribute("aria-label",label+(n?", отметок: "+n:""));btn.title=label+(n?" · отметок: "+n:"");
-      const colors=observations.filter(x=>x.key===key).map(x=>observationColor(r,x,"event"));if(colors.length)btn.style.setProperty("--observation-accent",colors.at(-1));btn.innerHTML=dayStateOrbit(path,n,colors)+"<span>"+esc(label)+"</span>";
+      const colors=observations.filter(x=>x.key===key).map(x=>observationColor(r,x,"event"));
+      const btn=document.createElement("button");btn.type="button";btn.disabled=!canWrite||dayTagPicker;paintEventTile(btn,{key,label,path},{selected:n>0,count:n,colors});
       btn.onclick=async()=>{if(!canWrite||dayTagPicker)return;const scope=await askDayScope(r,b);if(!scope||daySelected!==moodDay||!tagBox.isConnected)return;alignWriteView(scope);dayRecord("day_context_v1",{key,label,occurrenceId:C.id("dayevent"),quick:true,selected:true,observedAt:new Date().toISOString()});dayRefresh()};
       tagGrid.append(btn)
     }
@@ -2438,14 +2470,14 @@
     if(await C.clearLocalHistory())location.reload();else C.inlineStatus(root,"Не удалось очистить историю. Попробуй ещё раз.","error");
   }
 
-  function eventCategoryButton(parent,label,selected,onClick,key){const button=document.createElement("button");button.type="button";button.className="st34-state-preset st-event-icon-choice";const info=key?eventDisplay(key,label):eventCatalogRows(C.getData()).find(x=>x.label===label);button.innerHTML=dayIcon(info?.path||entityIconPath("plus"))+"<span>"+esc(info?.label||label)+"</span>";button.setAttribute("aria-pressed",String(selected));if(onClick)button.onclick=onClick;else{button.setAttribute("aria-disabled","true");button.tabIndex=-1}parent.append(button);return button}
+  function eventCategoryButton(parent,label,selected,onClick,key){const info=key?eventDisplay(key,label):eventCatalogRows(C.getData()).find(x=>x.label===label)||{label,path:entityIconPath("plus")};const button=newEventTile(parent,info,{selected},onClick);if(!onClick){button.setAttribute("aria-disabled","true");button.tabIndex=-1}return button}
   C.eventCategoryButton=eventCategoryButton;
   function showEvents(){
     C.setNav("events");
     const b=C.screen("События","Что произошло?","SETKA",C.showToday),d=C.getData();
     const editor=document.createElement("section");editor.className="st-card";b.append(editor);
     const header=document.createElement("div");header.className="st-event-input-heading";const heading=document.createElement("b");heading.textContent="Мои события";const manage=document.createElement("button");manage.type="button";manage.className="st-day-plus";manage.innerHTML=dayIcon("M12 5v14 M5 12h14");manage.setAttribute("aria-label","Управление событиями");manage.setAttribute("aria-expanded","false");header.append(heading,manage);editor.append(header);
-    const options=document.createElement("div");options.className="st-event-primary-choices";editor.append(options);
+    const options=document.createElement("div");options.className="st-event-primary-choices st-unified-event-grid";editor.append(options);
     editor.classList.add("st-event-input-card");
     let initial=null,draftMood=null,draftStates=new Map(),noteId=null,busy=false,manager=null;
     const details=document.createElement("div");details.hidden=true;editor.append(details);
@@ -2497,7 +2529,7 @@
         initial={key,label,occurrenceId:C.id("occurrence"),selected:true,day:localDay(now,offset),observedAt:now,localOffsetMinutes:offset};
         draftMood=null;draftStates.clear();noteId=null;noteBox.value="";noteBtn.classList.remove("has-linked-state");closeContextPanels(controls);drawStates();moodControl.update();
         if(!updateOccurrence())throw Error("event unavailable");
-        for(const c of options.children)c.setAttribute("aria-pressed",String(c===button));
+        for(const c of options.children){c.setAttribute("aria-pressed",String(c===button));c.classList.toggle("chosen",c===button)}
         details.hidden=false;status.textContent="Событие добавлено.";
         if(C.whenSaved&&!await C.whenSaved())status.textContent="Запись создана локально; сохранение пока не подтверждено.";
       }catch(e){status.textContent="Не удалось сохранить событие.";details.hidden=false}finally{busy=false}
