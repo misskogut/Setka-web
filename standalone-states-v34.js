@@ -137,7 +137,7 @@
   C.attachStateToNote=(n,choice)=>attachStateToNote(data(),n,choice,new Date(Math.max(Date.now(),(Date.parse(n.updatedAt)||0)+1)).toISOString(),C.id,C.localOffset());
   C.noteStatePicker=(parent,onChoose,excluded=()=>[],{allowUnrated=false,getSelected=null}={})=>{
     const root=document.createElement("div");root.className="st34-note-state-picker";
-    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add";toggle.textContent="◇";toggle.setAttribute("aria-label","Добавить состояние");toggle.setAttribute("aria-expanded","false");
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add";toggle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+C.contextIconPath("state")+'"/></svg>';toggle.setAttribute("aria-label","Добавить состояние");toggle.setAttribute("aria-expanded","false");
     const panel=document.createElement("div");panel.className="st34-note-state-panel";panel.hidden=true;
     const choices=document.createElement("div");choices.className="st-context-state-grid";panel.append(choices);
     const intensity=document.createElement("div");intensity.className="st-day-inline st-day-intensity-editor st-context-state-intensity";intensity.hidden=true;panel.append(intensity);
