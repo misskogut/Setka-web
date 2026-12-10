@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {rrSpectrum,makeProtocol,bioTarget} from '../research-v1/polar-analysis-v1.mjs';
+test('spectral analysis detects a known RR modulation and rejects insufficient windows',()=>{let t=0;const rr=[];while(t<310){const v=800+50*Math.sin(2*Math.PI*.25*t);rr.push(v);t+=v/1000}const r=rrSpectrum(rr);assert.ok(r);assert.ok(r.hf>r.lf*5);assert.ok(Math.abs(r.respiratoryModulation-15)<1);assert.equal(rrSpectrum(rr.slice(0,20)),null)});
+test('protocol records actual transitions, blocks early transition and cancels',()=>{let t=0;const ev=[];const p=makeProtocol(()=>t,(type,x)=>ev.push([type,x]));assert.ok(p.start('p'));assert.equal(p.next(),false);t=300000;assert.ok(p.next());assert.equal(p.state().stage.key,'visual');p.cancel('hidden');assert.equal(p.state(),null);assert.deepEqual(ev.map(e=>e[0]),['polar_protocol_stage_start','polar_protocol_stage_end','polar_protocol_stage_start','polar_protocol_cancel'])});
+test('biofeedback mapping is bounded and rejects invalid data',()=>{let previous=50;for(let i=0;i<100;i++)previous=bioTarget({bpm:150,baseline:70,min:0,max:100,base:50,previous,step:1});assert.equal(previous,60);assert.equal(bioTarget({bpm:0,baseline:70,min:0,max:100,base:50,previous,step:1}),null)});

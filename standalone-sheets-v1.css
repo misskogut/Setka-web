@@ -5,7 +5,7 @@ body.setka-sheet-layout {
   --setka-sheet-max: calc(var(--setka-visible-height) - var(--setka-dock-space) - max(8px, env(safe-area-inset-top, 0px)));
 }
 body.setka-sheet-layout #st34Nav {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   height: 64px;
   width: min(calc(100% - 22px), 480px);
   bottom: calc(8px + env(safe-area-inset-bottom, 0px) + var(--setka-keyboard-inset));
@@ -183,3 +183,16 @@ body.setka-sheet-layout #st34Layer.st-note-keyboard .st34-state-note-field texta
   min-height: 0;
   resize: none;
 }
+
+/* Section card back uses the same live sheet; only its content is swapped. */
+.st-section-flip{margin-left:auto;flex:none;width:38px;height:38px;border:1px solid #444;border-radius:50%;background:transparent;color:#c9c9cf;display:grid;place-items:center;touch-action:manipulation}.st-section-flip svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;fill:none}.st-section-front-hidden,.st-section-reverse[hidden]{display:none!important}.st-section-reverse{padding:16px;display:grid;gap:12px}.st-section-reverse h2{font-size:17px;margin:0}.st-section-stat{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #303038;padding:10px 0;font-size:13px}.st-section-stat b{font-variant-numeric:tabular-nums}.st-top:has(.st-section-flip){touch-action:pan-y}
+
+.st-note-context-tools .has-linked-state{color:#d1b9fa;border-style:solid}.st34-note-state-chips .st34-note-state-chip{padding:4px 6px}
+
+/* Keep the full note form inside small visual viewports after adding the linked icons. */
+body.setka-sheet-layout #st34Layer.st-note-keyboard .st-note-editor-inline{gap:5px;margin-bottom:6px}
+body.setka-sheet-layout #st34Layer.st-note-keyboard .st-note-editor-inline textarea{height:clamp(48px,calc(var(--setka-visible-height) - 245px),80px);min-height:0}
+body.setka-sheet-layout #st34Layer.st-note-keyboard .st-note-editor-inline .st-note-context-tools{margin:0;gap:5px}
+body.setka-sheet-layout #st34Layer.st-note-keyboard .st-note-editor-inline .st34-note-state-picker{margin:0}
+body.setka-sheet-layout #st34Layer.st-note-keyboard .st-note-editor-inline .st-row>.st-primary{margin-top:2px;height:40px;min-height:40px}
+body.setka-sheet-layout #st34Layer.st-note-keyboard .st-note-editor-inline .st34-note-state-chips{margin:0}

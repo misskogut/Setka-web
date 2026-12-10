@@ -22,7 +22,9 @@
     if(kicker==="СЕССИЯ")return{kind:"session-detail"};
     if(title==="Мои наблюдения"||kicker==="ДЛЯ МЕНЯ")return{kind:"insights"};
     if(title==="Пульс")return{kind:"pulse"};
+    if(title==="События")return{kind:"events"};
     if(title==="Сегодня")return{kind:"today"};
+    if(title==="Журнал дня")return{kind:"day-journal"};
     if(title==="Я")return{kind:"me"};
     if(title==="Симптомы"||title==="Состояния")return{kind:"symptoms"};
     if(title==="Начать сессию"||kicker==="ПЕРЕД СЕССИЕЙ")return{kind:"pre-survey"};
@@ -87,6 +89,8 @@
     if(o.kind==="insights")return finish(()=>C.showUserInsights?.());
     if(o.kind==="pulse")return finish(()=>C.showPhysio?.());
     if(o.kind==="today")return finish(()=>C.showToday?.());
+    if(o.kind==="day-journal")return finish(()=>C.showDayJournal?.(false));
+    if(o.kind==="events")return finish(()=>C.showEvents?.());
     if(o.kind==="me")return finish(()=>C.showMe?.());
     if(o.kind==="symptoms")return finish(()=>C.showSymptoms?.());
     if(o.kind==="feedback-result")return finish(()=>C.showFeedbackResult?.());

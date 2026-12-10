@@ -54,7 +54,7 @@ function fixture(initial='#setka'){
   body.appendChild(app);app.appendChild(lib);app.appendChild(game);
   body.appendChild(nav);body.appendChild(back);body.appendChild(left);body.appendChild(right);
   const icons=[],labels=[];
-  for(let i=0;i<5;i++){
+  for(let i=0;i<6;i++){
     const button=new Element('button');nav.appendChild(button);
     const icon=new Element('span');icon.className='st-dock-icon';
     const svg=new Element('svg');icon.appendChild(svg);
@@ -79,10 +79,10 @@ function fixture(initial='#setka'){
   return {body,app,back,nav,lib,game,left,right,icons,labels,window:context.window,step,angle,faceOf};
 }
 
-test('all five icons have real front/reverse glyphs, labels and stationary dock remain intact',()=>{
+test('all six icons have real front/reverse glyphs, labels and stationary dock remain intact',()=>{
   const x=fixture('');
   assert.equal(x.nav.parentNode,x.body);
-  for(let i=0;i<5;i++){
+  for(let i=0;i<6;i++){
     assert.equal(x.icons[i].children.length,2);
     const faces=x.faceOf(x.icons[i]);assert.equal(faces.length,2);
     assert.equal(faces[0].children[0].tagName,'svg');

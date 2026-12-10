@@ -20,7 +20,7 @@
   function scopeMatches(s){const owner=window.SetkaDataScopeV1?.id;return !owner||!!s?.testerId&&owner==="tester:"+String(s.testerId)}
   function sameSession(token){return !pageClosing&&session()?.token===token}
   function did(){return C.sandbox?.deviceId||null}
-  function stateFingerprint(d={}){return digest([(d.symptoms||[]).map(x=>[x.id,x.name,x.active,x.lastIntensity,x.updatedAt,x.createdAt]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),(d.checkins||[]).map(x=>[x.id,x.symptomId,x.intensity,x.phase,x.observedAt,x.sessionId]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);}
+  function stateFingerprint(d={}){return digest([(d.symptoms||[]).map(x=>[x.id,x.name,x.active,x.lastIntensity,x.updatedAt,x.createdAt]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),(d.checkins||[]).map(x=>[x.id,x.symptomId,x.intensity,x.phase,x.observedAt,x.sessionId,x.contextRef,x.linkedEventsV1,x.linkedMoodV1,x.updatedAt]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);}
   function status(){
     let value=lastStatus;try{value=value||JSON.parse(localStorage.getItem(STATUS_KEY)||"null")}catch(_){}
     const token=session()?.token||null;
@@ -51,7 +51,7 @@
     return {
       version:d.version||40,createdAt:d.createdAt||null,
       sessions:Array.isArray(d.sessions)?d.sessions:[],
-      notes:Array.isArray(d.notes)?d.notes:[],
+      notes:(Array.isArray(d.notes)?d.notes:[]).filter(n=>n.noteContextV1?.kind!=="cycle"||window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing===true).map(n=>{if(window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing!==true)delete n.cycleContextV1;return n}),
       symptoms:Array.isArray(d.symptoms)?d.symptoms:[],
       checkins:Array.isArray(d.checkins)?d.checkins:[],
       events:(Array.isArray(d.events)?d.events:[]).filter(e=>!(["ui_snapshot"].includes(e.type)||e.payload?.replayCapture)||window.__SETKA_TESTER_CABINET_V40__?.state?.()?.consented===true),
@@ -66,7 +66,7 @@
   function favorites(){try{return clone(Setka.getFavorites?.()||[])}catch(_){return[]}}
   function stamp(x){for(const k of ["updatedAt","endedAt","observedAt","wallAt","capturedAt","createdAt","startedAt"]){const t=Date.parse(String(x?.[k]||""));if(Number.isFinite(t))return t}return 0}
   function recKey(x,i,prefix){if(x&&typeof x==="object"){for(const k of ["id","exposureId","sourceId"]){if(x[k]!=null&&String(x[k]))return `${prefix}:${k}:${String(x[k])}`}try{return `${prefix}:anon:${JSON.stringify(x)}`}catch(_){}}return `${prefix}:anon:${i}:${String(x)}`}
-  function noteCompleteness(x){if(!x||typeof x!=="object")return 0;let n=0;if(x.replaySnapshot?.config&&x.replaySnapshot?.patternId)n+=8;if(x.replaySnapshot?.frame!=null)n+=4;if(x.visualRecipe?.config&&x.visualRecipe?.patternId)n+=2;if(x.config&&x.patternId)n++;return n}
+  function noteCompleteness(x){if(!x||typeof x!=="object")return 0;let n=0;if(x.replaySnapshot?.config&&x.replaySnapshot?.patternId)n+=8;if(x.replaySnapshot?.frame!=null)n+=4;if(x.visualRecipe?.config&&x.visualRecipe?.patternId)n+=2;if(x.config&&x.patternId)n++;if(x.contextRef?.id)n+=2;return n}
   function mergeRecords(local=[],remote=[],prefix="row",max=30000){const m=new Map(),put=(x,i)=>{const k=recKey(x,i,prefix),old=m.get(k);if(!old||stamp(x)>stamp(old)||(stamp(x)===stamp(old)&&(prefix!=="notes"||noteCompleteness(x)>=noteCompleteness(old))))m.set(k,clone(x))};(Array.isArray(remote)?remote:[]).forEach(put);(Array.isArray(local)?local:[]).forEach((x,i)=>put(x,100000+i));return [...m.values()].sort((a,b)=>stamp(a)-stamp(b)).slice(-max)}
   function favKey(f,i){try{if(f?.config)return `cfg:${Setka.configKey?.(f.config,f.baseId||f.patternId||f.config?.patternId)||JSON.stringify(f.config)}`}catch(_){}return f?.id?`id:${f.id}`:`anon:${i}`}
   async function mergeFavorites(remote=[]){
@@ -100,7 +100,8 @@
     const cycleContract=window.SETKA_ALMA_CYCLE_CONTRACT_V1,owner=cycleOwner();
     const cycle=cycleContract?.merge(d.settings?.almaCycleV1,payload.settings?.almaCycleV1,owner);
     const deleted=C.mergeNoteDeletions?.(d.settings,payload.settings)||{...(payload.settings?.noteDeletionsV1||{}),...(d.settings?.noteDeletionsV1||{})};
-    d.settings={...cycleSettings(payload.settings),...cycleSettings(d.settings),noteDeletionsV1:deleted};
+    const demos=new Map();for(const x of [...(Array.isArray(payload.settings?.bioDemoArchiveV1)?payload.settings.bioDemoArchiveV1:[]),...(Array.isArray(d.settings?.bioDemoArchiveV1)?d.settings.bioDemoArchiveV1:[])]){if(!x?.id||x.synthetic!==true||x.sourceType!=='synthetic_bio_demo'||!Number.isFinite(x.start)||!Number.isFinite(x.end)||x.end<x.start||!Array.isArray(x.events)||x.events.length>3601)continue;const old=demos.get(x.id);if(!old||x.end>=old.end)demos.set(x.id,x)}
+    d.settings={...cycleSettings(payload.settings),...cycleSettings(d.settings),noteDeletionsV1:deleted,bioDemoArchiveV1:[...demos.values()].sort((a,b)=>a.start-b.start)};
     d.notes=C.filterDeletedNotes?C.filterDeletedNotes(d.notes,deleted):d.notes.filter(n=>!Object.prototype.hasOwnProperty.call(deleted,String(n.id)));
     const sharedCycle=cycleContract?.cloud(cycle,owner);
     if(sharedCycle){d.settings.almaCycleV1=sharedCycle;window.SETKA_ALMA_CYCLE_LINK_V1?.receive(sharedCycle);}
@@ -119,13 +120,13 @@
   function signature(){
     const d=C.getData?.()||{},s=d.sessions||[],n=d.notes||[],e=d.events||[],x=d.patternExposures||[],p=d.physio?.samples||[],f=Setka.getFavorites?.()||[];
     const last=a=>a.at?.(-1)||{};
-    const notesDigest=digest(n.map(v=>[v.id,v.text,v.patternId,v.configHash,v.config,v.frame,v.replaySnapshot,v.visualSnapshot,v.publicationStatus]));
+    const notesDigest=digest(n.map(v=>[v.id,v.text,v.patternId,v.configHash,v.config,v.frame,v.replaySnapshot,v.visualSnapshot,v.contextRef,v.publicationStatus,v.noteOriginV1,v.noteContextV1,v.cycleContextV1,v.noteMoodV1,v.noteMoodAtV1,v.noteMoodOffsetV1,v.stateCheckinIds,v.noteUnratedStatesV1,v.linkedEventsV1,v.bioPreviewV1,v.updatedAt]));
     const sessionsDigest=digest(s.map(v=>[v.id,v.phase,v.completed,v.endedAt,v.postState,v.helped,v.measuredActiveMs,v.afterFeedbackActiveMs]));
     // State selection, activation and intensity history are durable personal data.
     // Event-count heuristics alone cannot detect these changes reliably (not all
     // in-place mutations append events or survive capped event history).
     const symptomsDigest=digest((d.symptoms||[]).map(v=>[v.id,v.name,v.active,v.lastIntensity,v.updatedAt,v.createdAt]));
-    const checkinsDigest=digest((d.checkins||[]).map(v=>[v.id,v.symptomId,v.intensity,v.phase,v.observedAt,v.sessionId]));
+    const checkinsDigest=digest((d.checkins||[]).map(v=>[v.id,v.symptomId,v.intensity,v.phase,v.observedAt,v.sessionId,v.contextRef,v.linkedEventsV1,v.linkedMoodV1,v.updatedAt]));
     return [d.version||34,s.length,sessionsDigest,n.length,notesDigest,
       (d.symptoms||[]).length,symptomsDigest,(d.checkins||[]).length,checkinsDigest,
       e.length,last(e).id||"",x.length,last(x).exposureId||"",last(x).durationMs||0,
