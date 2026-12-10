@@ -11,6 +11,16 @@
     const t=Date.parse(at);if(!Number.isFinite(t))return null;
     return candidates.filter(e=>Date.parse(e.wallAt||e.observedAt)<=t).at(-1)||null;
   }
+  // Exact links are authoritative. The Today-only time grouping is a display
+  // projection of the same clock minute, not a persisted mood attribution.
+  function simultaneousMoodFor(moods,at,scope="moment",explicitIds=[],allowTodayMinute=false){
+    const candidates=(moods||[]).filter(e=>observationScope(e)===scope);
+    for(const id of explicitIds){const match=candidates.find(e=>String(e.id)===String(id));if(match)return match}
+    if(!allowTodayMinute||scope!=="moment")return null;
+    const t=Date.parse(at);if(!Number.isFinite(t))return null;
+    const same=candidates.filter(e=>!e.projection&&Math.floor(Date.parse(e.wallAt||e.observedAt)/60000)===Math.floor(t/60000));
+    return same.sort((a,b)=>Math.abs(Date.parse(a.wallAt||a.observedAt)-t)-Math.abs(Date.parse(b.wallAt||b.observedAt)-t))[0]||null
+  }
   function noteUnratedCheckins(d){
     const out=[],defs=d.symptoms||[];
     for(const n of d.notes||[])for(const x of Array.isArray(n.noteUnratedStatesV1)?n.noteUnratedStatesV1:[]){
@@ -231,5 +241,5 @@
     return groups.sort((a,b)=>Date.parse(a.startedAt)-Date.parse(b.startedAt));
   }
   function visiblePlayPeriods(groups){return (groups||[]).filter(g=>g.durationMs>=MIN_VISIBLE_PLAY_MS)}
-  root.SetkaObservationsV1=Object.freeze({FREE_PLAY_GAP_MS,MIN_VISIBLE_PLAY_MS,freePlayPeriods,visiblePlayPeriods,observationDay,observationScope,moodPeriodFor,dayFrameDisplayColor,dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,dayMoodSummary,orderedMoodColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,legacyDayEventObservations,eventObservations});
+  root.SetkaObservationsV1=Object.freeze({FREE_PLAY_GAP_MS,MIN_VISIBLE_PLAY_MS,freePlayPeriods,visiblePlayPeriods,observationDay,observationScope,moodPeriodFor,simultaneousMoodFor,dayFrameDisplayColor,dayCarouselGeometry,minuteOfDay,dayTimeline,moodColorAt,dayClockSegments,dayDisplayColor,dayMoodSummary,orderedMoodColor,noteUnratedCheckins,stateObservations,moodObservations,linkedEventObservations,primaryEventObservations,legacyDayEventObservations,eventObservations});
 })(globalThis);
