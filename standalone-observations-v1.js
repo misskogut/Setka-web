@@ -67,7 +67,7 @@
       if(observationScope(e)==="day")for(const [id,old] of direct)if(old.payload.day===p.day&&observationScope(old)==="day")direct.delete(id);
       direct.set(String(e.id),e)
     }
-    for(const e of direct.values()){const p=e.payload;put(String(e.id),p.value,p.observedAt||e.wallAt,p.localOffsetMinutes,"day",e.id,e.phase,e.sessionId||p.sessionId||null,observationScope(e),observationDay(e),e.wallAt)}
+    for(const e of direct.values()){const p=e.payload,before=out.length;put(String(e.id),p.value,p.observedAt||e.wallAt,p.localOffsetMinutes,"day",e.id,e.phase,e.sessionId||p.sessionId||null,observationScope(e),observationDay(e),e.wallAt);if(out.length>before)out.at(-1).confirmed=p.confirmed===true}
     return [...new Map(out.filter(x=>!removed.has(String(x.id))).map(x=>[x.id,x])).values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))
   }
   // A primary event is an occurrence, not a day-wide category toggle. Corrections
@@ -80,12 +80,14 @@
   // Explicit links only. A snapshot of the day's context is not a new occurrence.
   function linkedEventObservations(d){
     const primary=primaryEventObservations(d),out=new Map(primary.map(e=>[e.id,e]));
+    // Legacy duplicate aliases of a primary occurrence must not reappear after edits or deletion.
+    const owned=(d.events||[]).filter(e=>e.type==="day_context_v1"&&e.payload?.occurrenceId).map(e=>e.payload);
     function collect(row,source){
       for(const x of Array.isArray(row.linkedEventsV1)?row.linkedEventsV1:[]){
         const key=String(x?.key||"").trim(),label=String(x?.label||"").trim();
         const observedAt=x?.observedAt||row.observedAt;
         if(!key||!label||!row.id||!Number.isFinite(Date.parse(observedAt)))continue;
-        if(primary.some(e=>e.key===key&&(source==="note"?e.noteId===row.id:e.stateCheckinIds.includes(row.id))))continue;
+        if(owned.some(e=>e.key===key&&(source==="note"?e.noteId===row.id:(e.stateCheckinIds||[]).includes(row.id))))continue;
         if(source==="state"&&(d.notes||[]).some(n=>(n.stateCheckinIds||[]).includes(row.id)&&(n.linkedEventsV1||[]).some(e=>e.key===key)))continue;
         const id=source+"-event:"+row.id+":"+key;
         out.set(id,{id,key,label,source,sourceId:row.id,observedAt,localOffsetMinutes:x.localOffsetMinutes??row.localOffsetMinutes,timeScopeV1:observationScope(row),observationDayV1:observationDay(row),recordedAtV1:row.recordedAtV1||row.observedAt});

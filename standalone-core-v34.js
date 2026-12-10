@@ -250,8 +250,8 @@ function filterDeletedNotes(notes,deleted){
     const checks=[...stateMap.values()].map(({def,intensity})=>({id:id("check"),symptomId:def.id,phase:"standalone",sessionId:null,intensity,observedAt:now,localOffsetMinutes:offset,updatedAt:now}));
     const note=text?createNoteRecord({text,observedAt:now,localOffsetMinutes:offset,noteOriginV1:trigger,stateCheckinIds:checks.map(x=>x.id)}):null;
     const linked=[...eventMap.values()].map(x=>({...x,observedAt:now,localOffsetMinutes:offset})),records=[];
-    if(trigger==="event"){for(const [i,x] of linked.entries())records.push({key:x.key,label:x.label,occurrenceId:id("occurrence"),selected:true,day,observedAt:now,localOffsetMinutes:offset,mood:i===0?mood:null,noteId:note?.id||null,stateCheckinIds:checks.map(x=>x.id)})}
-    else{checks[0].linkedEventsV1=linked;if(mood!==null)checks[0].linkedMoodV1=mood}
+    if(linked.length){for(const [i,x] of linked.entries())records.push({key:x.key,label:x.label,occurrenceId:id("occurrence"),selected:true,day,observedAt:now,localOffsetMinutes:offset,mood:i===0?mood:null,noteId:note?.id||null,stateCheckinIds:checks.map(x=>x.id)})}
+    else if(mood!==null)checks[0].linkedMoodV1=mood
     if(note&&!storeNoteRecord(note))return null;
     data.checkins.push(...checks);
     for(const {def,intensity} of stateMap.values())if(intensity!==null){def.lastIntensity=intensity;def.updatedAt=now}
