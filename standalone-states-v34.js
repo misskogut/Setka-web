@@ -299,7 +299,7 @@
     const noteField=document.createElement("textarea");noteField.className="st-textarea st-context-note-panel";noteField.placeholder="Что хочется записать?";noteField.maxLength=5000;noteField.hidden=true;tools.append(noteField);
     noteToggle.onclick=()=>{if(busy||receipt)return;const show=noteField.hidden;if(show)C.closeContextPanels?.(tools,noteField);noteField.hidden=!show;if(show)noteField.focus({preventScroll:true})};
     noteField.oninput=()=>noteToggle.classList.toggle("has-linked-state",!!noteField.value.trim());
-    const submit=document.createElement("button");submit.type="button";submit.className="st-primary";submit.textContent="Добавить состояние";submit.disabled=true;card.append(submit);
+    const submit=document.createElement("button");submit.type="button";submit.className="st-primary";submit.textContent="Добавить состояние";submit.hidden=true;submit.disabled=true;card.append(submit);
     function reset(){picked.clear();openId=null;contextMood=null;contextEvents=[];receipt=null;noteField.value="";noteToggle.classList.remove("has-linked-state");C.closeContextPanels?.(tools);moodControl?.update();eventsControl?.update()}
     function mark(s,intensity,rated=false){if(busy||receipt)return;if(picked.has(s.id)&&!rated)picked.delete(s.id);else picked.set(s.id,{stateId:s.id,name:s.name,intensity});openId=null;if(!picked.size)reset();status.textContent="";drawGrid()}
     submit.onclick=async()=>{if(busy||!picked.size)return;busy=true;submit.disabled=true;try{if(!receipt)receipt=C.commitObservationDraft({trigger:"state",states:[...picked.values()],events:contextEvents,mood:contextMood,text:noteField.value});else C.save();if(!receipt)throw Error("Проверь выбранные состояния.");if(C.whenSaved&&!await C.whenSaved()){status.textContent="Запись в памяти. Повтори сохранение.";return}reset();redrawHistory()}catch(e){status.textContent=e.message||"Не удалось сохранить."}finally{busy=false;drawGrid()}};
@@ -309,7 +309,7 @@
       const visible=activeStates().filter(x=>!x.dashboardHiddenV1);
       const selection=new Map([...picked].map(([id,x])=>[id,{selected:true,count:0,intensity:x.intensity}]));
       C.mountQuickStateGrid?.(grid,{states:visible,stateMap:selection,periodStates:[],openId,managing,canWrite:!busy&&!receipt,draftMode:true,colorOf:view.colorOf,onOpen:id=>{openId=id;drawGrid()},onMark:mark,onHide:s=>visibility(s,true)});
-      context.hidden=managing||!picked.size;submit.hidden=managing;submit.disabled=busy||!picked.size;submit.textContent=receipt?"Повторить сохранение":picked.size>1?"Добавить состояния":"Добавить состояние";noteField.disabled=busy||!!receipt;
+      context.hidden=managing||!picked.size;submit.hidden=managing||!picked.size;submit.disabled=busy||!picked.size;submit.textContent=receipt?"Повторить сохранение":picked.size>1?"Добавить состояния":"Добавить состояние";noteField.disabled=busy||!!receipt;
       if(!visible.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Добавь состояния для быстрых отметок через «+».";grid.append(p)}
     }
     function drawManager(){manager.replaceChildren();if(!managing)return;
