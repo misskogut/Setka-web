@@ -245,7 +245,7 @@
   }
 
 
-  function stateArt(name){
+  function defaultStateArt(name){
     const n=String(name).toLowerCase();
     if(/сон|заснут/.test(n))return ["#a6b5eb","M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"];
     if(/энерги|бодр|устал/.test(n))return ["#e7cc91","M13 2 4 14h7l-1 8 10-13h-8z"];
@@ -253,6 +253,7 @@
     if(/спокой|расслаб|напряж|стресс/.test(n))return ["#a8d0bd","M2 7c4-5 7 5 11 0s7 0 9 0 M2 12c4-5 7 5 11 0s7 0 9 0 M2 17c4-5 7 5 11 0s7 0 9 0"];
     return ["#c6a9e8","M12 2v4 M12 18v4 M2 12h4 M18 12h4 M5 5l3 3 M16 16l3 3 M5 19l3-3 M16 8l3-3 M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"]
   }
+  function stateArt(name){const base=defaultStateArt(name),state=data().symptoms.find(x=>String(x.name).toLocaleLowerCase("ru-RU")===String(name).toLocaleLowerCase("ru-RU"));return [base[0],C.entityIconPath?.(state?.iconIdV1)||base[1]]}
   function stateMini(pts){const p=pts.slice(-7).filter(x=>x.intensity!=null&&Number.isFinite(Number(x.intensity)));if(p.length<2)return "";return '<svg class="st34-state-mini" viewBox="0 0 44 24" aria-hidden="true"><polyline points="'+p.map((x,i)=>[2+i*40/(p.length-1),22-Math.min(10,Math.max(0,Number(x.intensity)))*2].join(",")).join(" ")+'" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
   function renderStateCard(parent,s,range){
     const pts=pointsFor(s,range),latestPoint=latestFor(s),latest=Number.isInteger(latestPoint?.intensity)?latestPoint.intensity:null,trend=trendObservation(pts),setka=setkaObservation(s,range);
@@ -260,6 +261,8 @@
     const head=document.createElement("div");head.className="st34-state-head";head.innerHTML=`<span class="st34-state-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></span><div><div class="st34-state-name">${esc(s.name)}</div><div class="st34-state-last">${latestPoint?esc(latestPoint.event?.payload?.aiTimePrecisionV1==="date"?latestPoint.observationDayV1:dt(latestPoint.observedAt)):"Пока нет отметок"}</div></div>${stateMini(pointsFor(s,0))}<div class="st34-state-now">${latest===null?"—":latest+"/10"}</div>`;card.appendChild(head);
 
     const actions=document.createElement("div");actions.className="st34-state-actions";actions.innerHTML='<button type="button" class="st34-mark-btn" aria-label="Отметить состояние">+ Отметить</button><button type="button" class="st34-details-btn">История ›</button>';card.appendChild(actions);
+    const iconEdit=document.createElement("button");iconEdit.type="button";iconEdit.textContent="Значок";actions.append(iconEdit);
+    const iconPanel=document.createElement("div");iconPanel.hidden=true;card.append(iconPanel);iconEdit.onclick=()=>{iconPanel.hidden=!iconPanel.hidden;if(iconPanel.hidden)return;iconPanel.replaceChildren();C.mountEntityIconPicker?.(iconPanel,s.iconIdV1,id=>{s.iconIdV1=id;s.updatedAt=new Date(Math.max(Date.now(),(Date.parse(s.updatedAt)||0)+1)).toISOString();C.save();requestStateSync();const path=C.entityIconPath?.(id);if(path)head.querySelector(".st34-state-ico path")?.setAttribute("d",path)})};
     const editor=markEditor(card,s,latest??5,range);
     const linked=linkedNotesFor(data(),s.id);
 

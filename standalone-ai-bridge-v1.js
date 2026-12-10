@@ -414,7 +414,7 @@ function proposalCard(p,onSettled){
  const title=node("div",null,"st34-note-header st-ai-pending-header");title.append(node("i",null,"st-ai-inline-dot"),node("span",p.synthetic?"Тестовая запись":"ИИ","st-ai-pending-label"));title.title="Предложено: "+p.author;line.append(title);
  const edit=node("div",null,"st-ai-proposal-editor");line.append(edit);
  const classification={},draft=p.kind==="event"?eventDraft(p):null;
- if(draft){const options=node("div",null,"st-event-primary-choices");edit.append(options);if(draft.category)C.eventCategoryButton(options,draft.category.label,true);else caption(options,"Без определённой категории · сохранить как заметку");classification.eventKey=()=>draft.category?.key||null}
+ if(draft){const options=node("div",null,"st-event-primary-choices");edit.append(options);if(draft.category)C.eventCategoryButton(options,draft.category.label,true,null,draft.category.key);else caption(options,"Без определённой категории · сохранить как заметку");classification.eventKey=()=>draft.category?.key||null}
  const editor=node("textarea");editor.className="st-textarea st34-note-edit-field";editor.value=draft?draft.note:p.text;editor.maxLength=p.kind==="note"||draft?5000:100;editor.rows=2;editor.setAttribute("aria-label",draft?"Заметка к событию":names[p.kind]+" — текст предложения");if(draft)editor.placeholder="Заметка к событию (необязательно)";edit.append(editor);
  if(p.kind==="note"||draft){const fit=()=>{editor.style.height="auto";editor.style.height=Math.max(56,editor.scrollHeight+2)+"px"};editor.addEventListener("input",fit);requestAnimationFrame(()=>{if(editor.isConnected)fit()})}
  const contextReview=(p.kind==="note"||draft)?editableContext(edit,p.context):null;

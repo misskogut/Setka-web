@@ -427,6 +427,12 @@
     .st-event-primary-controls .st34-note-state-picker{margin:0}
     .st-event-primary-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
     .st-event-primary-choices button{min-height:43px}
+    .st-event-input-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.st-event-input-heading .st-day-plus{width:32px;height:32px;display:grid;place-items:center;border:1px solid #444;border-radius:50%;background:transparent;color:#eee}.st-event-input-heading svg,.st-event-tile-visibility svg{width:18px;height:18px}
+    .st-event-primary-choices .st-event-icon-choice,.st-event-icon-choice{min-height:65px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:7px 4px;font-size:12px;overflow-wrap:anywhere;white-space:normal}.st-event-icon-choice svg{width:22px;height:22px;flex:none}.st-event-icon-choice[aria-pressed=true]{background:#eee;color:#111;border-color:#eee}
+    .st-event-primary-choices[hidden],.st-day-tags[hidden]{display:none!important}
+    .st-event-catalog-manager{display:grid;gap:10px}.st-event-catalog-manager h4{font-size:13px;margin:6px 0;color:#aaa}.st-event-management-tile{position:relative;min-width:0}.st-event-tile-main{width:100%;min-height:78px;border:1px solid #35353a;background:#1b1b20;color:#eee;border-radius:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:13px 4px 5px;font-size:12px;overflow-wrap:anywhere}.st-event-tile-main svg{width:23px;height:23px}.st-event-tile-visibility{position:absolute;right:2px;top:2px;width:25px;height:25px;min-height:0!important;display:grid;place-items:center;border:1px solid #555;border-radius:50%;background:#252525;color:#eee;padding:0}
+    .st-event-category-form{display:grid;gap:10px}.st-event-icon-preview{display:grid;place-items:center;margin:auto;width:64px;height:64px;border-radius:17px;border:1px solid #444}.st-event-icon-preview svg{width:32px;height:32px}.st-entity-icon-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.st-entity-icon-grid button{aspect-ratio:1;min-width:0;min-height:34px;padding:4px;display:grid;place-items:center;background:#222228;color:#ddd;border:1px solid #37373a;border-radius:12px}.st-entity-icon-grid button[aria-pressed=true]{background:#eee;color:#111}.st-entity-icon-grid svg{width:23px;height:23px}.st-event-dashboard-check{display:flex;gap:8px;align-items:center;font-size:13px}.st-event-dashboard-check input{width:18px;height:18px;accent-color:white}.st-event-history-title{display:flex;align-items:center;gap:8px}.st-event-history-title svg{width:20px;height:20px}
+
     .st-event-history-row{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12)}
     .st-event-history-row small{display:block;color:#aaa;margin:4px 0}
     .st34-note-card{position:relative;border:1px solid rgba(255,255,255,.16);border-radius:24px;background:#090909;padding:17px;margin:12px 0;overflow:hidden}
@@ -623,25 +629,100 @@
     ["trip","Поездка","M3 16V9l2-5h14l2 5v7 M3 16h18 M3 10h18 M5 16v3 M19 16v3 M7 13h.1 M17 13h.1"],
     ["sleep","Сон","M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"]
   ];
-  // One shared catalog for note and state attachment pickers. Catalog edits
-  // remain the existing day_context_catalog_v1 events, never a second store.
-  function linkedEventCatalog(d){
-    const tags=new Map(DAY_TAGS.map(x=>[x[0],x])),hidden=new Set();
+
+  const ENTITY_ICONS=Object.freeze([
+    ["plus","Другое","M12 4v16 M4 12h16"],
+    ...DAY_TAGS.map(([id,label,path])=>[id,label,path]),
+    ["coffee","Кофе","M3 7h14v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z M17 8h2a3 3 0 0 1 0 6h-2 M3 22h18 M7 2v2 M12 2v2"],
+    ["tea","Чай","M5 8h14v9a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z M19 10h2v5h-2 M10 8V4h5v6"],
+    ["music","Музыка","M9 18V5l12-2v13 M9 8l12-2 M9 18a3 3 0 1 1-3-3h3 M21 16a3 3 0 1 1-3-3h3"],
+    ["headphones","Наушники","M3 14v-2a9 9 0 0 1 18 0v2 M3 14h4v7H5a2 2 0 0 1-2-2z M21 14h-4v7h2a2 2 0 0 0 2-2z"],
+    ["heart","Сердце","M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6z"],
+    ["bag","Покупки","M4 7h16l1 14H3z M8 8V6a4 4 0 0 1 8 0v2"],
+    ["plane","Самолёт","M22 2 2 10l8 3 3 9 9-20z M10 13 22 2"],
+    ["bike","Велосипед","M6 15a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M18 15a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M6 19l5-10 7 10H6 M9 9h4 M15 5h3l1 4"],
+    ["sun","Солнце","M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2"],
+    ["tree","Природа","M12 2 5 12h4l-5 7h16l-5-7h4z M12 19v3"],
+    ["flower","Цветок","M12 12c-8 0-8-8-3-7 0-6 6-6 6 0 5-1 5 7-3 7 8 0 8 8 3 7 0 6-6 6-6 0-5 1-5-7 3-7z"],
+    ["pet","Животные","M12 12c-4 0-8 6-5 8 2 2 3-1 5-1s3 3 5 1c3-2-1-8-5-8z M4 7a2 3 0 1 0 0 6 2 3 0 0 0 0-6 M9 3a2 3 0 1 0 0 6 2 3 0 0 0 0-6 M15 3a2 3 0 1 0 0 6 2 3 0 0 0 0-6 M20 7a2 3 0 1 0 0 6 2 3 0 0 0 0-6"],
+    ["food","Еда","M3 3v6a4 4 0 0 0 8 0V3 M7 3v19 M17 3c-3 3-3 9 0 9h3 M20 3v19"],
+    ["game","Игры","M6 6h12l4 10c1 4-3 5-5 2l-2-2H9l-2 2c-2 3-6 2-5-2z M6 9v5 M4 11.5h4 M16 10h.1 M19 13h.1"],
+    ["camera","Фото","M3 6h5l2-3h4l2 3h5v15H3z M12 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"],
+    ["brain","Мысли","M12 4c-5-5-10 1-8 5-4 4-1 10 3 10 1 4 5 3 5-1V4 M12 4c5-5 10 1 8 5 4 4 1 10-3 10-1 4-5 3-5-1 M4 9h4 M16 9h4 M7 19v-4 M17 19v-4"],
+    ["laptop","Компьютер","M4 3h16v13H4z M4 16l-3 5h22l-3-5"],
+    ["home","Дом","M2 11 12 2l10 9 M5 9v12h14V9 M10 21v-7h4v7"],
+    ["bed","Кровать","M3 3v18 M3 17h18v4 M3 10h18v7 M7 10V7h5v3"],
+    ["shower","Душ","M4 20V7a5 5 0 0 1 10 0 M10 10h8l-2-3h-4z M11 14v2 M14 14v2 M17 14v2 M11 19v2 M14 19v2 M17 19v2"],
+    ["bolt","Энергия","M13 2 4 14h7l-1 8 10-13h-8z"],
+    ["waves","Спокойствие","M2 7c4-5 7 5 11 0s7 0 9 0 M2 12c4-5 7 5 11 0s7 0 9 0 M2 17c4-5 7 5 11 0s7 0 9 0"],
+    ["star","Вдохновение","M12 2l3 7 8 1-6 5 2 7-7-4-7 4 2-7-6-5 8-1z"]
+  ]);
+  const iconEntry=id=>ENTITY_ICONS.find(x=>x[0]===id);
+  function entityIconPath(id){return iconEntry(id)?.[2]||null}
+  C.entityIconPath=entityIconPath;
+  function eventCatalogRows(d){
+    const rows=new Map(DAY_TAGS.map(([key,label,path])=>[key,{key,label,path,iconId:key,dashboardHidden:false,hidden:false}]));
     for(const e of (d.events||[]).filter(e=>e.type==="day_context_catalog_v1"&&e.payload?.key).sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt))){
       const p=e.payload;if(LEGACY_STATE_EVENT_KEYS.has(p.key))continue;
-      if(p.hidden===true)hidden.add(p.key);else{hidden.delete(p.key);if(!tags.has(p.key))tags.set(p.key,[p.key,p.label,"M12 4v16 M4 12h16"])}
+      const old=rows.get(p.key)||{key:p.key,label:p.label||"Событие",iconId:"plus",dashboardHidden:false,hidden:false};
+      const iconId=iconEntry(p.iconId)?.[0]||old.iconId;
+      rows.set(p.key,{...old,label:typeof p.label==="string"&&p.label.trim()?p.label:old.label,iconId,path:entityIconPath(iconId),hidden:typeof p.hidden==="boolean"?p.hidden:old.hidden,dashboardHidden:typeof p.dashboardHidden==="boolean"?p.dashboardHidden:typeof p.hidden==="boolean"?p.hidden:old.dashboardHidden});
     }
-    return [...tags.values()].filter(x=>!hidden.has(x[0])&&!LEGACY_STATE_EVENT_KEYS.has(x[0]));
+    return [...rows.values()].filter(x=>!LEGACY_STATE_EVENT_KEYS.has(x.key))
   }
+  function linkedEventCatalog(d){return eventCatalogRows(d).filter(x=>!x.hidden).map(x=>[x.key,x.label,x.path])}
+  function eventDisplay(key,label){const row=eventCatalogRows(C.getData()).find(x=>x.key===key);return row||{key,label,path:entityIconPath("plus")}}
+  C.eventDisplay=eventDisplay;
   C.getLinkedEventCatalog=()=>linkedEventCatalog(C.getData());
   C.getDefaultEventCatalog=()=>DAY_TAGS.map(x=>x.slice());
+  function writeEventCategory(row,patch={}){
+    const next={...row,...patch};const label=String(next.label||"").trim();
+    if(!label||label.length>80||/^стресс$/i.test(label))throw Error("Стресс относится к состояниям. Проверь название события.");
+    if(eventCatalogRows(C.getData()).some(x=>x.key!==next.key&&x.label.trim().toLocaleLowerCase("ru-RU")===label.toLocaleLowerCase("ru-RU")))throw Error("Такое событие уже есть.");
+    const saved=C.recordEvent("day_context_catalog_v1",{key:next.key,label,iconId:iconEntry(next.iconId)?.[0]||"plus",dashboardHidden:next.dashboardHidden===true,hidden:next.hidden===true},false);
+    if(!saved)throw Error("Не удалось сохранить категорию.");window.dispatchEvent(new Event("setka:v34-sync-request"));return saved
+  }
+  function iconPicker(parent,initial,onChange){
+    let selected=iconEntry(initial)?.[0]||null;
+    const input=document.createElement("input");input.className="st-input";input.placeholder="Поиск значка";input.setAttribute("aria-label","Поиск значка");parent.append(input);
+    const grid=document.createElement("div");grid.className="st-entity-icon-grid";parent.append(grid);
+    function render(){grid.replaceChildren();const q=input.value.toLocaleLowerCase("ru-RU").trim();for(const [id,label,path] of ENTITY_ICONS.filter(x=>!q||(x[0]+" "+x[1]).toLocaleLowerCase("ru-RU").includes(q))){
+      const b=document.createElement("button");b.type="button";b.title=label;b.setAttribute("aria-label",label);b.setAttribute("aria-pressed",String(selected===id));b.innerHTML=dayIcon(path);b.onclick=()=>{selected=id;onChange(id);render()};grid.append(b)
+    }}input.oninput=render;render();
+  }
+  C.mountEntityIconPicker=iconPicker;
+  function eventCatalogManager(parent,onChanged){
+    const root=document.createElement("div");root.className="st-event-catalog-manager";parent.append(root);
+    function draw(){
+      root.replaceChildren();const rows=eventCatalogRows(C.getData()).filter(x=>!x.hidden);
+      function group(title,items){const h=document.createElement("h4");h.textContent=title;root.append(h);const grid=document.createElement("div");grid.className="st-event-primary-choices st-event-management-grid";root.append(grid);
+        for(const row of items){const tile=document.createElement("div");tile.className="st-event-management-tile";grid.append(tile);
+          const edit=document.createElement("button");edit.type="button";edit.className="st-event-tile-main";edit.innerHTML=dayIcon(row.path)+"<span>"+esc(row.label)+"</span>";edit.setAttribute("aria-label","Изменить событие: "+row.label);edit.onclick=()=>openEditor(row);tile.append(edit);
+          const visibility=document.createElement("button");visibility.type="button";visibility.className="st-event-tile-visibility";visibility.innerHTML=dayIcon(row.dashboardHidden?"M12 5v14 M5 12h14":"M6 6l12 12 M18 6L6 18");visibility.setAttribute("aria-label",(row.dashboardHidden?"Добавить на дашборд: ":"Скрыть с дашборда: ")+row.label);
+          visibility.onclick=()=>{try{writeEventCategory(row,{dashboardHidden:!row.dashboardHidden});draw();onChanged?.()}catch(e){C.inlineStatus(root,e.message,"error")}};tile.append(visibility)
+        }if(!items.length){const p=document.createElement("small");p.textContent="Пока пусто";grid.append(p)}
+      }
+      group("На дашборде «Сегодня»",rows.filter(x=>!x.dashboardHidden));group("Другие мои события",rows.filter(x=>x.dashboardHidden));
+      const create=document.createElement("button");create.type="button";create.className="st-secondary";create.textContent="+ Создать событие";create.onclick=()=>openEditor(null);root.append(create);
+    }
+    function openEditor(row){
+      root.replaceChildren();const form=document.createElement("form");form.className="st-event-category-form";root.append(form);const h=document.createElement("h4");h.textContent=row?"Изменить событие":"Новое событие";form.append(h);
+      let iconId=row?.iconId||"plus";const preview=document.createElement("div");preview.className="st-event-icon-preview";preview.innerHTML=dayIcon(entityIconPath(iconId));form.append(preview);
+      const name=document.createElement("input");name.className="st-input";name.placeholder="Название события";name.setAttribute("aria-label","Название события");name.maxLength=80;name.required=true;name.value=row?.label||"";form.append(name);
+      iconPicker(form,iconId,id=>{iconId=id;preview.innerHTML=dayIcon(entityIconPath(id))});
+      const check=document.createElement("label");check.className="st-event-dashboard-check";const cb=document.createElement("input");cb.type="checkbox";cb.checked=!row?.dashboardHidden;check.append(cb,document.createTextNode("Добавить на дашборд «Сегодня»"));form.append(check);
+      const actions=document.createElement("div");actions.className="st-row";const cancel=document.createElement("button");cancel.type="button";cancel.className="st-secondary";cancel.textContent="Отмена";cancel.onclick=draw;const save=document.createElement("button");save.type="submit";save.className="st-primary";save.textContent="Сохранить";actions.append(cancel,save);form.append(actions);
+      form.onsubmit=e=>{e.preventDefault();try{writeEventCategory(row||{key:C.id("daytag"),hidden:false},{label:name.value,iconId,dashboardHidden:!cb.checked});draw();onChanged?.()}catch(e){C.inlineStatus(form,e.message,"error")}};
+    }
+    draw();return {root,draw};
+  }
   function mountLinkedEventPicker(parent,get,onChoose){
     const root=document.createElement("div");root.className="st34-note-state-picker st-linked-event-picker";
     const toggle=document.createElement("button");toggle.type="button";toggle.className="st34-note-state-add";
     const panel=document.createElement("div");panel.className="st34-note-state-panel st-day-quick";panel.hidden=true;
     const update=()=>{const n=get().length;toggle.innerHTML=n?get().map(x=>dayIcon(linkedEventCatalog(C.getData()).find(t=>t[0]===x.key)?.[2]||"M12 4v16 M4 12h16")).join(""):dayIcon("M5 5h14v14H5z M8 3v4 M16 3v4 M5 10h14");toggle.setAttribute("aria-label","События"+(n?": "+n:""));toggle.setAttribute("aria-expanded",String(!panel.hidden))};
     function draw(){panel.replaceChildren();const choices=new Map(linkedEventCatalog(C.getData()).map(x=>[x[0],{key:x[0],label:x[1],path:x[2]}]));for(const x of get())if(!choices.has(x.key))choices.set(x.key,{...x,path:"M12 4v16 M4 12h16"});
-      for(const x of choices.values()){const b=document.createElement("button");b.type="button";b.className="st34-state-preset";b.textContent=x.label;b.setAttribute("aria-pressed",String(get().some(y=>y.key===x.key)));b.onclick=async()=>{if(b.disabled)return;for(const c of panel.children)c.disabled=true;try{const old=get(),next=old.some(y=>y.key===x.key)?old.filter(y=>y.key!==x.key):[...old,{key:x.key,label:x.label}];if(await onChoose(next)!==false){panel.hidden=true;root.classList.remove("open");update()}}finally{for(const c of panel.children)c.disabled=false;draw()}};panel.append(b)}
+      for(const x of choices.values()){const b=document.createElement("button");b.type="button";b.className="st34-state-preset";b.innerHTML=dayIcon(x.path)+"<span>"+esc(x.label)+"</span>";b.classList.add("st-event-icon-choice");b.setAttribute("aria-pressed",String(get().some(y=>y.key===x.key)));b.onclick=async()=>{if(b.disabled)return;for(const c of panel.children)c.disabled=true;try{const old=get(),next=old.some(y=>y.key===x.key)?old.filter(y=>y.key!==x.key):[...old,{key:x.key,label:x.label}];if(await onChoose(next)!==false){panel.hidden=true;root.classList.remove("open");update()}}finally{for(const c of panel.children)c.disabled=false;draw()}};panel.append(b)}
     }
     toggle.onclick=()=>{panel.hidden=!panel.hidden;root.classList.toggle("open",!panel.hidden);if(!panel.hidden)draw();update()};root.append(toggle,panel);parent.append(root);update();return {root,update};
   }
@@ -1760,9 +1841,8 @@
     if(!states.length&&!dayStatePicker){const p=document.createElement("p");p.className="st-day-small";p.textContent=isToday?"Добавь то, за чем хочется наблюдать.":"Состояния не отмечены.";stateBox.append(p)}
     const tagBox=daySection(b,isToday?"Что было сегодня?":daySelected>today?"События дня":"Что было в этот день?",'<div class="st-day-tags"></div>'),tagGrid=tagBox.querySelector(".st-day-tags");
     const observations=periodEvents,counts=new Map();
-    const tags=new Map(DAY_TAGS.map(x=>[x[0],x]));const catalog=(d.events||[]).filter(e=>e.type==="day_context_catalog_v1"&&e.payload?.key).sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt));
-    const hidden=new Set();for(const e of catalog){const p=e.payload;if(LEGACY_STATE_EVENT_KEYS.has(p.key))continue;if(!tags.has(p.key))tags.set(p.key,[p.key,p.label,"M12 4v16 M4 12h16"]);if(typeof p.dashboardHidden==="boolean"){if(p.dashboardHidden)hidden.add(p.key);else hidden.delete(p.key)}else if(typeof p.hidden==="boolean"){if(p.hidden)hidden.add(p.key);else hidden.delete(p.key)}}
-    function setEventDashboardVisibility(key,label,hide){C.recordEvent("day_context_catalog_v1",{key,label,dashboardHidden:hide,hidden:false},false);window.dispatchEvent(new Event("setka:v34-sync-request"));dayRefresh()}
+    const categories=eventCatalogRows(d),tags=new Map(categories.map(x=>[x.key,[x.key,x.label,x.path]]));
+    const hidden=new Set(categories.filter(x=>x.dashboardHidden||x.hidden).map(x=>x.key));
     for(const e of observations){counts.set(e.key,(counts.get(e.key)||0)+1);if(!tags.has(e.key))tags.set(e.key,[e.key,e.label,"M12 4v16 M4 12h16"])}
     if(canWrite&&isToday)plus(tagBox,dayTagPicker,()=>{dayTagPicker=!dayTagPicker;dayRefresh()},"Настроить события на дашборде");
     for(const [key,label,path] of tags.values()){
@@ -1771,21 +1851,14 @@
       const btn=document.createElement("button");btn.type="button";btn.disabled=!canWrite||dayTagPicker;btn.classList.toggle("chosen",n>0);btn.setAttribute("aria-label",label+(n?", отметок: "+n:""));btn.title=label+(n?" · отметок: "+n:"");
       const colors=observations.filter(x=>x.key===key).map(x=>observationColor(r,x,"event"));if(colors.length)btn.style.setProperty("--observation-accent",colors.at(-1));btn.innerHTML=dayStateOrbit(path,n,colors)+"<span>"+esc(label)+"</span>";
       btn.onclick=async()=>{if(!canWrite||dayTagPicker)return;const scope=await askDayScope(r,b);if(!scope||daySelected!==moodDay||!tagBox.isConnected)return;alignWriteView(scope);dayRecord("day_context_v1",{key,label,occurrenceId:C.id("dayevent"),quick:true,selected:true,observedAt:new Date().toISOString()});dayRefresh()};
-      if(canWrite&&dayTagPicker){const wrap=document.createElement("div");wrap.className="st-day-tag-edit-wrap";const hide=document.createElement("button");hide.type="button";hide.className="st-day-tag-hide";hide.innerHTML=dayIcon("M6 6l12 12 M18 6L6 18");hide.setAttribute("aria-label","Скрыть с дашборда: "+label);hide.onclick=()=>setEventDashboardVisibility(key,label,true);wrap.append(btn,hide);tagGrid.append(wrap)}else tagGrid.append(btn)
+      tagGrid.append(btn)
     }
     const unlisted=observations.filter(e=>!hidden.has(e.key)&&LEGACY_STATE_EVENT_KEYS.has(e.key));
     if(canWrite&&!dayTagPicker&&unlisted.length){const linked=document.createElement("p");linked.className="st-day-small";linked.textContent="Другие отмеченные события: "+[...new Set(unlisted.map(x=>x.label))].join(", ");tagBox.append(linked)}
     if(canWrite&&!dayTagPicker){const latest=observations.findLast(e=>e.quick);if(latest){const bar=document.createElement("div");bar.className="st-day-state-undo";const label=document.createElement("span");label.textContent="Последняя отметка: "+latest.label;const undo=chip(bar,"Отменить",async()=>{undo.disabled=true;const saved=await deleteJournalItem({kind:"event",key:latest.key,label:latest.label,eventId:latest.id},tagBox,moodDay);if(saved&&daySelected===moodDay)dayRefresh();else undo.disabled=false});bar.prepend(label);tagBox.append(bar)}}
     if(!canWrite&&!observations.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="События не отмечены.";tagBox.append(p)}
-    if(canWrite&&dayTagPicker){
-      const picker=document.createElement("div");picker.className="st-day-inline";picker.innerHTML='<b>Добавить на дашборд</b><div class="st-day-quick"></div>';tagBox.append(picker);
-      for(const [key,label] of tags.values())if(hidden.has(key)&&!LEGACY_STATE_EVENT_KEYS.has(key))chip(picker.querySelector(".st-day-quick"),"+ "+label,()=>setEventDashboardVisibility(key,label,false));
-      custom(picker,"Своё событие",name=>{
-        if(/^стресс$/i.test(name.trim())){const p=document.createElement("p");p.className="st-day-small";p.textContent="Стресс можно добавить в «Мои состояния».";picker.append(p);return}
-        const existing=[...tags.values()].find(x=>x[1].toLowerCase()===name.toLowerCase());
-        if(!existing||hidden.has(existing[0]))setEventDashboardVisibility(existing?.[0]||C.id("daytag"),existing?.[1]||name,false)
-      });chip(picker,"Готово",()=>{dayTagPicker=false;dayRefresh()},"st-day-dashboard-done")
-    }
+    if(canWrite&&dayTagPicker){tagGrid.hidden=true;eventCatalogManager(tagBox);}
+
     if(canWrite)mountTodayNoteEditor(b,retainedNote);
     const noteList=mountDayNoteCards(b,periodNotes,retainedNote?.querySelector("form")?.dataset.pendingNoteId,r);
     if(!canWrite&&!isToday){if(!moods.length)mood.hidden=true;if(!periodStates.length)stateBox.hidden=true;if(!periodEvents.length)tagBox.hidden=true}
@@ -1873,7 +1946,7 @@
     const {states,events}=noteMarks(n);if(!states.length&&!events.length)return;
     const groups=document.createElement("div");groups.className="st-note-mark-groups";const description=document.createElement("div");description.className="st-note-mark-description";description.hidden=true;description.setAttribute("role","status");
     function group(values,event){if(!values.length)return;const g=document.createElement("div");g.className="st-note-mark-group";groups.append(g);
-      for(const x of values){const name=String(event?x.label||"Событие":x.name),path=event?(DAY_TAGS.find(t=>t[0]===x.key)?.[2]||"M12 4v16 M4 12h16"):(C.personalStateArt?.(name)?.[1]||"M3 12h4l3-6 4 12 3-6h4"),rated=!event&&Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10;
+      for(const x of values){const name=String(event?eventDisplay(x.key,x.label).label||"Событие":x.name),path=event?eventDisplay(x.key,x.label).path:(C.personalStateArt?.(name)?.[1]||"M3 12h4l3-6 4 12 3-6h4"),rated=!event&&Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10;
         const btn=document.createElement("button");btn.type="button";btn.className="st-note-mark"+(event?" event":"");btn.setAttribute("aria-expanded","false");const label=name+(rated?" · "+x.intensity+"/10":"");btn.setAttribute("aria-label",label);if(event&&x.symbol){const symbol=document.createElement("span");symbol.textContent=String(x.symbol).slice(0,4);symbol.style.fontSize="20px";btn.append(symbol)}else btn.innerHTML=dayIcon(path);if(rated){const val=document.createElement("small");val.textContent=String(x.intensity);btn.append(val)}btn.onclick=()=>{const open=btn.getAttribute("aria-expanded")!=="true";for(const b of groups.querySelectorAll("button"))b.setAttribute("aria-expanded","false");btn.setAttribute("aria-expanded",String(open));description.hidden=!open;description.textContent=open?label:""};g.append(btn)
       }
     }
@@ -2161,12 +2234,13 @@
     if(await C.clearLocalHistory())location.reload();else C.inlineStatus(root,"Не удалось очистить историю. Попробуй ещё раз.","error");
   }
 
-  function eventCategoryButton(parent,label,selected,onClick){const button=document.createElement("button");button.type="button";button.className="st34-state-preset";button.textContent=label;button.setAttribute("aria-pressed",String(selected));if(onClick)button.onclick=onClick;else{button.setAttribute("aria-disabled","true");button.tabIndex=-1}parent.append(button);return button}
+  function eventCategoryButton(parent,label,selected,onClick,key){const button=document.createElement("button");button.type="button";button.className="st34-state-preset st-event-icon-choice";const info=key?eventDisplay(key,label):eventCatalogRows(C.getData()).find(x=>x.label===label);button.innerHTML=dayIcon(info?.path||entityIconPath("plus"))+"<span>"+esc(info?.label||label)+"</span>";button.setAttribute("aria-pressed",String(selected));if(onClick)button.onclick=onClick;else{button.setAttribute("aria-disabled","true");button.tabIndex=-1}parent.append(button);return button}
   C.eventCategoryButton=eventCategoryButton;
   function showEvents(){
     C.setNav("events");
     const b=C.screen("События","Что произошло?","SETKA",C.showToday),d=C.getData();
     const editor=document.createElement("section");editor.className="st-card";b.append(editor);
+    const header=document.createElement("div");header.className="st-event-input-heading";const heading=document.createElement("b");heading.textContent="Мои события";const manage=document.createElement("button");manage.type="button";manage.className="st-day-plus";manage.innerHTML=dayIcon("M12 5v14 M5 12h14");manage.setAttribute("aria-label","Управление событиями");manage.setAttribute("aria-expanded","false");header.append(heading,manage);editor.append(header);
     const options=document.createElement("div");options.className="st-event-primary-choices";editor.append(options);
     let selected=null,draftMood=null,draftStates=new Map(),pending=null,busy=false,initial=null,dirty=false;
     const details=document.createElement("div");details.hidden=true;editor.append(details);
@@ -2181,7 +2255,9 @@
     function markDirty(){dirty=true;save.hidden=false}
     noteBox.addEventListener("input",markDirty);
     const status=document.createElement("p");status.className="st-day-small";status.setAttribute("role","status");details.prepend(status);
-    for(const [key,label,path] of linkedEventCatalog(d)){const button=eventCategoryButton(options,label,false,async()=>{
+    let manager=null;
+    manage.onclick=()=>{if(busy||dirty||pending)return;if(manager){manager.root.remove();manager=null;manage.setAttribute("aria-expanded","false");manage.innerHTML=dayIcon("M12 5v14 M5 12h14");options.hidden=false;details.hidden=!initial;drawOptions();return}options.hidden=true;details.hidden=true;manager=eventCatalogManager(editor);manage.setAttribute("aria-expanded","true");manage.innerHTML=dayIcon("M5 12h14")};
+    function drawOptions(){options.replaceChildren();for(const [key,label,path] of linkedEventCatalog(C.getData())){const button=eventCategoryButton(options,label,initial?.key===key,async()=>{
       if(pending||busy)return;
       if(dirty){status.textContent="Сначала сохрани дополнения к текущему событию.";return}
       busy=true;try{
@@ -2194,7 +2270,7 @@
         window.dispatchEvent(new Event("setka:v34-sync-request"));
         if(C.whenSaved&&!await C.whenSaved())status.textContent="Запись создана локально; сохранение пока не подтверждено.";
       }catch(e){status.textContent="Не удалось сохранить событие.";details.hidden=false}finally{busy=false}
-    })}
+    },key)}}drawOptions();
     save.onclick=async()=>{
       if(busy||!initial||(!dirty&&!pending))return;busy=true;save.disabled=true;
       try{
@@ -2222,7 +2298,7 @@
     if(!rows.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Здесь появятся события, отмеченные в любом разделе.";history.append(p)}
     for(const e of rows){
       const row=document.createElement("article");row.className="st-event-history-row";
-      const title=document.createElement("b");title.textContent=e.label;row.append(title);
+      const title=document.createElement("b");const info=eventDisplay(e.key,e.label);title.className="st-event-history-title";title.innerHTML=dayIcon(info.path)+"<span>"+esc(info.label)+"</span>";row.append(title);
       const meta=document.createElement("small");const sourceEvent=(d.events||[]).find(x=>x.id===e.sourceId||x.payload?.occurrenceId===e.id);const dateOnly=e.aiTimePrecisionV1==="date"||sourceEvent?.payload?.aiTimePrecisionV1==="date";meta.textContent=(dateOnly?dayDate(e.observationDayV1||localDay(e.observedAt,e.localOffsetMinutes)).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}):dt(e.observedAt))+" · "+({day:"Сегодня",note:"К заметке",state:"К состоянию",event:"Отдельная отметка"}[e.source]||"Событие");row.append(meta);const aiOrigin=e.aiOriginV1||sourceEvent?.payload?.aiOriginV1;if(aiOrigin?.kind==="personal_ai")title.append(aiNoteBadge(aiOrigin.author));
       if(e.source==="event"){
         if(e.mood!==null){const mood=document.createElement("span");mood.textContent=face(e.mood);row.append(mood)}
