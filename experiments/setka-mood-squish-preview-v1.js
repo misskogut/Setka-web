@@ -93,16 +93,35 @@ function visible(){
 }
 let activeId=null;
 function activeButton(){return buttons.find(b=>activeId!==null?b.dataset.moodId===activeId:Number(b.dataset.value)===selected)}
-function tick(now){
- loop=0;if(!visible()||!liveKey||!activeButton())return;
+const contextFaces=new Map();
+ let contextObserver=null;
+ function activeContextFaces(){
+  const out=[];
+  for(const [canvas,value] of contextFaces){if(!canvas.isConnected){contextObserver?.unobserve(canvas);contextFaces.delete(canvas);continue}
+   const r=canvas.getBoundingClientRect(),layer=canvas.closest("#st34Layer"),scroll=canvas.closest("#stNotesFeed")?.closest(".st-wrap");
+   if(layer?.classList.contains("hidden")||layer?.hidden||!r.width||!r.height||r.bottom<=0||r.top>=innerHeight)continue;
+   if(scroll){const bounds=scroll.getBoundingClientRect();if(r.bottom<=bounds.top||r.top>=bounds.bottom)continue}
+   out.push([canvas,value])
+  }return out
+ }
+ function contextVisible(){return !document.hidden&&!blocked&&!reduceMotion?.matches&&activeContextFaces().length>0}
+ function drawContextFaces(){for(const [canvas,value] of activeContextFaces()){const c=canvas.getContext("2d");c.clearRect(0,0,SIZE,SIZE);c.drawImage(rendered,0,0);face(c,value,true)}}
+ function registerLiveFace(canvas,value){
+  if(!canvas||![1,2,3,4,5].includes(value)||!setup())return;
+  contextFaces.set(canvas,value);
+  if(typeof IntersectionObserver==="function"){contextObserver??=new IntersectionObserver(()=>wake());contextObserver.observe(canvas)}
+  if(!movers)resetSimulation();requestAnimationFrame(wake)
+ }
+ function tick(now){
+ loop=0;const todayLive=visible()&&liveKey&&activeButton();if(!todayLive&&!contextVisible())return;
  const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;advance(dt);
  if(!lastMesh||now-lastMesh>=FRAME_MS){
-  try{renderMesh(phase,movers.map(m=>m.p));liveBuilds++;const ctx=rendered.getContext("2d");ctx.clearRect(0,0,SIZE,SIZE);ctx.drawImage(source,0,0);draw(activeButton(),true);lastMesh=now}
+  try{renderMesh(phase,movers.map(m=>m.p));liveBuilds++;const ctx=rendered.getContext("2d");ctx.clearRect(0,0,SIZE,SIZE);ctx.drawImage(source,0,0);if(todayLive)draw(activeButton(),true);drawContextFaces();lastMesh=now}
   catch(e){blocked=true;stop();restoreEmoji();console.warn("[SETKA mood preview] live frame failed",e);return}
  }
  loop=requestAnimationFrame(tick);
 }
-function wake(){if(!loop&&liveKey&&visible()){last=0;loop=requestAnimationFrame(tick)}}
+function wake(){if(!loop&&((liveKey&&visible())||contextVisible())){if(!movers)resetSimulation();last=0;loop=requestAnimationFrame(tick)}}
 function update(nextRoot,value,options={}){
  const nextSelected=Number.isInteger(value)&&value>=1&&value<=5?value:null;
  const nextId=options.activeId==null?null:String(options.activeId);
@@ -122,7 +141,7 @@ function update(nextRoot,value,options={}){
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else wake()});
 window.addEventListener("setka:overlay-visibility",e=>{if(e.detail?.visible===false)stop();else wake()});
-window.addEventListener("scroll",()=>{if(!observer)wake()},{passive:true,capture:true});
+window.addEventListener("scroll",()=>{wake()},{passive:true,capture:true});
 reduceMotion?.addEventListener?.("change",()=>{if(reduceMotion.matches){stop();draw(activeButton())}else wake()});
-window.SETKA_MOOD_SQUISH=Object.freeze({update,staticFace(value){if(![1,2,3,4,5].includes(value)||!setup())return null;const canvas=makeCanvas(),ctx=canvas.getContext('2d');ctx.drawImage(rest,0,0);face(ctx,value,false);return canvas},getInfo:()=>({active:!!loop,selected,liveKey,meshBuilds,liveBuilds,sharedGeometry:mesh.geometry,material:mesh.material,staticPoseCached:!!rest,previewPixels:SIZE*SIZE,steps:STEPS,liveFrameMs:FRAME_MS,renderers:gl?1:0,blocked})});
+window.SETKA_MOOD_SQUISH=Object.freeze({update,registerLiveFace,staticFace(value){if(![1,2,3,4,5].includes(value)||!setup())return null;const canvas=makeCanvas(),ctx=canvas.getContext('2d');ctx.drawImage(rest,0,0);face(ctx,value,false);return canvas},getInfo:()=>({active:!!loop,selected,liveKey,meshBuilds,liveBuilds,sharedGeometry:mesh.geometry,material:mesh.material,staticPoseCached:!!rest,previewPixels:SIZE*SIZE,steps:STEPS,liveFrameMs:FRAME_MS,renderers:gl?1:0,blocked})});
 })();

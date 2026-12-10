@@ -152,7 +152,9 @@
         const tile=document.createElement("div");tile.className="st-day-split"+(prior?" chosen":"");const main=document.createElement("button");main.type="button";main.className="st-day-split-main";main.innerHTML=svg(stateArt(s.name)[1])+"<span>"+esc(s.name)+"</span>";main.onclick=()=>apply(option,null,!!prior);const settings=document.createElement("button");settings.type="button";settings.className="st-day-split-edit";settings.setAttribute("aria-label","Интенсивность: "+s.name);settings.innerHTML=prior?.intensity!=null?esc(String(prior.intensity)):svg("M3 12h8 M17 12h4 M14 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z");settings.onclick=()=>edit(option,prior);tile.append(main,settings);choices.append(tile)
       }if(!choices.children.length){const p=document.createElement("small");p.textContent="Добавь состояния в личной библиотеке.";choices.append(p)}
     }
-    toggle.onclick=()=>setOpen(panel.hidden);root.append(toggle,panel);parent.append(root);return root
+    root.refreshSelection=()=>{toggle.classList.toggle("has-linked-state",excluded().length>0)};
+    root.openState=name=>{setOpen(true);const s=activeStates().find(x=>x.name.toLocaleLowerCase("ru-RU")===String(name).toLocaleLowerCase("ru-RU"));if(s)edit({name:s.name,stateId:s.id},getSelected?.().find(x=>x.name.toLocaleLowerCase("ru-RU")===s.name.toLocaleLowerCase("ru-RU")))};
+    toggle.onclick=()=>setOpen(panel.hidden);root.append(toggle,panel);parent.append(root);root.refreshSelection();return root
   };
   C.noteStateChip=(name,v)=>{const chip=document.createElement("span");chip.className="st34-note-state-chip";const icon=document.createElement("span");const path=stateArt(name)[1];icon.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';chip.append(icon);chip.title=name+(v==null?"":" · "+v+"/10");chip.setAttribute("aria-label",chip.title);return chip};
   function linkedNoteBlock(parent,rows,limit=Infinity){
