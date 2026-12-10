@@ -247,12 +247,14 @@
     .st-day-guide-demo output{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
     .st-day-guide-range{width:100%;margin:0;accent-color:#eee}
     #stTodayTools{display:flex;flex:0 0 auto!important;gap:6px;align-items:center;justify-content:flex-end;margin-left:auto;min-width:0}
-    #st34Layer .st-top.st-today-header-placeholder{display:none!important}
-    body.setka-sheet-layout #st34Layer.st-today-fixed-content>.st-wrap{margin-top:var(--today-header-reserve,0px);max-height:none;min-height:0;overflow-y:auto;flex:1 1 0}
-    #stTodayFixedHeader{position:fixed;z-index:109008;display:flex;align-items:center;gap:9px;width:min(calc(100% - 58px),482px);left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top,0px)) + 40px)!important;box-sizing:border-box;margin:0;padding:0;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;pointer-events:none}
-    #stTodayFixedHeader[hidden]{display:none!important}#stTodayFixedHeader button{pointer-events:auto}#stTodayFixedHeader .st-back{width:36px;height:36px;flex:none;font-size:22px}#stTodayFixedHeader .st-title{font-size:23px;font-weight:650;line-height:1.15;margin:0;min-width:0;flex:1}
-    body:has(#st34InfoOverlay) #stTodayFixedHeader{visibility:hidden}
-    #stTodayTools[hidden]{display:none!important}body:has(#st34InfoOverlay) #stTodayTools{visibility:hidden}
+    /* One native header inside the scrolling sheet. Sticky is relative to
+       .st-wrap (or the layer in the legacy layout), never the viewport. */
+    #st34Layer .st-top.st-today-header{position:sticky;top:0;z-index:50;box-sizing:border-box;align-items:center;gap:9px;background:#0a0a0a;padding:0 0 8px;margin:0 0 9px;box-shadow:0 -7px 0 #0a0a0a}
+    #st34Layer .st-top.st-today-header>.st-back{width:36px;height:36px;flex:0 0 36px;font-size:22px}
+    #st34Layer .st-top.st-today-header>div:not(#stTodayTools){flex:1;min-width:0}
+    #st34Layer .st-top.st-today-header .st-title{font-size:23px;font-weight:650;line-height:1.15;margin:0!important;overflow-wrap:anywhere}
+    body:has(#st34InfoOverlay) #st34Layer .st-top.st-today-header{visibility:hidden}
+    #stTodayTools[hidden]{display:none!important}
     .st-today-tool{width:29px;height:29px;border:1px solid #555;border-radius:50%;background:#0a0a0a;color:#ddd;display:grid;place-items:center;font:14px system-ui;padding:0;touch-action:manipulation}
     .st-today-tool svg{width:17px;height:17px;stroke:currentColor;fill:none}
     .st-day-frame-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.st-day-frame-choices button{min-width:0;display:grid;justify-items:center;gap:5px;padding:7px 2px;border:1px solid #393939;border-radius:12px;background:#151515;color:#ccc;font:10px system-ui;text-align:center}.st-day-frame-choices button[aria-pressed=true]{border-color:#eee;color:#fff}.st-day-frame-choices i{width:25px;height:25px;border:1.5px solid;border-radius:50%;display:block}
@@ -1435,40 +1437,18 @@
     head.querySelector("button").onclick=close;overlay.onclick=e=>{if(e.target===overlay)close()};document.addEventListener("keydown",key);head.querySelector("button").focus({preventScroll:true});
   }
   function mountTodayInfo(){
-    const layer=document.getElementById("st34Layer");if(!layer)return;
-    let header=document.getElementById("stTodayFixedHeader");
-    if(!header){
-      header=document.createElement("div");header.id="stTodayFixedHeader";header.hidden=true;
-      const back=document.createElement("button");back.type="button";back.className="st-back";back.textContent="‹";back.setAttribute("aria-label","Назад");
-      const title=document.createElement("div");title.className="st-title";title.textContent="Сегодня";
-      const tools=document.createElement("div");tools.id="stTodayTools";
-      const info=document.createElement("button"),settings=document.createElement("button");
-      for(const b of [settings,info]){b.type="button";b.className="st-today-tool";tools.append(b)}
-      info.dataset.todayInfo="1";info.textContent="i";info.setAttribute("aria-label","Информация о вкладке Сегодня");
-      settings.dataset.todaySettings="1";settings.setAttribute("aria-label","Настройки сквиша дня");settings.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h5m4 0h9M3 12h11m4 0h3M3 19h3m4 0h11M8 2v6M14 9v6M6 16v6"/></svg>';
-      info.onclick=()=>showTodayInfo(info,false);settings.onclick=()=>showTodayInfo(settings,true);back.onclick=()=>layer.querySelector(".st-top .st-back")?.click();
-      header.append(back,title,tools);document.body.append(header);
-      const sync=()=>{
-        const original=layer.querySelector(".st-top"),label=original?.querySelector(".st-title")?.textContent?.trim(),active=label==="Сегодня"&&!layer.classList.contains("hidden");
-        header.hidden=!active;
-        if(label==="Сегодня"&&original&&!original.classList.contains("st-today-header-placeholder")){original.classList.add("st-today-header-placeholder");original.setAttribute("aria-hidden","true");original.querySelector(".st-back")?.setAttribute("tabindex","-1")}
-        layer.classList.toggle("st-today-fixed-content",active);
-        if(!active){layer.style.removeProperty("--today-header-reserve");return}
-        // Header is viewport-fixed by CSS, never positioned from the elevator.
-        // Only the scroll viewport changes: its top may not cross the header.
-        const grip=layer.querySelector("#st34SheetGrip"),rect=layer.getBoundingClientRect();
-        const naturalTop=grip?.getBoundingClientRect().bottom??rect.top;
-        const reserve=Math.max(0,Math.ceil(header.getBoundingClientRect().bottom+12-naturalTop));
-        const value=reserve+"px";if(layer.style.getPropertyValue("--today-header-reserve")!==value)layer.style.setProperty("--today-header-reserve",value);
-      };
-      let pending=0;const queue=()=>{if(!pending)pending=requestAnimationFrame(()=>{pending=0;sync()})};
-      header.sync=sync;new MutationObserver(queue).observe(layer,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
-      if(typeof ResizeObserver==="function"){const resize=new ResizeObserver(queue);resize.observe(layer);resize.observe(header)}
-      window.addEventListener("resize",queue);window.visualViewport?.addEventListener("resize",queue);
-      layer.addEventListener("transitionend",queue);
-      window.addEventListener("setka:overlay-visibility",queue);
-    }
-    header.sync();
+    const layer=document.getElementById("st34Layer"),header=layer?.querySelector(".st-wrap > .st-top");
+    if(!header||header.querySelector(".st-title")?.textContent?.trim()!=="Сегодня")return;
+    header.classList.add("st-today-header");
+    // Keep C.screen's original title and back action: the sheet owns this DOM.
+    if(header.querySelector("#stTodayTools"))return;
+    const tools=document.createElement("div");tools.id="stTodayTools";
+    const info=document.createElement("button"),settings=document.createElement("button");
+    for(const b of [settings,info]){b.type="button";b.className="st-today-tool";tools.append(b)}
+    info.dataset.todayInfo="1";info.textContent="i";info.setAttribute("aria-label","Информация о вкладке Сегодня");
+    settings.dataset.todaySettings="1";settings.setAttribute("aria-label","Настройки сквиша дня");settings.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h5m4 0h9M3 12h11m4 0h3M3 19h3m4 0h11M8 2v6M14 9v6M6 16v6"/></svg>';
+    info.onclick=()=>showTodayInfo(info,false);settings.onclick=()=>showTodayInfo(settings,true);
+    header.append(tools);
   }
   function showToday(refresh=false){
     dayScopePrompt?.resolve(null);
