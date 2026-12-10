@@ -2171,14 +2171,15 @@
     let selected=null,draftMood=null,draftStates=new Map(),pending=null,busy=false,initial=null,dirty=false;
     const details=document.createElement("div");details.hidden=true;editor.append(details);
     const controls=document.createElement("div");controls.className="st-event-primary-controls";details.append(controls);
-    C.mountLinkedMoodPicker(controls,()=>draftMood,m=>{if(busy||!initial)return false;draftMood=m;dirty=true;return true});
+    C.mountLinkedMoodPicker(controls,()=>draftMood,m=>{if(busy||!initial)return false;draftMood=m;markDirty();return true});
     const chips=document.createElement("div");chips.className="st34-note-state-chips";details.append(chips);
-    const drawStates=()=>{chips.replaceChildren();for(const [k,x] of draftStates){const c=C.noteStateChip(x.name,x.intensity),rm=document.createElement("button");rm.type="button";rm.textContent="×";rm.setAttribute("aria-label","Убрать "+x.name);rm.onclick=()=>{if(!busy){draftStates.delete(k);dirty=true;drawStates()}};c.append(rm);chips.append(c)}};
-    C.noteStatePicker?.(controls,x=>{if(busy||!initial)return false;draftStates.set(x.name.toLowerCase(),x);dirty=true;drawStates();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true});
+    const drawStates=()=>{chips.replaceChildren();for(const [k,x] of draftStates){const c=C.noteStateChip(x.name,x.intensity),rm=document.createElement("button");rm.type="button";rm.textContent="×";rm.setAttribute("aria-label","Убрать "+x.name);rm.onclick=()=>{if(!busy){draftStates.delete(k);markDirty();drawStates()}};c.append(rm);chips.append(c)}};
+    C.noteStatePicker?.(controls,x=>{if(busy||!initial)return false;draftStates.set(x.name.toLowerCase(),x);markDirty();drawStates();return true},()=>[...draftStates.values()].map(x=>x.name),{allowUnrated:true});
     const noteBtn=document.createElement("button");noteBtn.type="button";noteBtn.className="st34-note-state-add";noteBtn.textContent="+";noteBtn.setAttribute("aria-label","Добавить заметку");controls.append(noteBtn);
     const noteBox=document.createElement("textarea");noteBox.className="st-textarea";noteBox.placeholder="Что хочется записать?";noteBox.maxLength=5000;noteBox.hidden=true;details.append(noteBox);noteBtn.onclick=()=>{noteBox.hidden=!noteBox.hidden;if(!noteBox.hidden)noteBox.focus({preventScroll:true})};
-    const save=document.createElement("button");save.type="button";save.className="st-primary";save.textContent="Сохранить дополнения";details.append(save);
-    noteBox.addEventListener("input",()=>{dirty=true});
+    const save=document.createElement("button");save.type="button";save.className="st-primary";save.textContent="Сохранить дополнения";save.hidden=true;details.append(save);
+    function markDirty(){dirty=true;save.hidden=false}
+    noteBox.addEventListener("input",markDirty);
     const status=document.createElement("p");status.className="st-day-small";status.setAttribute("role","status");details.prepend(status);
     for(const [key,label,path] of linkedEventCatalog(d)){const button=eventCategoryButton(options,label,false,async()=>{
       if(pending||busy)return;
