@@ -2306,7 +2306,7 @@
       }
 
     };
-    if(isToday)window.SetkaAIBridgeV1?.mountArticles(b,{position:"append"});
+    window.SetkaAIBridgeV1?.mountArticles(b,{position:"append"});
   }
 
   function noteMood(n){const d=C.getData(),related=window.SetkaObservationsV1.primaryEventObservations(d).find(e=>e.noteId===n.id),check=(C.linkedNoteStates?.(n)||[]).map(x=>x.check).find(x=>[1,2,3,4,5].includes(x.linkedMoodV1));const v=Object.prototype.hasOwnProperty.call(n,"noteMoodV1")?n.noteMoodV1:related?.mood??check?.linkedMoodV1;return [1,2,3,4,5].includes(v)?v:null}
