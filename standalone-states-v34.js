@@ -100,10 +100,10 @@
   }
 
 
-  function addState(name){
+  function addState(name,iconId=null){
     name=String(name||"").trim();if(!name)return false;
     if(activeStates().some(x=>x.name.toLowerCase()===name.toLowerCase()))return false;
-    const state={id:C.id("sym"),name,active:true,lastIntensity:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};data().symptoms.push(state);
+    const state={id:C.id("sym"),name,...(iconId?{iconIdV1:iconId}:{}),active:true,lastIntensity:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};data().symptoms.push(state);
     C.save();
     C.recordEvent?.("symptom_added",{symptomId:state.id,name},false);
     requestStateSync();
@@ -234,6 +234,24 @@
     return ["#c6a9e8","M12 2v4 M12 18v4 M2 12h4 M18 12h4 M5 5l3 3 M16 16l3 3 M5 19l3-3 M16 8l3-3 M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"]
   }
   function stateArt(name){const base=defaultStateArt(name),state=data().symptoms.find(x=>String(x.name).toLocaleLowerCase("ru-RU")===String(name).toLocaleLowerCase("ru-RU"));return [base[0],C.entityIconPath?.(state?.iconIdV1)||base[1]]}
+  function saveStateCategory(stateId,{label,iconId}){
+    const name=String(label||"").trim();
+    if(!name||name.length>80)throw Error("Укажи название состояния (до 80 символов).");
+    if(iconId!==null&&!C.entityIconPath?.(iconId))throw Error("Выбери значок из библиотеки.");
+    const current=stateId?activeStates().find(x=>x.id===stateId):null;
+    if(stateId&&!current)throw Error("Состояние больше недоступно.");
+    if(activeStates().some(x=>x.id!==stateId&&x.name.trim().toLocaleLowerCase("ru-RU")===name.toLocaleLowerCase("ru-RU")))throw Error("Такое состояние уже есть.");
+    if(!current){if(!addState(name,iconId))throw Error("Не удалось создать состояние.");return null}
+    if(current.name===name&&(current.iconIdV1||null)===iconId)return current;
+    current.name=name;if(iconId)current.iconIdV1=iconId;else delete current.iconIdV1;
+    current.updatedAt=new Date(Math.max(Date.now(),(Date.parse(current.updatedAt)||0)+1)).toISOString();
+    C.save();requestStateSync();return current;
+  }
+  function openStateCategoryEditor(parent,state,onSaved,initialName=""){
+    const label=state?.name||initialName;
+    C.openCategoryEditor(parent,{title:state?"Изменить состояние":"Новое состояние",label,iconId:state?.iconIdV1||null,defaultPath:defaultStateArt(label)[1],placeholder:"Название состояния",onSave:draft=>saveStateCategory(state?.id||null,draft),onSaved});
+  }
+  C.openStateCategoryEditor=openStateCategoryEditor;
   function stateMini(pts){const p=pts.slice(-7).filter(x=>x.intensity!=null&&Number.isFinite(Number(x.intensity)));if(p.length<2)return "";return '<svg class="st34-state-mini" viewBox="0 0 44 24" aria-hidden="true"><polyline points="'+p.map((x,i)=>[2+i*40/(p.length-1),22-Math.min(10,Math.max(0,Number(x.intensity)))*2].join(",")).join(" ")+'" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
   function renderStateCard(parent,s,range){
     const pts=pointsFor(s,range),latestPoint=latestFor(s),latest=Number.isInteger(latestPoint?.intensity)?latestPoint.intensity:null,trend=trendObservation(pts),setka=setkaObservation(s,range);
@@ -241,8 +259,6 @@
     const head=document.createElement("div");head.className="st34-state-head";head.innerHTML=`<span class="st34-state-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></span><div><div class="st34-state-name">${esc(s.name)}</div><div class="st34-state-last">${latestPoint?esc(latestPoint.event?.payload?.aiTimePrecisionV1==="date"?latestPoint.observationDayV1:dt(latestPoint.observedAt)):"Пока нет отметок"}</div></div>${stateMini(pointsFor(s,0))}<div class="st34-state-now">${latest===null?"—":latest+"/10"}</div>`;card.appendChild(head);
 
     const actions=document.createElement("div");actions.className="st34-state-actions";actions.innerHTML='<button type="button" class="st34-details-btn">История и статистика ›</button>';card.appendChild(actions);
-    const iconEdit=document.createElement("button");iconEdit.type="button";iconEdit.textContent="Значок";actions.append(iconEdit);
-    const iconPanel=document.createElement("div");iconPanel.hidden=true;card.append(iconPanel);iconEdit.onclick=()=>{iconPanel.hidden=!iconPanel.hidden;if(iconPanel.hidden)return;iconPanel.replaceChildren();C.mountEntityIconPicker?.(iconPanel,s.iconIdV1,id=>{s.iconIdV1=id;s.updatedAt=new Date(Math.max(Date.now(),(Date.parse(s.updatedAt)||0)+1)).toISOString();C.save();requestStateSync();const path=C.entityIconPath?.(id);if(path)head.querySelector(".st34-state-ico path")?.setAttribute("d",path);card.closest("#stBody")?.refreshQuickStateGrid?.()})};
     // All new marks are made in the shared quick-entry grid above.
     const linked=linkedNotesFor(data(),s.id);
 
@@ -308,12 +324,13 @@
       const view=C.getTodayStateView?.()||{stateMap:new Map(),periodStates:[],mood:null,colorOf:()=>"#999"};C.applyQuickStateTheme?.(quick,view.mood);
       const visible=activeStates().filter(x=>!x.dashboardHiddenV1);
       const selection=new Map([...picked].map(([id,x])=>[id,{selected:true,count:0,intensity:x.intensity}]));
-      C.mountQuickStateGrid?.(grid,{states:visible,stateMap:selection,periodStates:[],openId,managing,canWrite:!busy&&!receipt,draftMode:true,colorOf:view.colorOf,onOpen:id=>{openId=id;drawGrid()},onMark:mark,onHide:s=>visibility(s,true)});
+      C.mountQuickStateGrid?.(grid,{states:visible,stateMap:selection,periodStates:[],openId,managing,canWrite:!busy&&!receipt,draftMode:true,colorOf:view.colorOf,onOpen:id=>{openId=id;drawGrid()},onMark:mark,onHide:s=>visibility(s,true),onEdit:s=>openStateCategoryEditor(card,s,categorySaved)});
       context.hidden=managing||!picked.size;submit.hidden=managing||!picked.size;submit.disabled=busy||!picked.size;submit.textContent=receipt?"Повторить сохранение":picked.size>1?"Добавить состояния":"Добавить состояние";noteField.disabled=busy||!!receipt;
       if(!visible.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Добавь состояния для быстрых отметок через «+».";grid.append(p)}
     }
+    function categorySaved(s){if(s&&picked.has(s.id))picked.get(s.id).name=s.name;drawGrid();drawManager();redrawHistory()}
     function drawManager(){manager.replaceChildren();if(!managing)return;
-      C.renderStateDashboardManager(manager,{states:activeStates(),presets:PRESETS,onRestore:s=>visibility(s,false),onCreate:name=>{if(addState(name)){drawGrid();drawManager();redrawHistory()}},onDone:()=>setManaging(false)});
+      C.renderStateDashboardManager(manager,{states:activeStates(),presets:PRESETS,onRestore:s=>visibility(s,false),onEdit:s=>openStateCategoryEditor(card,s,categorySaved),onCreate:name=>openStateCategoryEditor(card,null,categorySaved,name),onDone:()=>setManaging(false)});
     }
     function setManaging(next){if(busy||receipt)return;managing=next;openId=null;plus.innerHTML=C.dashboardActionIcon(managing?"minus":"plus");plus.setAttribute("aria-expanded",String(managing));manager.hidden=!managing;card.classList.toggle("st-day-dashboard-editing",managing);context.hidden=managing||!picked.size;drawGrid();drawManager()}
     plus.onclick=()=>setManaging(!managing);
