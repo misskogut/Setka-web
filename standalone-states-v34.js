@@ -127,7 +127,7 @@
     const old=linkedStateRows(d,n).find(x=>x.state.id===state.id);if(old)return old.check;
     const context=n.contextRef?.type==="physio_connection"?n.contextRef:null;const at=Number.isFinite(Date.parse(context?.observedAt))?context.observedAt:Number.isFinite(Date.parse(n.observedAt))?n.observedAt:clock;
     const latest=(d.checkins||[]).filter(x=>x.symptomId===state.id).reduce((max,x)=>Math.max(max,Date.parse(x.observedAt)||0),0);
-    const check={id:id("check"),symptomId:state.id,sessionId:C.getActiveSession()?.id||null,phase:"standalone",intensity:v,observedAt:at,localOffsetMinutes:n.localOffsetMinutes??offset,...(context?{contextRef:{...context}}:{})};
+    const check={id:id("check"),symptomId:state.id,sessionId:C.getActiveSession()?.id||null,phase:"standalone",intensity:v,observedAt:at,localOffsetMinutes:n.localOffsetMinutes??offset,...(n.cycleContextV1?{cycleContextV1:n.cycleContextV1}:{}),...(context?{contextRef:{...context}}:{})};
     d.checkins.push(check);n.stateCheckinIds=[...(Array.isArray(n.stateCheckinIds)?n.stateCheckinIds:[]),check.id];
     n.updatedAt=clock;
     if(v!==null&&Date.parse(at)>=latest){state.lastIntensity=v;state.updatedAt=clock}
@@ -256,7 +256,7 @@
   function renderStateCard(parent,s,range){
     const pts=pointsFor(s,range),latestPoint=latestFor(s),latest=Number.isInteger(latestPoint?.intensity)?latestPoint.intensity:null,trend=trendObservation(pts),setka=setkaObservation(s,range);
     const card=document.createElement("section");card.className="st34-state-card st-note-context";card.dataset.aiStateId=String(s.id);C.applyObservationCardTheme(card,C.stateHistoryMood(latestPoint));const [accent,path]=stateArt(s.name);card.style.setProperty("--state-accent",latestPoint?accent:"#919191");
-    const head=document.createElement("div");head.className="st34-state-head";head.innerHTML=`<span class="st34-state-ico st-note-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></span><div><div class="st34-state-name">${esc(s.name)}</div><div class="st34-state-last">${latestPoint?esc(latestPoint.event?.payload?.aiTimePrecisionV1==="date"?latestPoint.observationDayV1:dt(latestPoint.observedAt)):"Пока нет отметок"}</div></div>${stateMini(pointsFor(s,0))}<div class="st34-state-now">${latest===null?"—":latest+"/10"}</div>`;card.appendChild(head);
+    const head=document.createElement("div");head.className="st34-state-head";head.innerHTML=`<span class="st34-state-ico st-note-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></span><div><div class="st34-state-name">${esc(s.name)}</div><div class="st34-state-last">${latestPoint?esc(latestPoint.event?.payload?.aiTimePrecisionV1==="date"?latestPoint.observationDayV1:dt(latestPoint.observedAt)):"Пока нет отметок"}</div></div>${stateMini(pointsFor(s,0))}<div class="st34-state-now">${latest===null?"—":latest+"/10"}</div>`;card.appendChild(head);if(latestPoint)C.renderCycleBadge?.(head.querySelector(".st34-state-last"),latestPoint,card);
 
     const actions=document.createElement("div");actions.className="st34-state-actions";actions.innerHTML='<button type="button" class="st34-details-btn">История и статистика ›</button>';card.appendChild(actions);
     // All new marks are made in the shared quick-entry grid above.
