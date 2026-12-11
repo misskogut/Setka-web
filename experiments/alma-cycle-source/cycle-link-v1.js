@@ -42,7 +42,7 @@
  }
  function update(){
   if(!panel)return;const s=api()?.status(),status=panel.querySelector("[data-cycle-status]");
-  status.textContent=!s?"Связь с SETKA недоступна.":(s.owner.startsWith("tester:")?"Привязано к аккаунту SETKA. ":"Привязано к гостевому устройству. ")+(s.sharing?"Синхронизация разрешена.":"Данные пока хранятся на устройстве.")+(s.pending?" Новые данные получены; вернись на лицевую сторону карточки для обновления.":"")+(s.error?" Ошибка локального сохранения.":"");
+  status.textContent=!s?"Связь с SETKA недоступна.":(s.owner.startsWith("tester:")?"Привязано к аккаунту SETKA. ":"Привязано к гостевому устройству. ")+(s.sharing?"Синхронизация разрешена.":"Данные пока хранятся на устройстве.")+(s.configured?" Индикаторы дня цикла доступны в записях.":" День цикла пока не задан: открой лотос, укажи начало менструации и подтверди.")+(s.pending?" Новые данные получены; вернись на лицевую сторону карточки для обновления.":"")+(s.error?" Ошибка локального сохранения.":"");
   for(const key of ["legacy","guest"])panel.querySelector("[data-cycle-control='"+key+"']").hidden=!s?.[key+"Available"];
   const share=panel.querySelector("[data-cycle-control='share']");share.disabled=!s;share.textContent=s?.sharing?"Остановить синхронизацию":"Подключить синхронизацию и исследовательский учёт";
  }
