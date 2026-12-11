@@ -29,7 +29,7 @@
       const symptomId=def?.id||"legacy-note-state:"+name.toLowerCase(),observedAt=x.observedAt||n.observedAt;
       if(!Number.isFinite(Date.parse(observedAt)))continue;
       if((d.checkins||[]).some(c=>String(c.symptomId)===String(symptomId)&&((n.stateCheckinIds||[]).map(String).includes(String(c.id))||String(c.noteId||"")===String(n.id))))continue;
-      out.push({id:"note-state:"+n.id+":"+symptomId,symptomId,label:def?.name||name,noteId:n.id,phase:"standalone",sessionId:null,intensity:null,observedAt,localOffsetMinutes:x.localOffsetMinutes??n.localOffsetMinutes,timeScopeV1:observationScope(n),observationDayV1:observationDay(n),recordedAtV1:n.recordedAtV1||n.observedAt,source:"note"})
+      out.push({id:"note-state:"+n.id+":"+symptomId,symptomId,label:def?.name||name,noteId:n.id,phase:"standalone",sessionId:null,intensity:null,observedAt,localOffsetMinutes:x.localOffsetMinutes??n.localOffsetMinutes,timeScopeV1:observationScope(n),observationDayV1:observationDay(n),recordedAtV1:n.recordedAtV1||n.observedAt,cycleContextV1:n.cycleContextV1,source:"note"})
     }
     return out
   }
@@ -47,7 +47,7 @@
     const rows=[...(d.checkins||[]).map(x=>{const n=notesById.get(String(x.noteId))||notesByCheck.get(String(x.id));return n&&(observationDay(n)||observationScope(n)==="day")?{...x,timeScopeV1:observationScope(n),observationDayV1:observationDay(n),recordedAtV1:n.recordedAtV1||n.observedAt}:x}),...noteUnratedCheckins(d)].filter(x=>!replaced.has(String(x.id))||["pre","post"].includes(x.phase));
     if(includeDayEvents)for(const e of [...latest.values(),...observations.values()]){
       const p=e.payload;if(p.selected!==true||removed.has(String(p.occurrenceId||e.id)))continue;
-      rows.push({id:p.occurrenceId||e.id,symptomId:p.symptomId,label:p.label,sessionId:null,phase:"standalone",intensity:Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,observedAt:p.observedAt||e.wallAt,recordedAtV1:e.wallAt,localOffsetMinutes:p.localOffsetMinutes,day:p.day,observationDayV1:p.day,timeScopeV1:observationScope(e),source:"day",event:e})
+      rows.push({id:p.occurrenceId||e.id,symptomId:p.symptomId,label:p.label,sessionId:null,phase:"standalone",intensity:Number.isInteger(p.intensity)&&p.intensity>=0&&p.intensity<=10?p.intensity:null,observedAt:p.observedAt||e.wallAt,recordedAtV1:e.wallAt,cycleContextV1:p.cycleContextV1,localOffsetMinutes:p.localOffsetMinutes,day:p.day,observationDayV1:p.day,timeScopeV1:observationScope(e),source:"day",event:e})
     }
     const valid=rows.filter(x=>Number.isFinite(Date.parse(x.observedAt))&&(includeUnrated||Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10));
     return [...new Map(valid.map(x=>[String(x.id),x])).values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))
@@ -85,7 +85,7 @@
   function primaryEventObservations(d){
     const latest=new Map();
     for(const e of (d.events||[]).filter(x=>x.type==="day_context_v1"&&x.payload?.occurrenceId).sort((a,b)=>Date.parse(a.wallAt)-Date.parse(b.wallAt)))latest.set(e.payload.occurrenceId,e);
-    return [...latest.values()].filter(e=>e.payload.selected===true&&e.payload.key&&e.payload.label&&Number.isFinite(Date.parse(e.payload.observedAt||e.wallAt))).map(e=>{const p=e.payload;return {id:p.occurrenceId,key:p.key,label:p.label,source:"event",sourceId:p.occurrenceId,aiOriginV1:p.aiOriginV1,quick:p.quick===true,timeScopeV1:observationScope(e),observationDayV1:p.day,recordedAtV1:e.wallAt,observedAt:p.observedAt||e.wallAt,localOffsetMinutes:p.localOffsetMinutes,mood:p.mood??null,noteId:p.noteId||null,stateCheckinIds:Array.isArray(p.stateCheckinIds)?p.stateCheckinIds:[]}}).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
+    return [...latest.values()].filter(e=>e.payload.selected===true&&e.payload.key&&e.payload.label&&Number.isFinite(Date.parse(e.payload.observedAt||e.wallAt))).map(e=>{const p=e.payload;return {id:p.occurrenceId,key:p.key,label:p.label,source:"event",sourceId:p.occurrenceId,cycleContextV1:p.cycleContextV1,aiOriginV1:p.aiOriginV1,quick:p.quick===true,timeScopeV1:observationScope(e),observationDayV1:p.day,recordedAtV1:e.wallAt,observedAt:p.observedAt||e.wallAt,localOffsetMinutes:p.localOffsetMinutes,mood:p.mood??null,noteId:p.noteId||null,stateCheckinIds:Array.isArray(p.stateCheckinIds)?p.stateCheckinIds:[]}}).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
   }
   // Explicit links only. A snapshot of the day's context is not a new occurrence.
   function linkedEventObservations(d){
@@ -100,7 +100,7 @@
         if(owned.some(e=>e.key===key&&(source==="note"?e.noteId===row.id:(e.stateCheckinIds||[]).includes(row.id))))continue;
         if(source==="state"&&(d.notes||[]).some(n=>(n.stateCheckinIds||[]).includes(row.id)&&(n.linkedEventsV1||[]).some(e=>e.key===key)))continue;
         const id=source+"-event:"+row.id+":"+key;
-        out.set(id,{id,key,label,source,sourceId:row.id,observedAt,localOffsetMinutes:x.localOffsetMinutes??row.localOffsetMinutes,timeScopeV1:observationScope(row),observationDayV1:observationDay(row),recordedAtV1:row.recordedAtV1||row.observedAt});
+        out.set(id,{id,key,label,source,sourceId:row.id,cycleContextV1:row.cycleContextV1,observedAt,localOffsetMinutes:x.localOffsetMinutes??row.localOffsetMinutes,timeScopeV1:observationScope(row),observationDayV1:observationDay(row),recordedAtV1:row.recordedAtV1||row.observedAt});
       }
     }
     for(const n of d.notes||[])collect(n,"note");
@@ -114,7 +114,7 @@
       if(p.selected===false&&p.replacesEventId){removed.add(String(p.replacesEventId));continue}
       latest.set(p.day+"|"+p.key,e)
     }
-    return [...latest.values()].filter(e=>e.payload.selected===true&&!removed.has(String(e.id))).map(e=>({id:e.id,key:e.payload.key,label:e.payload.label,source:"day",sourceId:e.id,quick:true,observedAt:e.payload.observedAt||e.wallAt,recordedAtV1:e.wallAt,localOffsetMinutes:e.payload.localOffsetMinutes,timeScopeV1:observationScope(e),observationDayV1:e.payload.day,day:e.payload.day}));
+    return [...latest.values()].filter(e=>e.payload.selected===true&&!removed.has(String(e.id))).map(e=>({id:e.id,key:e.payload.key,label:e.payload.label,source:"day",sourceId:e.id,cycleContextV1:e.payload.cycleContextV1,quick:true,observedAt:e.payload.observedAt||e.wallAt,recordedAtV1:e.wallAt,localOffsetMinutes:e.payload.localOffsetMinutes,timeScopeV1:observationScope(e),observationDayV1:e.payload.day,day:e.payload.day}));
   }
   function eventObservations(d){
     return [...legacyDayEventObservations(d.events),...linkedEventObservations(d)].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
