@@ -490,7 +490,18 @@
     #st34Layer .st-event-selected-marks .st-selected-event-mark svg,#st34Layer .st-note-mark.event svg{width:20px;height:20px;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
     #st34Layer .st-note-context-tools .st-event-add-toggle.has-linked-state{border-style:solid}
     #st34Layer .st-note-context-tools .st-unified-event-grid{order:10;flex:0 0 100%;width:100%;box-sizing:border-box;padding:9px}
-    #st34Layer .st-event-management-tile .st-unified-event-tile{padding-top:10px}
+    #st34Layer .st-event-management-tile .st-unified-event-tile{padding-top:8px}
+    /* One dashboard-control geometry, independent of observation glyph sizes. */
+    #st34Layer button.st-dashboard-toggle{box-sizing:border-box;width:26px;height:26px;min-width:26px;min-height:26px;flex:0 0 26px;padding:0;display:grid;place-items:center;border:1px solid #484848;border-radius:50%;background:transparent;color:#bbb;box-shadow:none}
+    #st34Layer button.st-dashboard-toggle[aria-expanded="true"]{border-color:#666;color:#ddd;background:#191919}
+    #st34Layer .st-dashboard-toggle svg.st-dashboard-action-svg{display:block;width:15px;height:15px;stroke-width:1.6;pointer-events:none}
+    #st34Layer .st-event-management-tile>button.st-event-tile-visibility{top:1px;right:1px;z-index:2;width:25px;height:25px;min-width:0;min-height:0!important;padding:0;border:0;background:transparent;color:#bbb;display:grid;place-items:center;box-shadow:none}
+    #st34Layer .st-day-split-edit.st-day-dashboard-hide{width:24px;display:grid;place-items:center;padding:0;color:#bbb}
+    #st34Layer .st-day-split-edit.st-day-dashboard-hide::before{display:none}
+    #st34Layer .st-dashboard-action-badge{display:grid;place-items:center;width:17px;height:17px;box-sizing:border-box;border:1px solid #505050;border-radius:50%;background:#202020;color:inherit;pointer-events:none}
+    #st34Layer .st-dashboard-action-badge svg.st-dashboard-action-svg{display:block;width:10px;height:10px;stroke-width:1.6;pointer-events:none}
+    #st34Layer button.st-dashboard-action-label{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+    #st34Layer .st-dashboard-action-label svg.st-dashboard-action-svg{width:14px;height:14px;flex:none;stroke-width:1.6;pointer-events:none}
     #st34Layer .st-entity-icon-grid button{background:#191919;border-color:#303030;color:#aaa;border-radius:12px}
     #st34Layer .st-entity-icon-grid button svg,#st34Layer .st-event-icon-preview svg{stroke-width:1.6}
     #st34Layer .st-entity-icon-grid button[aria-pressed=true]{background:#080808;border-color:#eee;color:#eee}
@@ -946,12 +957,12 @@
       function group(title,items){const h=document.createElement("h4");h.textContent=title;root.append(h);const grid=document.createElement("div");grid.className="st-unified-event-grid st-event-management-grid";root.append(grid);
         for(const row of items){const tile=document.createElement("div");tile.className="st-event-management-tile";grid.append(tile);
           const edit=document.createElement("button");edit.type="button";edit.className="st-event-tile-main";paintEventTile(edit,row);edit.setAttribute("aria-label","Изменить событие: "+row.label);edit.onclick=()=>openEditor(row);tile.append(edit);
-          const visibility=document.createElement("button");visibility.type="button";visibility.className="st-event-tile-visibility";visibility.innerHTML=dayIcon(eventDashboardHidden(row)?"M12 5v14 M5 12h14":"M6 6l12 12 M18 6L6 18");visibility.setAttribute("aria-label",(eventDashboardHidden(row)?"Добавить на дашборд: ":"Скрыть с дашборда: ")+row.label);
+          const visibility=document.createElement("button");visibility.type="button";visibility.className="st-event-tile-visibility";visibility.innerHTML=dashboardActionBadge(eventDashboardHidden(row)?"plus":"close");visibility.setAttribute("aria-label",(eventDashboardHidden(row)?"Добавить на дашборд: ":"Скрыть с дашборда: ")+row.label);
           visibility.onclick=()=>{try{writeEventCategory(row,{hidden:false,dashboardHidden:!eventDashboardHidden(row)});draw();onChanged?.()}catch(e){C.inlineStatus(root,e.message,"error")}};tile.append(visibility)
         }if(!items.length){const p=document.createElement("small");p.textContent="Пока пусто";grid.append(p)}
       }
       group("На дашборде «Сегодня»",rows.filter(x=>!eventDashboardHidden(x)));group("Другие мои события",rows.filter(eventDashboardHidden));
-      const create=document.createElement("button");create.type="button";create.className="st-secondary";create.textContent="+ Создать событие";create.onclick=()=>openEditor(null);root.append(create);
+      const create=document.createElement("button");create.type="button";create.className="st-secondary";dashboardActionLabel(create,"Создать событие");create.onclick=()=>openEditor(null);root.append(create);
     }
     function openEditor(row){
       root.replaceChildren();const form=document.createElement("form");form.className="st-event-category-form";root.append(form);const h=document.createElement("h4");h.textContent=row?"Изменить событие":"Новое событие";form.append(h);
@@ -1039,9 +1050,14 @@
   function offsetDay(k,days){const date=dayDate(k);date.setDate(date.getDate()+days);return dayKey(date)}
   function dayDistance(from,to){const a=dayDate(from),b=dayDate(to);return Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000)}
   function shiftDay(k,amount,monthly=false){const date=dayDate(k);if(monthly){const n=date.getDate();date.setDate(1);date.setMonth(date.getMonth()+amount);date.setDate(Math.min(n,new Date(date.getFullYear(),date.getMonth()+1,0).getDate()))}else date.setDate(date.getDate()+amount*7);return dayKey(date)}
-  const contextIconPaths=Object.freeze({state:"m12 3 8 9-8 9-8-9Z",event:"M3 4h8l10 10-7 7L4 11 3 4Z M7.5 7.5h.01"});
+  const contextIconPaths=Object.freeze({state:"m12 3 8 9-8 9-8-9Z",event:"M8 3H3v5 M16 3h5v5 M21 16v5h-5 M8 21H3v-5 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"});
   C.contextIconPath=kind=>contextIconPaths[kind];
   const dayIcon=(path,cls="")=>'<svg class="'+cls+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+  const dashboardActionPaths=Object.freeze({plus:"M12 5v14 M5 12h14",minus:"M5 12h14",close:"M6 6l12 12 M18 6L6 18"});
+  function dashboardActionIcon(kind){return dayIcon(dashboardActionPaths[kind],"st-dashboard-action-svg")}
+  function dashboardActionBadge(kind){return '<span class="st-dashboard-action-badge">'+dashboardActionIcon(kind)+'</span>'}
+  function dashboardActionLabel(button,label){button.classList.add("st-dashboard-action-label");button.innerHTML=dashboardActionIcon("plus");button.append(document.createTextNode(label));return button}
+  C.dashboardActionIcon=dashboardActionIcon;C.dashboardActionLabel=dashboardActionLabel;
   // A dot is one observation. No circle outline; after six, distribute
   // the actual number evenly and reduce dot size to keep separation.
   function stateOrbitGeometry(count){
@@ -1665,7 +1681,7 @@
         const art=C.personalStateArt?.(st.name),icon=art?.[1]||"M3 12h4l3-6 4 12 3-6h4";
         const colors=periodStates.filter(x=>x.symptomId===st.id).map(x=>colorOf(x));if(colors.length)split.style.setProperty("--observation-accent",colors.at(-1));main.innerHTML=dayStateOrbit(icon,prior?.count||0,colors)+'<span>'+esc(st.name)+'</span>';main.title=st.name+(active?" · отметок: "+prior.count:"");main.setAttribute("aria-label",st.name+(active?", отметок: "+prior.count:""));main.onclick=()=>onMark(st,null);split.append(main);
         const edit=document.createElement("button");edit.type="button";edit.className="st-day-split-edit";edit.disabled=!canWrite;edit.setAttribute("aria-label","Интенсивность: "+st.name);edit.setAttribute("aria-expanded",String(open));edit.innerHTML=active&&prior.intensity!==null?esc(String(prior.intensity)):dayIcon("M3 12h8 M17 12h4 M14 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z");
-        if(canWrite&&managing){edit.classList.add("st-day-dashboard-hide");edit.innerHTML=dayIcon("M6 6l12 12 M18 6L6 18");edit.setAttribute("aria-label","Скрыть с дашборда: "+st.name);edit.removeAttribute("aria-expanded");edit.onclick=()=>onHide(st);split.append(edit)}else if(!canWrite&&prior?.intensity==null){edit.classList.add("history-empty");edit.textContent="";edit.setAttribute("aria-label","Отмечено без оценки")}else{edit.onclick=()=>{openId=open?null:st.id;onOpen(openId)};split.append(edit)}
+        if(canWrite&&managing){edit.classList.add("st-day-dashboard-hide");edit.innerHTML=dashboardActionBadge("close");edit.setAttribute("aria-label","Скрыть с дашборда: "+st.name);edit.removeAttribute("aria-expanded");edit.onclick=()=>onHide(st);split.append(edit)}else if(!canWrite&&prior?.intensity==null){edit.classList.add("history-empty");edit.textContent="";edit.setAttribute("aria-label","Отмечено без оценки")}else{edit.onclick=()=>{openId=open?null:st.id;onOpen(openId)};split.append(edit)}
       }
       if(canWrite&&!managing&&pair.some(st=>st.id===openId)){
         const st=pair.find(st=>st.id===openId),prior=stateMap.get(st.id),art=C.personalStateArt?.(st.name);
@@ -2126,7 +2142,7 @@
     }
     const stateMap=activeDayStates(r,periodStates),states=canWrite?(d.symptoms||[]).filter(x=>(x.active!==false&&!x.dashboardHiddenV1)||(editingPast&&stateMap.has(x.id))):historicalDayStates(d.symptoms,stateMap),stateBox=daySection(b,"Мои состояния");stateBox.classList.add("st-day-state-card");
     function setStateDashboardVisibility(st,hidden){st.dashboardHiddenV1=hidden;st.updatedAt=new Date(Math.max(Date.now(),(Date.parse(st.updatedAt)||0)+1)).toISOString();C.save();window.dispatchEvent(new Event("setka:v34-sync-request"));dayRefresh()}
-    function plus(box,open,toggle,label){const btn=document.createElement("button");btn.type="button";btn.className="st-day-plus";btn.innerHTML=dayIcon(open?"M5 12h14":"M5 12h14 M12 5v14");btn.setAttribute("aria-label",open?"Закрыть редактирование":label);btn.setAttribute("aria-expanded",String(open));box.classList.toggle("st-day-dashboard-editing",open);btn.onclick=toggle;box.querySelector("h3").append(btn)}
+    function plus(box,open,toggle,label){const btn=document.createElement("button");btn.type="button";btn.className="st-day-plus st-dashboard-toggle";btn.innerHTML=dashboardActionIcon(open?"minus":"plus");btn.setAttribute("aria-label",open?"Закрыть редактирование":label);btn.setAttribute("aria-expanded",String(open));box.classList.toggle("st-day-dashboard-editing",open);btn.onclick=toggle;box.querySelector("h3").append(btn)}
     function chip(parent,label,onClick,cls=""){const btn=document.createElement("button");btn.type="button";btn.className="st-day-chip "+cls;btn.textContent=label;btn.onclick=onClick;parent.append(btn);return btn}
     function custom(parent,placeholder,fn){const form=document.createElement("form");form.className="st-day-custom";const input=document.createElement("input");input.maxLength=80;input.placeholder=placeholder;input.setAttribute("aria-label",placeholder);const btn=document.createElement("button");btn.textContent="Добавить";btn.type="submit";form.append(input,btn);form.onsubmit=e=>{e.preventDefault();const name=input.value.trim();if(name)fn(name)};parent.append(form)}
     if(canWrite&&isToday)plus(stateBox,dayStatePicker,()=>{dayStatePicker=!dayStatePicker;dayStateEdit=null;dayRefresh()},"Настроить состояния на дашборде");
@@ -2138,8 +2154,8 @@
       const picker=document.createElement("div");picker.className="st-day-inline";picker.innerHTML='<b>Добавить на дашборд</b><div class="st-day-quick"></div>';stateBox.append(picker);
       const list=picker.querySelector(".st-day-quick"),allStates=(d.symptoms||[]).filter(x=>x.active!==false);
       const add=name=>{const existing=allStates.find(x=>x.name.toLowerCase()===name.toLowerCase());if(existing){if(existing.dashboardHiddenV1)setStateDashboardVisibility(existing,false);return}if(C.addPersonalState?.(name))dayRefresh()};
-      for(const st of allStates.filter(x=>x.dashboardHiddenV1))chip(list,"+ "+st.name,()=>setStateDashboardVisibility(st,false));
-      for(const name of C.personalStatePresets||[])if(!allStates.some(x=>x.name.toLowerCase()===name.toLowerCase()))chip(list,"+ "+name,()=>add(name));
+      for(const st of allStates.filter(x=>x.dashboardHiddenV1))dashboardActionLabel(chip(list,st.name,()=>setStateDashboardVisibility(st,false)),st.name);
+      for(const name of C.personalStatePresets||[])if(!allStates.some(x=>x.name.toLowerCase()===name.toLowerCase()))dashboardActionLabel(chip(list,name,()=>add(name)),name);
       custom(picker,"Своё состояние",add);chip(picker,"Готово",()=>{dayStatePicker=false;dayRefresh()},"st-day-dashboard-done")
     }
     if(!states.length&&!dayStatePicker){const p=document.createElement("p");p.className="st-day-small";p.textContent=isToday?"Добавь то, за чем хочется наблюдать.":"Состояния не отмечены.";stateBox.append(p)}
@@ -2632,7 +2648,7 @@
     C.setNav("events");
     const b=C.screen("События","Что произошло?","SETKA",C.showToday),d=C.getData();
     const editor=document.createElement("section");editor.className="st-card";b.append(editor);
-    const header=document.createElement("div");header.className="st-event-input-heading";const heading=document.createElement("b");heading.textContent="Мои события";const manage=document.createElement("button");manage.type="button";manage.className="st-day-plus";manage.innerHTML=dayIcon("M12 5v14 M5 12h14");manage.setAttribute("aria-label","Управление событиями");manage.setAttribute("aria-expanded","false");header.append(heading,manage);editor.append(header);
+    const header=document.createElement("div");header.className="st-event-input-heading";const heading=document.createElement("b");heading.textContent="Мои события";const manage=document.createElement("button");manage.type="button";manage.className="st-day-plus st-dashboard-toggle";manage.innerHTML=dashboardActionIcon("plus");manage.setAttribute("aria-label","Управление событиями");manage.setAttribute("aria-expanded","false");header.append(heading,manage);editor.append(header);
     const options=document.createElement("div");options.className="st-event-primary-choices st-unified-event-grid";editor.append(options);
     editor.classList.add("st-event-input-card");
     const picked=new Map(),draftStates=new Map();let draftMood=null,busy=false,receipt=null,manager=null;
@@ -2651,7 +2667,7 @@
     function reset(){picked.clear();draftStates.clear();draftMood=null;noteBox.value="";noteBtn.classList.remove("has-linked-state");closeContextPanels(controls);drawStates();moodControl.update();receipt=null}
     function drawOptions(){options.replaceChildren();for(const [key,label,path] of linkedEventCatalog(C.getData()))newEventTile(options,{key,label,path},{selected:picked.has(key)},()=>{if(busy||receipt)return;if(picked.has(key))picked.delete(key);else picked.set(key,{key,label});if(!picked.size)reset();status.textContent="";drawOptions()});details.hidden=!!manager||!picked.size;submit.hidden=!!manager||!picked.size;submit.disabled=busy||!picked.size;submit.textContent=receipt?"Повторить сохранение":picked.size>1?"Добавить события":"Добавить событие";noteBox.disabled=busy||!!receipt}
     submit.onclick=async()=>{if(busy||!picked.size)return;busy=true;submit.disabled=true;try{if(!receipt)receipt=C.commitObservationDraft({trigger:"event",events:[...picked.values()],states:[...draftStates.values()],mood:draftMood,text:noteBox.value});else C.save();if(!receipt)throw Error("Проверь выбранные события и состояния.");if(C.whenSaved&&!await C.whenSaved()){status.textContent="Запись уже создана в памяти. Повтори сохранение.";return}reset();status.textContent="Сохранено.";refreshEventHistory()}catch(e){status.textContent=e.message||"Не удалось сохранить."}finally{busy=false;drawOptions()}};
-    manage.onclick=()=>{if(busy||receipt)return;if(manager){manager.root.remove();manager=null;manage.setAttribute("aria-expanded","false");manage.innerHTML=dayIcon("M12 5v14 M5 12h14");options.hidden=false;drawOptions();return}options.hidden=true;details.hidden=true;submit.hidden=true;manager=eventCatalogManager(editor);manage.setAttribute("aria-expanded","true");manage.innerHTML=dayIcon("M5 12h14")};
+    manage.onclick=()=>{if(busy||receipt)return;if(manager){manager.root.remove();manager=null;manage.setAttribute("aria-expanded","false");manage.innerHTML=dashboardActionIcon("plus");options.hidden=false;drawOptions();return}options.hidden=true;details.hidden=true;submit.hidden=true;manager=eventCatalogManager(editor);manage.setAttribute("aria-expanded","true");manage.innerHTML=dashboardActionIcon("minus")};
     drawOptions();b.refreshEventScreen=()=>{refreshEventHistory();if(!manager&&!busy)drawOptions()};
     window.SetkaAIBridgeV1?.mountPending(b,"event",{position:"append",refresh:()=>refreshEventHistory(),seen:true});
     const section=daySection(b,"История событий");section.replaceChildren();const archive=mountArchiveControls(section,"events","История событий",refreshEventHistory);const history=document.createElement("div");section.append(history);function refreshEventHistory(){history.replaceChildren();const all=window.SetkaObservationsV1.eventObservations(C.getData()).slice().reverse(),rows=archive.render(all,e=>{const ctx=eventContext(e);return ctx.displayMood==null?"#aaa":ctx.color});
