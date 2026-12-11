@@ -414,6 +414,7 @@
     #st34Layer .st-note-lotus-mini svg{display:block;width:100%;height:100%;overflow:visible}
     #st34Layer .st-note-lotus-mini svg text{font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
     #st34Layer .st-note-mark-groups{align-items:center}
+    #st34Layer .st-note-lotus-mini[hidden],#st34Layer .st-note-mark-groups[hidden],#st34Layer .st-archive-note-marks:has(>.st-note-mark-groups[hidden]),#st34Layer .st-archive-note-footer:not(:has(.st-note-mark-groups:not([hidden]),.st-note-visual-slot)){display:none!important}
     #st34Layer .st-journal-entry .st-note-lotus-mini{width:30px;height:30px}
     #st34Layer .st-note-visual-slot>.st-note-visual.lotus{width:min(100%,210px);max-width:210px;aspect-ratio:380/230;background:transparent;border:0;border-radius:0}
     #st34Layer .st-archive-note-footer .st-note-visual-slot>.st-note-visual.lotus{width:min(100%,var(--note-visual-size));max-width:var(--note-visual-size)}
@@ -2366,7 +2367,7 @@
         const btn=document.createElement("button");btn.type="button";btn.className="st-note-mark"+(event?" event":"");btn.setAttribute("aria-expanded","false");const label=name+(rated?" · "+x.intensity+"/10":"");btn.setAttribute("aria-label",label);if(event&&x.symbol){const symbol=document.createElement("span");symbol.textContent=String(x.symbol).slice(0,4);symbol.style.fontSize="20px";btn.append(symbol)}else btn.innerHTML=dayIcon(path);if(rated){const val=document.createElement("small");val.textContent=String(x.intensity);btn.append(val)}btn.onclick=()=>{const open=btn.getAttribute("aria-expanded")!=="true";for(const b of groups.querySelectorAll("button"))b.setAttribute("aria-expanded","false");btn.setAttribute("aria-expanded",String(open));description.hidden=!open;description.textContent=open?label:""};g.append(btn)
       }
     }
-    group(states,false);group(events,true);if(cycleRecord)renderNoteLotusBadge(groups,cycleRecord,parent);if(groups.childElementCount)parent.append(groups,description);
+    group(states,false);group(events,true);const hasOtherMarks=groups.childElementCount>0;if(cycleRecord&&cycleRecord.noteContextV1?.kind!=="cycle")renderNoteLotusBadge(groups,cycleRecord,hasOtherMarks);if(groups.childElementCount)parent.append(groups,description);
   }
   function lotusSvg(lotus){const count=[1,3,5,7].includes(lotus.petals)?lotus.petals:1,color=["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(lotus.color)?lotus.color:"#eee",angles=count===1?[0]:count===3?[-27,27,0]:count===5?[-52,52,-27,27,0]:[-76,76,-52,52,-27,27,0];const petal="M190 27 C159 64 141 103 142 138 C143 172 166 200 190 200 C214 200 237 172 238 138 C239 103 221 64 190 27Z";return '<svg viewBox="0 0 380 230">'+angles.map(angle=>'<path d="'+petal+'" transform="rotate('+angle+' 190 200)" fill="#030107" stroke="'+color+'" stroke-width="1.65"/>').join("")+'<text x="190" y="130" text-anchor="middle" fill="#fff" font-size="37">'+esc(String(lotus.day||""))+'</text></svg>';}
   function validCycleLotus(ctx){const l=ctx?.lotus;return !!(l&&[1,3,5,7].includes(l.petals)&&["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(l.color)&&Number.isInteger(l.day)&&l.day>=1&&l.day<=400)}
@@ -2381,12 +2382,26 @@
   function miniLotusSvg(lotus){
     return '<svg viewBox="-18 -2 36 25" aria-hidden="true" fill="none"><path d="'+miniLotusContours[lotus.petals]+'" stroke="currentColor" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/><text x="0" y="13" text-anchor="middle" font-size="8.5" font-weight="450" fill="currentColor" stroke="none">'+String(lotus.day)+'</text></svg>';
   }
-  function renderNoteLotusBadge(parent,n,card,{compact=false}={}){
-    const found=cycleBadgeContext(n);if(!found)return;
+  // Render the same badge again when ALMA finishes loading, without rebuilding drafts or history.
+  const cycleBadgeBindings=new Map();let cycleBadgeCleanup=0;
+  function updateCycleBadge(badge,binding){
+    const found=cycleBadgeContext(binding.record);badge.hidden=!found;
+    binding.group.hidden=!binding.hasOtherMarks&&!found;
+    if(!found){badge.replaceChildren();badge.removeAttribute("aria-label");badge.removeAttribute("title");return}
     const {context,estimated}=found,lotus=context.lotus;
-    const badge=document.createElement("span");badge.className="st-note-lotus-mini";badge.style.setProperty("--lotus-color",lotus.color);badge.setAttribute("role","img");
+    badge.style.setProperty("--lotus-color",lotus.color);
     badge.title="День цикла "+lotus.day+" · "+context.day+(estimated?" · расчёт по календарю":"");badge.setAttribute("aria-label",badge.title);
-    badge.innerHTML=miniLotusSvg(lotus);parent.append(badge);return badge;
+    badge.innerHTML=miniLotusSvg(lotus);
+  }
+  function refreshCycleBadges(){
+    for(const [badge,binding] of cycleBadgeBindings){if(!badge.isConnected){cycleBadgeBindings.delete(badge);continue}updateCycleBadge(badge,binding)}
+  }
+  window.addEventListener("setka:cycle-context-changed",refreshCycleBadges);
+  function renderNoteLotusBadge(parent,n,hasOtherMarks=false){
+    const badge=document.createElement("span");badge.className="st-note-lotus-mini";badge.setAttribute("role","img");parent.append(badge);
+    const binding={record:n,group:parent,hasOtherMarks};cycleBadgeBindings.set(badge,binding);updateCycleBadge(badge,binding);
+    if(!cycleBadgeCleanup)cycleBadgeCleanup=requestAnimationFrame(()=>{cycleBadgeCleanup=0;for(const b of cycleBadgeBindings.keys())if(!b.isConnected)cycleBadgeBindings.delete(b)});
+    return badge;
   }
   C.renderCycleBadge=(parent,record)=>renderContextMarks(parent,{cycleRecord:record});
   function renderNoteVisual(card,n,{compact=false}={}){
