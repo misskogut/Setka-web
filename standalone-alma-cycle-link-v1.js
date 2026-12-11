@@ -7,7 +7,7 @@
  const storageKey=S.key("setka-alma-linked-cycle-v1"),legacyClaim="setka-alma-cycle-legacy-owner-v1";
  const read=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(_){return null}};
  let state=K.normalize(read(storageKey),owner)||K.empty(owner),pending=null,locked=false,firstSnapshot=true,error=null;
- let frame=null,frameReady=false;
+ let frame=null,frameReady=false,liveSnapshot=null;
  const latest=()=>K.merge(state,pending,owner)||state;
  const at=()=>Math.max(Date.now(),1+Math.max(0,latest().consent?.at||0,...Object.values(latest().slots).map(x=>x.at)));
  function notifyCycle(){window.dispatchEvent(new Event("setka:cycle-context-changed"))}
@@ -33,6 +33,7 @@
  function getItem(key){const n=K.slot(key);if(!n||locked)return null;const x=state.slots[n];return x?JSON.stringify(x.value):null}
  function setItem(key,raw){
   if(locked)throw Error("account_switch");const n=K.slot(key);if(!n)throw Error("invalid_cycle_key");const v=JSON.parse(raw);
+  if(n==="snapshot"){const old=JSON.stringify(liveSnapshot);liveSnapshot=K.clone(v);if(old!==JSON.stringify(liveSnapshot))notifyCycle()}
   if(n==="snapshot"&&firstSnapshot){firstSnapshot=false;if(!state.slots.snapshot&&!v.configured&&!Object.keys(v.events||{}).length)return}
   if(JSON.stringify(state.slots[n]?.value)===JSON.stringify(v))return;
   const next={...state,slots:{...state.slots,[n]:{at:at(),value:v}}},verified=K.normalize(next,owner);
@@ -76,6 +77,7 @@
  function scopedProfile(){
    const slots=latest().slots,snap=slots.snapshot?.value;
    if(snap?.configured===true)return snap;
+   if(liveSnapshot?.configured===true)return liveSnapshot;
    // ALMA also accepts a confirmed legacy period from the same scoped store.
    // Do not silently read unclaimed or other-account storage.
    const legacy=slots.legacy?.value,history=slots.history?.value;
@@ -88,16 +90,18 @@
  }
  function previewLotus(day){
    if(locked)return null;
-   return K.lotusForDate(scopedProfile(),day);
+   const actual=K.lotusForDate(scopedProfile(),day);if(actual)return actual;
+   const sample=K.lotusForDate(liveSnapshot||latest().slots.snapshot?.value,day,{preview:true});
+   return sample?{...sample,demo:true}:null;
  }
  function noteLotus(at,offset,day=null){
    if(locked||latest().consent?.accepted!==true)return null;
    const t=Date.parse(at);if(!day&&(!Number.isFinite(t)||!Number.isFinite(offset)))return null;
-   return previewLotus(day||new Date(t+offset*60000).toISOString().slice(0,10));
+   return K.lotusForDate(scopedProfile(),day||new Date(t+offset*60000).toISOString().slice(0,10));
  }
  window.SETKA_ALMA_CYCLE_LINK_V1=Object.freeze({owner,getItem,setItem,receive,setSharing,noteLotus,previewLotus,saveNote:async v=>{if(locked||latest().consent?.accepted!==true||latest().slots.snapshot?.value?.configured!==true)return false;return !!await C.saveCycleNote?.(v)},legacyAvailable,importLegacy,guestAvailable,importGuest,backup,importBackup,
   status:()=>({owner,configured:!locked&&!!K.lotusForDate(scopedProfile(),new Date().toISOString().slice(0,10)),sharing:!locked&&latest().consent?.accepted===true,consentAt:latest().consent?.at||null,pending:!!pending,error,legacyAvailable:legacyAvailable(),guestAvailable:guestAvailable()})});
- window.addEventListener("setka:account-switch-start",()=>{locked=true;pending=null;notifyCycle()});
+ window.addEventListener("setka:account-switch-start",()=>{locked=true;pending=null;liveSnapshot=null;notifyCycle()});
  window.addEventListener("storage",e=>{if(e.key===storageKey&&!locked){const x=K.normalize(read(storageKey),owner);if(x)try{receive(x)}catch(err){error=String(err?.message||err)}}});
  Promise.resolve(C.ready).then(()=>{if(!locked){receive(C.getData()?.settings?.[K.FIELD]);publish();notifyCycle()}}).catch(e=>{error=String(e?.message||e)});
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",attach,{once:true});else attach();
