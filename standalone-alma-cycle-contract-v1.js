@@ -36,9 +36,9 @@
  const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString().slice(0,10)===v;
  const length=v=>v!=null&&Number.isInteger(Number(v))&&Number(v)>=1&&Number(v)<=60?Number(v):null;
  // Date-only projection of ALMA's existing calendar/lotus rules (Vv, _o, Gm).
- function lotusForDate(snapshot,day){
+ function lotusForDate(snapshot,day,{preview=false}={}){
   const p=snapshot?.profile;
-  if(snapshot?.configured!==true||!obj(p)||!date(day)||!date(p.lastPeriodStart))return null;
+  if((snapshot?.configured!==true&&!preview)||!obj(p)||!date(day)||!date(p.lastPeriodStart))return null;
   const cycle=Number(p.cycleLength),period=Number(p.periodLength);
   if(!Number.isInteger(cycle)||cycle<15||cycle>60||!Number.isInteger(period)||period<1||period>15||period>=cycle)return null;
   const delta=Math.round((Date.parse(day)-Date.parse(p.lastPeriodStart))/86400000);
