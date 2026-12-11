@@ -2390,7 +2390,7 @@
     if(!found){badge.replaceChildren();badge.removeAttribute("aria-label");badge.removeAttribute("title");return}
     const {context,estimated}=found,lotus=context.lotus;
     badge.style.setProperty("--lotus-color",lotus.color);
-    badge.title="День цикла "+lotus.day+" · "+context.day+(estimated?" · расчёт по календарю":"");badge.setAttribute("aria-label",badge.title);
+    badge.title=(context.demo?"Пример календаря (цикл не настроен) · день ":"День цикла ")+lotus.day+" · "+context.day+(estimated&&!context.demo?" · расчёт по календарю":"");badge.setAttribute("aria-label",badge.title);
     badge.innerHTML=miniLotusSvg(lotus);
   }
   function refreshCycleBadges(){
