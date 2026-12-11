@@ -410,7 +410,14 @@
     .st-note-context .st34-note-preview-label,.st-note-context .st34-note-open-mark{display:none}
     .st-note-context .st34-note-state-picker{margin:0}
     .st-note-context-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-    .st-note-lotus-mini{width:34px;height:30px;background:transparent;border:0;color:#fff;padding:0;flex:none}.st-note-lotus-mini svg{width:100%;height:100%}
+    #st34Layer .st-note-lotus-mini{display:inline-flex;align-items:center;justify-content:center;gap:2px;flex:none;width:auto;height:23px;min-width:0;min-height:0;padding:0;border:0;background:transparent;color:var(--lotus-color);vertical-align:middle;line-height:1;white-space:nowrap}
+    #st34Layer .st-note-lotus-mini svg{display:block;width:23px;height:21px;flex:none}
+    #st34Layer .st-note-lotus-mini b{font-size:11px;font-weight:550;font-variant-numeric:tabular-nums;color:var(--lotus-color)}
+    #st34Layer .st-day-note-saved .st-note-lotus-mini{margin-left:6px}
+    #st34Layer .st-journal-entry .st-note-lotus-mini{margin-left:5px}
+    #st34Layer .st-note-visual-slot>.st-note-visual.lotus{width:min(100%,210px);max-width:210px;aspect-ratio:380/230;background:transparent;border:0;border-radius:0}
+    #st34Layer .st-archive-note-footer .st-note-visual-slot>.st-note-visual.lotus{width:min(100%,var(--note-visual-size));max-width:var(--note-visual-size)}
+    #st34Layer .st-note-visual-slot>.st-note-visual.lotus svg{width:100%;height:100%}
     .st-day-mood-chronology{display:flex;align-items:center;gap:9px;overflow-x:auto;padding:3px 1px 8px;scrollbar-width:thin}
     .st-day-mood-cell{flex:0 0 42px;display:grid;justify-items:center;gap:3px;font-size:10px;color:#aaa}
     .st-day-mood-emoji,.st-day-mood-plus{display:grid;place-items:center;width:39px;height:39px;border:1px solid currentColor;border-radius:50%;font-size:23px;background:transparent}
@@ -636,9 +643,9 @@
     #st34Layer .st-notes-list[data-columns="4"] .st-archive-note-tile{--archive-mark-size:20px;--archive-state-icon:9px;--archive-event-icon:9.3px;--archive-event-radius:5.6px}
     .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-mark small{font-size:7px;line-height:7px}
     #st34Layer .st-event-input-card>.st-primary[hidden],#st34Layer .st-states-quick .st-day-state-card>.st-primary[hidden]{display:none!important}
-    .st-archive-note-tile .st-note-lotus-mini{width:34px;height:27px;display:inline-grid;place-items:center}
-    .st-archive-note-tile .st-note-lotus-mini svg text{font-size:80px}
-    .st-archive-note-tile .st-note-lotus-mini svg path{stroke-width:3}
+    #st34Layer .st-archive-note-tile .st-note-lotus-mini{height:19px}
+    #st34Layer .st-archive-note-tile .st-note-lotus-mini svg{width:19px;height:18px}
+    #st34Layer .st-archive-note-tile .st-note-lotus-mini b{font-size:10px}
     /* Identical circular viewport for every saved visual, without stretching the original content. */
     #st34Layer .st-note-visual-slot{--note-visual-size:120px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;min-width:0;margin-top:8px}
     #st34Layer .st-archive-note-footer .st-note-visual-slot{--note-visual-size:76px;margin-top:0}
@@ -711,12 +718,12 @@
   }
   function applyObservationCardTheme(card,mood,color=null){const hasMood=[1,2,3,4,5].includes(mood),accent=hasMood?(color||dayMoodColor(mood)):"#555";card.style.setProperty("--note-accent",accent);card.style.setProperty("--note-icon",hasMood?accent:"#eee")}
   C.applyObservationCardTheme=applyObservationCardTheme;
-  function historyFrame(parent,{kind,at,day,dateOnly=false,mood=null,color=null,ai=null,title,path,intensity=null}){
+  function historyFrame(parent,{kind,at,day,dateOnly=false,mood=null,color=null,ai=null,title,path,intensity=null,cycleRecord=null}){
     const card=document.createElement("article");card.className="st34-note-card st-note-context st-observation-history-card";card.dataset.kind=kind;
     applyObservationCardTheme(card,mood,color);
     const header=document.createElement("div");header.className="st34-note-header";card.append(header);
     if(mood!=null){const face=document.createElement("span");face.className="st-note-mood st-note-header-mood";contextMoodArt(face,mood,true);header.append(face)}
-    const time=document.createElement("time");time.className="st34-note-date";time.dateTime=dateOnly&&day?day:at||"";time.textContent=dateOnly&&day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}):dt(at);header.append(time);
+    const time=document.createElement("time");time.className="st34-note-date";time.dateTime=dateOnly&&day?day:at||"";time.textContent=dateOnly&&day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}):dt(at);header.append(time);if(cycleRecord)renderNoteLotusBadge(header,cycleRecord,card);
     if(ai?.kind==="personal_ai")header.append(aiNoteBadge(ai.author));
     const actions=historyActions(header,kind==="event"?"событие":"отметку состояния");
     const content=document.createElement("div");content.className="st-observation-history-content";card.append(content);
@@ -770,7 +777,7 @@
   }
   function renderEventHistoryCard(parent,e,refresh){
     const info=eventDisplay(e.key,e.label),ctx=eventContext(e);
-    const frame=historyFrame(parent,{kind:"event",at:e.observedAt,day:observationDayOf(e),dateOnly:scopeOf(e)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.displayMood,color:ctx.color,ai:ctx.ai,title:info.label,path:info.path});
+    const frame=historyFrame(parent,{kind:"event",at:e.observedAt,day:observationDayOf(e),dateOnly:scopeOf(e)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.displayMood,color:ctx.color,ai:ctx.ai,title:info.label,path:info.path,cycleRecord:e});
     historyContext(frame.content,ctx);
     const primary=e.source==="event"||e.source==="day";
     if(!primary&&isLockedNote(ctx.owner)){frame.pencil.hidden=frame.trash.hidden=true;return frame.card}
@@ -797,7 +804,7 @@
   }
   C.stateHistoryMood=x=>x?stateHistoryContext(x).displayMood:null;
   function renderStateHistoryCard(parent,x,s,refresh){
-    const ctx=stateHistoryContext(x),frame=historyFrame(parent,{kind:"state",at:x.observedAt,day:observationDayOf(x),dateOnly:scopeOf(x)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.displayMood,color:ctx.color,ai:ctx.ai,title:s.name,path:C.personalStateArt?.(s.name)?.[1]||"M3 12h4l3-6 4 12 3-6h4",intensity:x.intensity});
+    const ctx=stateHistoryContext(x),frame=historyFrame(parent,{kind:"state",at:x.observedAt,day:observationDayOf(x),dateOnly:scopeOf(x)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.displayMood,color:ctx.color,ai:ctx.ai,title:s.name,path:C.personalStateArt?.(s.name)?.[1]||"M3 12h4l3-6 4 12 3-6h4",intensity:x.intensity,cycleRecord:x});
     historyContext(frame.content,ctx);
     const editable=!["pre","post"].includes(x.phase)&&!ctx.notes.some(isLockedNote);
     frame.pencil.hidden=frame.trash.hidden=!editable;
@@ -1425,7 +1432,7 @@
       const label=(d.symptoms||[]).find(y=>y.id===x.symptomId)?.name||x.label||"Состояние";
       items.push({kind:"state",at:x.observedAt,title:label+(Number.isInteger(x.intensity)?" · "+x.intensity+"/10":""),sub:x.phase==="pre"?"До сессии":x.phase==="post"?"После сессии":x.source==="note"?"К заметке":x.intensity===null?"Отмечено без оценки":"Твоё наблюдение",fn:()=>C.showSymptoms(),deleteSpec:x.event?{kind:"state",id:x.symptomId,eventId:x.id,label}:x.phase==="standalone"?{kind:"state",id:x.symptomId,checkId:x.id,label}:null});
     }
-    for(const item of items){const spec=item.deleteSpec;let x=null;if(item.kind==="mood"){x=moods.find(e=>e.wallAt===item.at);item.color=dayMoodColor(x?.payload.value)}else if(item.kind==="note")x=r.notes.find(n=>n.id===spec?.id);else if(item.kind==="state")x=dayStateObservations(r).find(e=>e.id===(spec?.eventId||spec?.checkId))||dayStateObservations(r).find(e=>e.observedAt===item.at);else if(item.kind==="event")x=dayEventObservations(r).find(e=>e.id===spec?.eventId)||dayEventObservations(r).find(e=>e.observedAt===item.at&&e.label===item.title);if(x){const origin=x.aiOriginV1||x.payload?.aiOriginV1||x.event?.payload?.aiOriginV1;if(origin?.kind==="personal_ai"){item.aiAuthor=origin.author;item.aiDateOnly=origin.timePrecision==="date"}item.timeScopeV1=scopeOf(x);item.periodId=String(item.kind==="mood"?x.id:observationPeriod(r,x,item.kind)?.id??"");if(item.kind!=="mood")item.color=observationColor(r,x,item.kind)}}
+    for(const item of items){const spec=item.deleteSpec;let x=null;if(item.kind==="mood"){x=moods.find(e=>e.wallAt===item.at);item.color=dayMoodColor(x?.payload.value)}else if(item.kind==="note")x=r.notes.find(n=>n.id===spec?.id);else if(item.kind==="state")x=dayStateObservations(r).find(e=>e.id===(spec?.eventId||spec?.checkId))||dayStateObservations(r).find(e=>e.observedAt===item.at);else if(item.kind==="event")x=dayEventObservations(r).find(e=>e.id===spec?.eventId)||dayEventObservations(r).find(e=>e.observedAt===item.at&&e.label===item.title);if(x){item.cycleRecord=x;const origin=x.aiOriginV1||x.payload?.aiOriginV1||x.event?.payload?.aiOriginV1;if(origin?.kind==="personal_ai"){item.aiAuthor=origin.author;item.aiDateOnly=origin.timePrecision==="date"}item.timeScopeV1=scopeOf(x);item.periodId=String(item.kind==="mood"?x.id:observationPeriod(r,x,item.kind)?.id??"");if(item.kind!=="mood")item.color=observationColor(r,x,item.kind)}}
     return items.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))
   }
   const journalArt={mood:"M8 14q4 4 8 0 M9 9h.1 M15 9h.1 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",state:"M3 12h4l3-6 4 12 3-6h4",event:contextIconPaths.event,session:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M10 8l6 4-6 4z",note:"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",pulse:"M3 12h4l3-6 4 12 3-6h4"};
@@ -1459,6 +1466,7 @@
   function renderJournalRow(parent,x,onDelete){
     const row=document.createElement(x.fn?"button":"div");row.className="st-day-entry st-journal-entry";row.style.setProperty("--observation-accent",x.color||"#aaa");
     row.innerHTML='<time>'+esc(x.timeScopeV1==="day"?(x.aiDateOnly?"Без времени":"За день"):new Date(x.at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}))+'</time><span class="st-journal-icon">'+dayIcon(journalArt[x.kind]||journalArt.note)+'</span><div><b>'+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></div>';
+    if(x.cycleRecord)renderNoteLotusBadge(row.firstElementChild,x.cycleRecord,row);
     if(x.aiAuthor)row.lastElementChild.append(aiNoteBadge(x.aiAuthor));if(x.fn){row.type="button";row.onclick=x.fn}
     if(x.kind==="note"&&x.noteText){
       const body=row.lastElementChild;body.querySelector("span")?.remove();const content=document.createElement("p");content.className="st-journal-note-text";content.style.margin="3px 0 0";content.textContent=x.noteText;body.append(content);
@@ -2364,12 +2372,24 @@
     group(states,false);group(events,true);parent.append(groups,description);
   }
   function lotusSvg(lotus){const count=[1,3,5,7].includes(lotus.petals)?lotus.petals:1,color=["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(lotus.color)?lotus.color:"#eee",angles=count===1?[0]:count===3?[-27,27,0]:count===5?[-52,52,-27,27,0]:[-76,76,-52,52,-27,27,0];const petal="M190 27 C159 64 141 103 142 138 C143 172 166 200 190 200 C214 200 237 172 238 138 C239 103 221 64 190 27Z";return '<svg viewBox="0 0 380 230">'+angles.map(angle=>'<path d="'+petal+'" transform="rotate('+angle+' 190 200)" fill="#030107" stroke="'+color+'" stroke-width="1.65"/>').join("")+'<text x="190" y="130" text-anchor="middle" fill="#fff" font-size="37">'+esc(String(lotus.day||""))+'</text></svg>';}
+  function validCycleLotus(ctx){const l=ctx?.lotus;return !!(l&&[1,3,5,7].includes(l.petals)&&["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(l.color)&&Number.isInteger(l.day)&&l.day>=1&&l.day<=400)}
+  function cycleBadgeContext(row){
+    const api=window.SETKA_ALMA_CYCLE_LINK_V1;if(!api||row?.noteContextV1?.kind==="cycle")return null;
+    const stored=row?.cycleContextV1||row?.payload?.cycleContextV1||row?.event?.payload?.cycleContextV1;
+    if(api.status?.().sharing===true&&validCycleLotus(stored))return {context:stored,estimated:false};
+    const day=row?.observationDayV1||row?.payload?.day||row?.day||observationDayOf(row);
+    const local=api.previewLotus?.(day);return validCycleLotus(local)?{context:local,estimated:true}:null;
+  }
+  function miniLotusSvg(lotus){
+    const angles=lotus.petals===1?[0]:lotus.petals===3?[-27,27,0]:lotus.petals===5?[-52,52,-27,27,0]:[-76,76,-52,52,-27,27,0];
+    return '<svg viewBox="0 0 28 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">'+angles.map(angle=>'<path d="M14 3C10.5 7 10 12 11 16C11.5 19 13 20 14 20C15 20 16.5 19 17 16C18 12 17.5 7 14 3Z" transform="rotate('+angle+' 14 20)"/>').join("")+'</svg>';
+  }
   function renderNoteLotusBadge(parent,n,card,{compact=false}={}){
-    const lotus=n.cycleContextV1?.lotus;
-    if(!lotus||n.noteContextV1?.kind==="cycle"||window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing!==true)return;
-    const badge=document.createElement(compact?"span":"button");if(!compact)badge.type="button";else badge.setAttribute("role","img");
-    badge.className="st-note-lotus-mini";badge.setAttribute("aria-label","Контекст цикла: "+lotus.day+" день");badge.innerHTML=lotusSvg(lotus);badge.title="День цикла "+lotus.day+" · "+n.cycleContextV1.day;
-    if(!compact)badge.onclick=()=>C.inlineStatus(card,badge.title);parent.append(badge);
+    const found=cycleBadgeContext(n);if(!found)return;
+    const {context,estimated}=found,lotus=context.lotus;
+    const badge=document.createElement("span");badge.className="st-note-lotus-mini";badge.style.setProperty("--lotus-color",lotus.color);badge.setAttribute("role","img");
+    badge.title="День цикла "+lotus.day+" · "+context.day+(estimated?" · расчёт по календарю":"");badge.setAttribute("aria-label",badge.title);
+    badge.innerHTML=miniLotusSvg(lotus);const digit=document.createElement("b");digit.textContent=String(lotus.day);badge.append(digit);parent.append(badge);
   }
   function renderNoteVisual(card,n,{compact=false}={}){
     const replay=window.__SETKA_NOTE_REPLAY_V34__?.replayOf(n);
@@ -2500,7 +2520,7 @@
     return form;
   }
   function dayNoteCard(n,row=dayRows(C.getData()).get(observationDayOf(n))){
-    const card=document.createElement("article");card.className="st-day-note-saved";card.dataset.noteId=String(n.id);card.style.setProperty("--observation-accent",observationColor(row,n,"note"));const time=document.createElement("time");time.dateTime=n.observedAt||"";const date=dayDate(observationDayOf(n));time.textContent=date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+(scopeOf(n)==="day"?(n.aiTimePrecisionV1==="date"?"Без времени":"За весь день"):new Date(n.observedAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}));const p=document.createElement("p");p.textContent=n.text||(n.noteType==="voice"?"Голосовая запись":"");card.append(time,p);if(n.aiOriginV1?.kind==="personal_ai")time.append(aiNoteBadge(n.aiOriginV1.author));
+    const card=document.createElement("article");card.className="st-day-note-saved";card.dataset.noteId=String(n.id);card.style.setProperty("--observation-accent",observationColor(row,n,"note"));const time=document.createElement("time");time.dateTime=n.observedAt||"";const date=dayDate(observationDayOf(n));time.textContent=date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+(scopeOf(n)==="day"?(n.aiTimePrecisionV1==="date"?"Без времени":"За весь день"):new Date(n.observedAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}));const p=document.createElement("p");p.textContent=n.text||(n.noteType==="voice"?"Голосовая запись":"");card.append(time,p);renderNoteLotusBadge(time,n,card);if(n.aiOriginV1?.kind==="personal_ai")time.append(aiNoteBadge(n.aiOriginV1.author));
     if(dayEditDate===observationDayOf(n)&&daySelected===dayEditDate){
       const edit=document.createElement("button");edit.type="button";edit.className="st-day-past-note-edit";edit.innerHTML=dayIcon("M4 20l4-.8L20 7l-4-4L4.8 15.8 4 20Z M13 6l5 5");edit.setAttribute("aria-label","Редактировать заметку");
       edit.onclick=()=>{const x=C.getData().notes.find(v=>String(v.id)===String(n.id));if(!x||x.publicPublished||["pending","published"].includes(x.publicModerationStatus)){C.inlineStatus(card,"Опубликованную заметку сначала нужно снять с публикации.","error");return}if(card.querySelector("textarea"))return;
@@ -2788,7 +2808,8 @@
     if(!window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing)return false;
     text=String(text||"").trim().slice(0,5000);if(!text||!/^\d{4}-\d{2}-\d{2}$/.test(day)||![1,3,5,7].includes(lotus?.petals)||!["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(lotus.color)||!Number.isInteger(lotus.day)||lotus.day<1||lotus.day>400)return false;
     const d=C.getData(),now=new Date().toISOString(),r=dayRows(d).get(day),states=[...activeDayStates(r)].filter(([,x])=>x.selected).map(([id,x])=>({id,name:(d.symptoms||[]).find(s=>s.id===id)?.name||x.label||"Состояние",intensity:x.intensity??null}));
-    const n=C.createNoteRecord({text,observedAt:now,updatedAt:now,noteOriginV1:"cycle",noteContextV1:{version:1,kind:"cycle",day,lotus:{day:lotus.day,petals:lotus.petals,color:lotus.color},mood:[1,2,3,4,5].includes(mood)?mood:null,states,events:(Array.isArray(events)?events:[]).slice(0,100).map(x=>({key:"cycle:"+String(x.label||"").slice(0,100),label:String(x.label||"").slice(0,100),symbol:String(x.icon||"✦").slice(0,4)}))}});
+    const fields=dayObservationFields(day,"day",null);if(!fields)return false;
+    const n=C.createNoteRecord({text,...fields,updatedAt:now,noteOriginV1:"cycle",noteContextV1:{version:1,kind:"cycle",day,lotus:{day:lotus.day,petals:lotus.petals,color:lotus.color},mood:[1,2,3,4,5].includes(mood)?mood:null,states,events:(Array.isArray(events)?events:[]).slice(0,100).map(x=>({key:"cycle:"+String(x.label||"").slice(0,100),label:String(x.label||"").slice(0,100),symbol:String(x.icon||"✦").slice(0,4)}))}});
     if([1,2,3,4,5].includes(mood)){n.noteMoodV1=mood;n.noteMoodAtV1=now;n.noteMoodOffsetV1=n.localOffsetMinutes}if(!C.storeNoteRecord(n))return false;C.save();if(C.whenSaved&&!await C.whenSaved()){d.notes=d.notes.filter(x=>x.id!==n.id);C.save();return false}C.recordEvent("note_create",{noteId:n.id,noteType:"text"},false);window.dispatchEvent(new Event("setka:v34-sync-request"));return true
   };
   C.showNotes=showNotes;
