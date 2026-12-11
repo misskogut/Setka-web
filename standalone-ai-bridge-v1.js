@@ -437,15 +437,21 @@ function mountPending(parent,kind,{position="top",key="page-"+kind,refresh=null,
  root.refreshAIProjection=render;if(hydrated)render();else store.ready().then(render).catch(()=>{});if(seen)store.ready().then(()=>{if(root.isConnected)markKindSeen(kind)}).catch(()=>{});
 }
 function mountArticles(parent,{position="append"}={}){
- const {root,reused}=projection(parent,"today-articles",position);if(reused)return;
- const render=()=>{if(locked||!root.isConnected)return;let s;try{s=read()}catch{return}root.replaceChildren();root.hidden=!s.articles.length;if(root.hidden)return;
- root.append(node("h3","Наука о тебе"));const rows=s.articles.slice().sort((a,b)=>Number(a.read)-Number(b.read)||String(b.createdAt).localeCompare(String(a.createdAt)));
- for(const a of rows){const item=node("details",null,"st-ai-inline-article"),title=node("summary",a.title);if(!a.read)title.prepend(node("i",null,"st-ai-inline-dot"));item.append(title);caption(item,"Автор: "+a.author+" · "+String(a.createdAt||"").slice(0,10)+(a.synthetic?" · вымышленный тест":""));item.append(node("div",a.body,"st-ai-article"));
- if(a.research){const d=node("details",null,"st-ai-details");d.append(node("summary","Что исследовано"));caption(d,"Научные ракурсы: "+a.research.angles.join(", "));caption(d,a.research.summary);caption(d,"Новизна: "+a.research.novelty);for(const q of a.research.open_questions)caption(d,"Открытый вопрос: "+q);item.append(d)}
+ const existing=parent.querySelector(':scope > [data-ai-projection="today-articles"]');if(existing){existing.refreshAIProjection?.();return}
+ const {root,reused}=projection(parent,"today-articles",position);if(reused){root.refreshAIProjection?.();return}
+ function message(text,retry=false){root.hidden=false;root.replaceChildren(node("h3","Наука о тебе"));caption(root,text);if(retry)button(root,"Повторить загрузку",load)}
+ function load(){if(locked||!root.isConnected)return;message("Загружаем сохранённые статьи…");store.ready().then(()=>{hydrated=true;render()}).catch(()=>{if(root.isConnected&&!locked)message("Не удалось прочитать локальное хранилище статей. Данные не перезаписаны.",true)})}
+ const render=()=>{if(locked||!root.isConnected)return;let s;try{s=read()}catch{message("Не удалось прочитать локальное хранилище статей. Данные не перезаписаны.",true);return}
+ const expanded=new Set([...root.querySelectorAll("details[data-article-id][open]")].map(el=>el.dataset.articleId));
+ root.hidden=false;root.replaceChildren(node("h3","Наука о тебе"));
+ if(!s.articles.length){caption(root,"В этом профиле пока нет сохранённых статей.");return}
+ const rows=s.articles.slice().sort((a,b)=>Number(a.read)-Number(b.read)||String(b.createdAt).localeCompare(String(a.createdAt)));
+ for(const a of rows){const item=node("details",null,"st-ai-inline-article"),title=node("summary",a.title);item.dataset.articleId=String(a.id);item.open=expanded.has(String(a.id));if(!a.read)title.prepend(node("i",null,"st-ai-inline-dot"));item.append(title);caption(item,"Автор: "+a.author+" · "+String(a.createdAt||"").slice(0,10)+(a.synthetic?" · вымышленный тест":""));item.append(node("div",a.body,"st-ai-article"));
+ if(a.research){const d=node("details",null,"st-ai-details");d.append(node("summary","Что исследовано"));if(Array.isArray(a.research.angles))caption(d,"Научные ракурсы: "+a.research.angles.join(", "));if(a.research.summary)caption(d,a.research.summary);if(a.research.novelty)caption(d,"Новизна: "+a.research.novelty);for(const q of Array.isArray(a.research.open_questions)?a.research.open_questions:[])caption(d,"Открытый вопрос: "+q);item.append(d)}
  item.ontoggle=async()=>{if(!item.open||busy||locked||!title.querySelector(".st-ai-inline-dot"))return;busy=true;try{const v=read(),r=v.articles.find(x=>x.id===a.id);if(r&&!r.read){r.read=true;await write(v)}title.querySelector(".st-ai-inline-dot")?.remove()}catch{}finally{busy=false}};
- button(item,"Удалить статью",async()=>{if(busy||locked||!await C.inlineConfirm?.(item,{title:"Удалить статью?",body:"Исходные записи сохранятся.",accept:"Удалить"}))return;busy=true;try{const v=read();v.articles=v.articles.filter(x=>x.id!==a.id);if(v.researchV1)v.researchV1.memory=v.researchV1.memory.filter(m=>m.articleId!==a.id);await write(v);item.remove();root.hidden=!root.querySelector(".st-ai-inline-article")}finally{busy=false}});root.append(item)}
+ button(item,"Удалить статью",async()=>{if(busy||locked||!await C.inlineConfirm?.(item,{title:"Удалить статью?",body:"Исходные записи сохранятся.",accept:"Удалить"}))return;busy=true;try{const v=read();v.articles=v.articles.filter(x=>x.id!==a.id);if(v.researchV1)v.researchV1.memory=v.researchV1.memory.filter(m=>m.articleId!==a.id);await write(v);render()}finally{busy=false}});root.append(item)}
  };
- if(hydrated)render();else store.ready().then(render).catch(()=>{});
+ root.refreshAIProjection=()=>{if(hydrated)render();else load()};root.refreshAIProjection();
 }
 async function open(){
  const b=C.screen("Мой личный ИИ","","SETKA",()=>C.showMe());let s;
@@ -507,4 +513,5 @@ window.addEventListener("setka:local-reset-started",()=>{locked=true});window.ad
 window.addEventListener("setka:sheet-presentation",e=>{if(!e.detail?.open)return;for(const root of document.querySelectorAll("#stBody [data-ai-projection]"))root.refreshAIProjection?.();refreshDots();const k={notes:"note",events:"event",symptoms:"state"}[e.detail.page];if(k)void markKindSeen(k)});
 store.ready().then(()=>{hydrated=true;refreshDots()}).catch(()=>{});
 window.SetkaAIBridgeV1={open,mountEntry:entry,count,mountPending,mountArticles,markLink,refreshDots};
+const activeToday=document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)");if(activeToday)mountArticles(activeToday);
 })();
