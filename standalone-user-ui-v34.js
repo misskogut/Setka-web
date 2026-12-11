@@ -2377,7 +2377,7 @@
     const api=window.SETKA_ALMA_CYCLE_LINK_V1;if(!api||row?.noteContextV1?.kind==="cycle")return null;
     const stored=row?.cycleContextV1||row?.payload?.cycleContextV1||row?.event?.payload?.cycleContextV1;
     if(api.status?.().sharing===true&&validCycleLotus(stored))return {context:stored,estimated:false};
-    const day=row?.observationDayV1||row?.payload?.day||row?.day||observationDayOf(row);
+    const day=row?.observationDayV1||row?.payload?.day||row?.day||(Number.isFinite(Date.parse(row?.observedAt||row?.wallAt))?localDay(row.observedAt||row.wallAt,row.localOffsetMinutes??row.payload?.localOffsetMinutes):null);
     const local=api.previewLotus?.(day);return validCycleLotus(local)?{context:local,estimated:true}:null;
   }
   function miniLotusSvg(lotus){
@@ -2391,6 +2391,7 @@
     badge.title="День цикла "+lotus.day+" · "+context.day+(estimated?" · расчёт по календарю":"");badge.setAttribute("aria-label",badge.title);
     badge.innerHTML=miniLotusSvg(lotus);const digit=document.createElement("b");digit.textContent=String(lotus.day);badge.append(digit);parent.append(badge);
   }
+  C.renderCycleBadge=renderNoteLotusBadge;
   function renderNoteVisual(card,n,{compact=false}={}){
     const replay=window.__SETKA_NOTE_REPLAY_V34__?.replayOf(n);
     const ctxVisual=renderStoredNoteContext(card,n);
@@ -2808,7 +2809,7 @@
     if(!window.SETKA_ALMA_CYCLE_LINK_V1?.status?.().sharing)return false;
     text=String(text||"").trim().slice(0,5000);if(!text||!/^\d{4}-\d{2}-\d{2}$/.test(day)||![1,3,5,7].includes(lotus?.petals)||!["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(lotus.color)||!Number.isInteger(lotus.day)||lotus.day<1||lotus.day>400)return false;
     const d=C.getData(),now=new Date().toISOString(),r=dayRows(d).get(day),states=[...activeDayStates(r)].filter(([,x])=>x.selected).map(([id,x])=>({id,name:(d.symptoms||[]).find(s=>s.id===id)?.name||x.label||"Состояние",intensity:x.intensity??null}));
-    const fields=dayObservationFields(day,"day",null);if(!fields)return false;
+    const fields=dayObservationFields(day,day===dayKey(new Date())?"moment":"day",null);if(!fields)return false;
     const n=C.createNoteRecord({text,...fields,updatedAt:now,noteOriginV1:"cycle",noteContextV1:{version:1,kind:"cycle",day,lotus:{day:lotus.day,petals:lotus.petals,color:lotus.color},mood:[1,2,3,4,5].includes(mood)?mood:null,states,events:(Array.isArray(events)?events:[]).slice(0,100).map(x=>({key:"cycle:"+String(x.label||"").slice(0,100),label:String(x.label||"").slice(0,100),symbol:String(x.icon||"✦").slice(0,4)}))}});
     if([1,2,3,4,5].includes(mood)){n.noteMoodV1=mood;n.noteMoodAtV1=n.observedAt;n.noteMoodOffsetV1=n.localOffsetMinutes}if(!C.storeNoteRecord(n))return false;C.save();if(C.whenSaved&&!await C.whenSaved()){d.notes=d.notes.filter(x=>x.id!==n.id);C.save();return false}C.recordEvent("note_create",{noteId:n.id,noteType:"text"},false);window.dispatchEvent(new Event("setka:v34-sync-request"));return true
   };
