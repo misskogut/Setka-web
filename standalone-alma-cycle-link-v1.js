@@ -71,13 +71,17 @@
   if(frame){frame.addEventListener("load",()=>{frameReady=true});if(frame.contentDocument?.readyState==="complete")frameReady=true}
   if(back&&typeof MutationObserver==="function")new MutationObserver(()=>{if(back.hidden)try{flush(true)}catch(e){error=String(e?.message||e)}}).observe(back,{attributes:true,attributeFilter:["hidden"]});
  }
- function noteLotus(at,offset){
-   const current=latest();if(locked||current.consent?.accepted!==true)return null;
-   const t=Date.parse(at);if(!Number.isFinite(t)||!Number.isFinite(offset))return null;
-   const day=new Date(t+offset*60000).toISOString().slice(0,10);
-   return K.lotusForDate(current.slots.snapshot?.value,day);
+ // Local display is independent of research consent. Only shared records capture a snapshot.
+ function previewLotus(day){
+   if(locked)return null;
+   return K.lotusForDate(latest().slots.snapshot?.value,day);
  }
- window.SETKA_ALMA_CYCLE_LINK_V1=Object.freeze({owner,getItem,setItem,receive,setSharing,noteLotus,saveNote:async v=>{if(locked||latest().consent?.accepted!==true||latest().slots.snapshot?.value?.configured!==true)return false;return !!await C.saveCycleNote?.(v)},legacyAvailable,importLegacy,guestAvailable,importGuest,backup,importBackup,
+ function noteLotus(at,offset,day=null){
+   if(locked||latest().consent?.accepted!==true)return null;
+   const t=Date.parse(at);if(!day&&(!Number.isFinite(t)||!Number.isFinite(offset)))return null;
+   return previewLotus(day||new Date(t+offset*60000).toISOString().slice(0,10));
+ }
+ window.SETKA_ALMA_CYCLE_LINK_V1=Object.freeze({owner,getItem,setItem,receive,setSharing,noteLotus,previewLotus,saveNote:async v=>{if(locked||latest().consent?.accepted!==true||latest().slots.snapshot?.value?.configured!==true)return false;return !!await C.saveCycleNote?.(v)},legacyAvailable,importLegacy,guestAvailable,importGuest,backup,importBackup,
   status:()=>({owner,sharing:latest().consent?.accepted===true,consentAt:latest().consent?.at||null,pending:!!pending,error,legacyAvailable:legacyAvailable(),guestAvailable:guestAvailable()})});
  window.addEventListener("setka:account-switch-start",()=>{locked=true;pending=null});
  window.addEventListener("storage",e=>{if(e.key===storageKey&&!locked){const x=K.normalize(read(storageKey),owner);if(x)try{receive(x)}catch(err){error=String(err?.message||err)}}});
