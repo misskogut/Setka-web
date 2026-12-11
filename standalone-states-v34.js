@@ -284,7 +284,7 @@
     const b=C.screen("Состояния","","МОЁ ПРОСТРАНСТВО",C.showPatterns);
     const quick=document.createElement("div");quick.className="st-day-page st-states-quick";b.append(quick);
     const card=document.createElement("section");card.className="st-day-card st-day-state-card";quick.append(card);
-    const heading=document.createElement("h3");heading.textContent="Мои состояния";const plus=document.createElement("button");plus.type="button";plus.className="st-day-plus";plus.textContent="+";plus.setAttribute("aria-label","Управление состояниями");plus.setAttribute("aria-expanded","false");heading.append(plus);card.append(heading);
+    const heading=document.createElement("h3");heading.textContent="Мои состояния";const plus=document.createElement("button");plus.type="button";plus.className="st-day-plus st-dashboard-toggle";plus.innerHTML=C.dashboardActionIcon("plus");plus.setAttribute("aria-label","Управление состояниями");plus.setAttribute("aria-expanded","false");heading.append(plus);card.append(heading);
     const grid=document.createElement("div");grid.className="st-day-split-grid";card.append(grid);
     const manager=document.createElement("div");manager.hidden=true;card.append(manager);
     const context=document.createElement("div");context.className="st-state-quick-context";context.hidden=true;card.append(context);
@@ -314,12 +314,12 @@
     }
     function drawManager(){manager.replaceChildren();if(!managing)return;
       const h=document.createElement("b");h.textContent="Добавить на дашборд";manager.append(h);const choices=document.createElement("div");choices.className="st-day-quick";manager.append(choices);
-      const add=(label,fn)=>{const btn=document.createElement("button");btn.type="button";btn.className="st-day-chip";btn.textContent=label;btn.onclick=fn;choices.append(btn)};
-      for(const s of activeStates().filter(x=>x.dashboardHiddenV1))add("+ "+s.name,()=>visibility(s,false));
-      for(const name of PRESETS.filter(name=>!activeStates().some(s=>s.name.toLowerCase()===name.toLowerCase())))add("+ "+name,()=>{if(addState(name)){drawGrid();drawManager();redrawHistory()}});
+      const add=(label,fn)=>{const btn=document.createElement("button");btn.type="button";btn.className="st-day-chip";C.dashboardActionLabel(btn,label);btn.onclick=fn;choices.append(btn)};
+      for(const s of activeStates().filter(x=>x.dashboardHiddenV1))add(s.name,()=>visibility(s,false));
+      for(const name of PRESETS.filter(name=>!activeStates().some(s=>s.name.toLowerCase()===name.toLowerCase())))add(name,()=>{if(addState(name)){drawGrid();drawManager();redrawHistory()}});
       const form=document.createElement("form");form.className="st-day-custom";const input=document.createElement("input");input.placeholder="Своё состояние";input.maxLength=80;input.required=true;const submit=document.createElement("button");submit.type="submit";submit.textContent="Добавить";form.append(input,submit);manager.append(form);form.onsubmit=e=>{e.preventDefault();const existing=activeStates().find(s=>s.name.toLowerCase()===input.value.trim().toLowerCase());if(existing)visibility(existing,false);else if(addState(input.value)){drawGrid();drawManager();redrawHistory()}}
     }
-    plus.onclick=()=>{if(busy||receipt)return;managing=!managing;openId=null;plus.textContent=managing?"−":"+";plus.setAttribute("aria-expanded",String(managing));manager.hidden=!managing;card.classList.toggle("st-day-dashboard-editing",managing);context.hidden=managing||!picked.size;drawGrid();drawManager()};
+    plus.onclick=()=>{if(busy||receipt)return;managing=!managing;openId=null;plus.innerHTML=C.dashboardActionIcon(managing?"minus":"plus");plus.setAttribute("aria-expanded",String(managing));manager.hidden=!managing;card.classList.toggle("st-day-dashboard-editing",managing);context.hidden=managing||!picked.size;drawGrid();drawManager()};
     drawGrid();window.SetkaAIBridgeV1?.mountPending(b,"mood",{key:"page-mood",seen:true,position:"append"});window.SetkaAIBridgeV1?.mountPending(b,"state",{refresh:()=>{drawGrid();redrawHistory()},seen:true,position:"append"});b.append(history);redrawHistory();renderCloudStatus(b);
     b.refreshStateHistory=()=>{drawGrid();redrawHistory()};b.refreshQuickStateGrid=()=>drawGrid();b.refreshStateScreen=()=>{if(!picked.size&&!managing&&!openId){drawGrid();redrawHistory()}};
   }
