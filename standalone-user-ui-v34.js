@@ -410,11 +410,11 @@
     .st-note-context .st34-note-preview-label,.st-note-context .st34-note-open-mark{display:none}
     .st-note-context .st34-note-state-picker{margin:0}
     .st-note-context-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-    #st34Layer .st-note-lotus-mini{display:inline-flex;align-items:center;justify-content:center;gap:2px;flex:none;width:auto;height:23px;min-width:0;min-height:0;padding:0;border:0;background:transparent;color:var(--lotus-color);vertical-align:middle;line-height:1;white-space:nowrap}
-    #st34Layer .st-note-lotus-mini svg{display:block;width:23px;height:21px;flex:none}
-    #st34Layer .st-note-lotus-mini b{font-size:11px;font-weight:550;font-variant-numeric:tabular-nums;color:var(--lotus-color)}
-    #st34Layer .st-day-note-saved .st-note-lotus-mini{margin-left:6px}
-    #st34Layer .st-journal-entry .st-note-lotus-mini{margin-left:5px}
+    #st34Layer .st-note-lotus-mini{display:inline-grid;place-items:center;flex:none;width:43px;height:43px;padding:0;border:0;border-radius:0;background:transparent;color:var(--lotus-color);vertical-align:middle;line-height:1}
+    #st34Layer .st-note-lotus-mini svg{display:block;width:100%;height:100%;overflow:visible}
+    #st34Layer .st-note-lotus-mini svg text{font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
+    #st34Layer .st-note-mark-groups{align-items:center}
+    #st34Layer .st-journal-entry .st-note-lotus-mini{width:30px;height:30px}
     #st34Layer .st-note-visual-slot>.st-note-visual.lotus{width:min(100%,210px);max-width:210px;aspect-ratio:380/230;background:transparent;border:0;border-radius:0}
     #st34Layer .st-archive-note-footer .st-note-visual-slot>.st-note-visual.lotus{width:min(100%,var(--note-visual-size));max-width:var(--note-visual-size)}
     #st34Layer .st-note-visual-slot>.st-note-visual.lotus svg{width:100%;height:100%}
@@ -643,9 +643,8 @@
     #st34Layer .st-notes-list[data-columns="4"] .st-archive-note-tile{--archive-mark-size:20px;--archive-state-icon:9px;--archive-event-icon:9.3px;--archive-event-radius:5.6px}
     .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-mark small{font-size:7px;line-height:7px}
     #st34Layer .st-event-input-card>.st-primary[hidden],#st34Layer .st-states-quick .st-day-state-card>.st-primary[hidden]{display:none!important}
-    #st34Layer .st-archive-note-tile .st-note-lotus-mini{height:19px}
-    #st34Layer .st-archive-note-tile .st-note-lotus-mini svg{width:19px;height:18px}
-    #st34Layer .st-archive-note-tile .st-note-lotus-mini b{font-size:10px}
+    #st34Layer .st-archive-note-tile .st-note-lotus-mini{width:32px;height:32px}
+    #st34Layer .st-notes-list[data-columns="4"] .st-archive-note-tile .st-note-lotus-mini{width:28px;height:28px}
     /* Identical circular viewport for every saved visual, without stretching the original content. */
     #st34Layer .st-note-visual-slot{--note-visual-size:120px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;min-width:0;margin-top:8px}
     #st34Layer .st-archive-note-footer .st-note-visual-slot{--note-visual-size:76px;margin-top:0}
@@ -723,7 +722,7 @@
     applyObservationCardTheme(card,mood,color);
     const header=document.createElement("div");header.className="st34-note-header";card.append(header);
     if(mood!=null){const face=document.createElement("span");face.className="st-note-mood st-note-header-mood";contextMoodArt(face,mood,true);header.append(face)}
-    const time=document.createElement("time");time.className="st34-note-date";time.dateTime=dateOnly&&day?day:at||"";time.textContent=dateOnly&&day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}):dt(at);header.append(time);if(cycleRecord)renderNoteLotusBadge(header,cycleRecord,card);
+    const time=document.createElement("time");time.className="st34-note-date";time.dateTime=dateOnly&&day?day:at||"";time.textContent=dateOnly&&day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}):dt(at);header.append(time);
     if(ai?.kind==="personal_ai")header.append(aiNoteBadge(ai.author));
     const actions=historyActions(header,kind==="event"?"событие":"отметку состояния");
     const content=document.createElement("div");content.className="st-observation-history-content";card.append(content);
@@ -731,11 +730,11 @@
     const symbol=document.createElement("span");symbol.className="st-note-mark"+(kind==="event"?" event":"");symbol.innerHTML=dayIcon(path);main.append(symbol);
     const name=document.createElement("b");name.textContent=title;main.append(name);
     if(kind==="state"){const value=document.createElement("span");value.className="st-observation-history-score";value.textContent=Number.isInteger(intensity)?intensity+"/10":"Без оценки";main.append(value)}
-    content.append(main);parent.append(card);return {card,content,main,...actions}
+    content.append(main);parent.append(card);return {card,content,main,cycleRecord,...actions}
   }
-  function historyContext(content,{notes=[],states=[],events=[]}={}){
+  function historyContext(content,{notes=[],states=[],events=[],cycleRecord=null}={}){
     for(const n of notes){if(!n?.text)continue;const text=document.createElement("p");text.className="st34-note-text";text.textContent=n.text;content.append(text)}
-    renderContextMarks(content,{states,events})
+    renderContextMarks(content,{states,events,cycleRecord})
   }
   function historyEditor(frame,build){
     frame.pencil.onclick=()=>{if(frame.card.querySelector(".st-observation-history-edit"))return;const form=document.createElement("form");form.className="st-observation-history-edit";frame.content.hidden=true;frame.controls.hidden=true;frame.card.append(form);
@@ -778,7 +777,7 @@
   function renderEventHistoryCard(parent,e,refresh){
     const info=eventDisplay(e.key,e.label),ctx=eventContext(e);
     const frame=historyFrame(parent,{kind:"event",at:e.observedAt,day:observationDayOf(e),dateOnly:scopeOf(e)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.displayMood,color:ctx.color,ai:ctx.ai,title:info.label,path:info.path,cycleRecord:e});
-    historyContext(frame.content,ctx);
+    historyContext(frame.content,{...ctx,cycleRecord:frame.cycleRecord});
     const primary=e.source==="event"||e.source==="day";
     if(!primary&&isLockedNote(ctx.owner)){frame.pencil.hidden=frame.trash.hidden=true;return frame.card}
     historyDelete(frame,"событие",()=>primary?writePrimaryEvent(e,{selected:false}):updateEventLink(e,null),refresh);
@@ -805,7 +804,7 @@
   C.stateHistoryMood=x=>x?stateHistoryContext(x).displayMood:null;
   function renderStateHistoryCard(parent,x,s,refresh){
     const ctx=stateHistoryContext(x),frame=historyFrame(parent,{kind:"state",at:x.observedAt,day:observationDayOf(x),dateOnly:scopeOf(x)==="day"||ctx.ai?.timePrecision==="date",mood:ctx.displayMood,color:ctx.color,ai:ctx.ai,title:s.name,path:C.personalStateArt?.(s.name)?.[1]||"M3 12h4l3-6 4 12 3-6h4",intensity:x.intensity,cycleRecord:x});
-    historyContext(frame.content,ctx);
+    historyContext(frame.content,{...ctx,cycleRecord:frame.cycleRecord});
     const editable=!["pre","post"].includes(x.phase)&&!ctx.notes.some(isLockedNote);
     frame.pencil.hidden=frame.trash.hidden=!editable;
     if(!editable)return frame.card;
@@ -891,7 +890,6 @@
       C.recordEvent("note_edit",{noteId:x.id,noteMood:value},false);window.dispatchEvent(new Event("setka:v34-sync-request"));refreshMood();card.updateNoteEditorMood?.();return true
     });
     // Saved mood is a display badge; context editing is available only via the pencil.
-    renderNoteLotusBadge(header,n,card);
     const markArea=document.createElement("div");card.append(markArea);
     const redrawMarks=()=>{markArea.replaceChildren();renderNoteMarks(markArea,row())};
     redrawMarks();
@@ -1466,7 +1464,7 @@
   function renderJournalRow(parent,x,onDelete){
     const row=document.createElement(x.fn?"button":"div");row.className="st-day-entry st-journal-entry";row.style.setProperty("--observation-accent",x.color||"#aaa");
     row.innerHTML='<time>'+esc(x.timeScopeV1==="day"?(x.aiDateOnly?"Без времени":"За день"):new Date(x.at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}))+'</time><span class="st-journal-icon">'+dayIcon(journalArt[x.kind]||journalArt.note)+'</span><div><b>'+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></div>';
-    if(x.cycleRecord)renderNoteLotusBadge(row.firstElementChild,x.cycleRecord,row);
+    if(x.cycleRecord)renderContextMarks(row.lastElementChild,{cycleRecord:x.cycleRecord});
     if(x.aiAuthor)row.lastElementChild.append(aiNoteBadge(x.aiAuthor));if(x.fn){row.type="button";row.onclick=x.fn}
     if(x.kind==="note"&&x.noteText){
       const body=row.lastElementChild;body.querySelector("span")?.remove();const content=document.createElement("p");content.className="st-journal-note-text";content.style.margin="3px 0 0";content.textContent=x.noteText;body.append(content);
@@ -2360,16 +2358,15 @@
     return {states:[...states.values()],events:[...linked.values()]}
   }
   C.getNoteContextMarks=n=>noteMarks(n);
-  function renderNoteMarks(parent,n){return renderContextMarks(parent,noteMarks(n))}
-  function renderContextMarks(parent,{states=[],events=[]}){
-    if(!states.length&&!events.length)return;
+  function renderNoteMarks(parent,n){return renderContextMarks(parent,{...noteMarks(n),cycleRecord:n})}
+  function renderContextMarks(parent,{states=[],events=[],cycleRecord=null}){
     const groups=document.createElement("div");groups.className="st-note-mark-groups";const description=document.createElement("div");description.className="st-note-mark-description";description.hidden=true;description.setAttribute("role","status");
     function group(values,event){if(!values.length)return;const g=document.createElement("div");g.className="st-note-mark-group";groups.append(g);
       for(const x of values){const name=String(event?eventDisplay(x.key,x.label).label||"Событие":x.name),path=event?eventDisplay(x.key,x.label).path:(C.personalStateArt?.(name)?.[1]||"M3 12h4l3-6 4 12 3-6h4"),rated=!event&&Number.isInteger(x.intensity)&&x.intensity>=0&&x.intensity<=10;
         const btn=document.createElement("button");btn.type="button";btn.className="st-note-mark"+(event?" event":"");btn.setAttribute("aria-expanded","false");const label=name+(rated?" · "+x.intensity+"/10":"");btn.setAttribute("aria-label",label);if(event&&x.symbol){const symbol=document.createElement("span");symbol.textContent=String(x.symbol).slice(0,4);symbol.style.fontSize="20px";btn.append(symbol)}else btn.innerHTML=dayIcon(path);if(rated){const val=document.createElement("small");val.textContent=String(x.intensity);btn.append(val)}btn.onclick=()=>{const open=btn.getAttribute("aria-expanded")!=="true";for(const b of groups.querySelectorAll("button"))b.setAttribute("aria-expanded","false");btn.setAttribute("aria-expanded",String(open));description.hidden=!open;description.textContent=open?label:""};g.append(btn)
       }
     }
-    group(states,false);group(events,true);parent.append(groups,description);
+    group(states,false);group(events,true);if(cycleRecord)renderNoteLotusBadge(groups,cycleRecord,parent);if(groups.childElementCount)parent.append(groups,description);
   }
   function lotusSvg(lotus){const count=[1,3,5,7].includes(lotus.petals)?lotus.petals:1,color=["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(lotus.color)?lotus.color:"#eee",angles=count===1?[0]:count===3?[-27,27,0]:count===5?[-52,52,-27,27,0]:[-76,76,-52,52,-27,27,0];const petal="M190 27 C159 64 141 103 142 138 C143 172 166 200 190 200 C214 200 237 172 238 138 C239 103 221 64 190 27Z";return '<svg viewBox="0 0 380 230">'+angles.map(angle=>'<path d="'+petal+'" transform="rotate('+angle+' 190 200)" fill="#030107" stroke="'+color+'" stroke-width="1.65"/>').join("")+'<text x="190" y="130" text-anchor="middle" fill="#fff" font-size="37">'+esc(String(lotus.day||""))+'</text></svg>';}
   function validCycleLotus(ctx){const l=ctx?.lotus;return !!(l&&[1,3,5,7].includes(l.petals)&&["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(l.color)&&Number.isInteger(l.day)&&l.day>=1&&l.day<=400)}
@@ -2380,18 +2377,18 @@
     const day=row?.observationDayV1||row?.payload?.day||row?.day||(Number.isFinite(Date.parse(row?.observedAt||row?.wallAt))?localDay(row.observedAt||row.wallAt,row.localOffsetMinutes??row.payload?.localOffsetMinutes):null);
     const local=api.previewLotus?.(day);return validCycleLotus(local)?{context:local,estimated:true}:null;
   }
+  const miniLotusContours=Object.freeze({"1":"M0 0C-4.4 3.7 -7.2 7.4 -7.1 11.1C-7 14.8 -4.1 17.3 0 17.3C4.1 17.3 7 14.8 7.1 11.1C7.2 7.4 4.4 3.7 0 0Z","3":"M0 0C-1.246 1.487 -2.282 3.006 -3.069 4.519C-4.456 3.528 -6.069 2.645 -7.854 1.886C-8.936 6.590 -8.770 10.882 -7.092 13.955C-5.459 16.939 -2.138 18.390 0 17.3C2.138 18.390 5.459 16.939 7.092 13.955C8.770 10.882 8.936 6.590 7.854 1.886C6.069 2.645 4.456 3.528 3.069 4.519C2.282 3.006 1.246 1.487 0 0Z","5":"M0 0C-1.246 1.487 -2.282 3.006 -3.069 4.519C-4.456 3.528 -6.069 2.645 -7.854 1.886C-8.259 3.646 -8.489 5.349 -8.531 6.952C-10.112 6.686 -11.827 6.587 -13.633 6.649C-12.625 11.370 -10.660 15.189 -7.841 17.265C-5.100 19.280 -1.478 19.191 0 17.3C1.478 19.191 5.100 19.280 7.841 17.265C10.660 15.189 12.625 11.370 13.633 6.649C11.827 6.587 10.112 6.686 8.531 6.952C8.489 5.349 8.259 3.646 7.854 1.886C6.069 2.645 4.456 3.528 3.069 4.519C2.282 3.006 1.246 1.487 0 0Z","7":"M0 0C-1.246 1.487 -2.282 3.006 -3.069 4.519C-4.456 3.528 -6.069 2.645 -7.854 1.886C-8.259 3.646 -8.489 5.349 -8.531 6.952C-10.112 6.686 -11.827 6.587 -13.633 6.649C-13.270 8.350 -12.782 9.934 -12.176 11.362C-13.674 11.762 -15.222 12.353 -16.786 13.115C-13.946 17.018 -10.597 19.708 -7.177 20.458C-3.854 21.183 -0.581 19.629 0 17.3C0.581 19.629 3.854 21.183 7.177 20.458C10.597 19.708 13.946 17.018 16.786 13.115C15.222 12.353 13.674 11.762 12.176 11.362C12.782 9.934 13.270 8.350 13.633 6.649C11.827 6.587 10.112 6.686 8.531 6.952C8.489 5.349 8.259 3.646 7.854 1.886C6.069 2.645 4.456 3.528 3.069 4.519C2.282 3.006 1.246 1.487 0 0Z"});
   function miniLotusSvg(lotus){
-    const angles=lotus.petals===1?[0]:lotus.petals===3?[-27,27,0]:lotus.petals===5?[-52,52,-27,27,0]:[-76,76,-52,52,-27,27,0];
-    return '<svg viewBox="-4 0 36 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+angles.map(angle=>'<path d="M14 3C10.5 7 10 12 11 16C11.5 19 13 20 14 20C15 20 16.5 19 17 16C18 12 17.5 7 14 3Z" transform="rotate('+angle+' 14 20)"/>').join("")+'</svg>';
+    return '<svg viewBox="-18 -2 36 25" aria-hidden="true" fill="none"><path d="'+miniLotusContours[lotus.petals]+'" stroke="currentColor" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/><text x="0" y="13" text-anchor="middle" font-size="8.5" font-weight="450" fill="currentColor" stroke="none">'+String(lotus.day)+'</text></svg>';
   }
   function renderNoteLotusBadge(parent,n,card,{compact=false}={}){
     const found=cycleBadgeContext(n);if(!found)return;
     const {context,estimated}=found,lotus=context.lotus;
     const badge=document.createElement("span");badge.className="st-note-lotus-mini";badge.style.setProperty("--lotus-color",lotus.color);badge.setAttribute("role","img");
     badge.title="День цикла "+lotus.day+" · "+context.day+(estimated?" · расчёт по календарю":"");badge.setAttribute("aria-label",badge.title);
-    badge.innerHTML=miniLotusSvg(lotus);const digit=document.createElement("b");digit.textContent=String(lotus.day);badge.append(digit);parent.append(badge);
+    badge.innerHTML=miniLotusSvg(lotus);parent.append(badge);return badge;
   }
-  C.renderCycleBadge=renderNoteLotusBadge;
+  C.renderCycleBadge=(parent,record)=>renderContextMarks(parent,{cycleRecord:record});
   function renderNoteVisual(card,n,{compact=false}={}){
     const replay=window.__SETKA_NOTE_REPLAY_V34__?.replayOf(n);
     const ctxVisual=renderStoredNoteContext(card,n);
@@ -2456,7 +2453,7 @@
   function archiveNoteColor(n){const mood=archiveNoteMood(n);return mood==null?"#aaa":dayMoodColor(mood)}
   function renderArchiveNoteTile(parent,n){
     const card=document.createElement("article");card.className="st-archive-note-tile";card.dataset.noteId=String(n.id);const mood=archiveNoteMood(n);applyObservationCardTheme(card,mood);
-    const open=document.createElement("button");open.type="button";open.className="st-archive-open";open.setAttribute("aria-label","Открыть заметку: "+String(n.text||"").slice(0,100));const meta=document.createElement("div");meta.className="st-archive-note-meta";if(mood!==null){const face=document.createElement("span");face.className="st-note-mood";contextMoodArt(face,mood,false);meta.append(face)}const time=document.createElement("time"),day=archiveDate(n);time.textContent=day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}):"";meta.append(time);renderNoteLotusBadge(meta,n,card,{compact:true});const text=document.createElement("span");text.className="st-archive-note-excerpt";text.textContent=n.text||"";open.append(meta,text);open.onclick=()=>{if(notesHistoryBusy())return;archiveExpanded=String(n.id);refreshNotesFeed();document.querySelector("#stNotesFeed .st-archive-expanded")?.scrollIntoView({block:"nearest"})};card.append(open);
+    const open=document.createElement("button");open.type="button";open.className="st-archive-open";open.setAttribute("aria-label","Открыть заметку: "+String(n.text||"").slice(0,100));const meta=document.createElement("div");meta.className="st-archive-note-meta";if(mood!==null){const face=document.createElement("span");face.className="st-note-mood";contextMoodArt(face,mood,false);meta.append(face)}const time=document.createElement("time"),day=archiveDate(n);time.textContent=day?dayDate(day).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}):"";meta.append(time);const text=document.createElement("span");text.className="st-archive-note-excerpt";text.textContent=n.text||"";open.append(meta,text);open.onclick=()=>{if(notesHistoryBusy())return;archiveExpanded=String(n.id);refreshNotesFeed();document.querySelector("#stNotesFeed .st-archive-expanded")?.scrollIntoView({block:"nearest"})};card.append(open);
     const footer=document.createElement("div");footer.className="st-archive-note-footer";
     const marks=document.createElement("div");marks.className="st-archive-note-marks";renderNoteMarks(marks,n);if(marks.childElementCount)footer.append(marks);
     appendNoteVisual(footer,n,{compact:true});if(footer.childElementCount)card.append(footer);
@@ -2521,7 +2518,7 @@
     return form;
   }
   function dayNoteCard(n,row=dayRows(C.getData()).get(observationDayOf(n))){
-    const card=document.createElement("article");card.className="st-day-note-saved";card.dataset.noteId=String(n.id);card.style.setProperty("--observation-accent",observationColor(row,n,"note"));const time=document.createElement("time");time.dateTime=n.observedAt||"";const date=dayDate(observationDayOf(n));time.textContent=date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+(scopeOf(n)==="day"?(n.aiTimePrecisionV1==="date"?"Без времени":"За весь день"):new Date(n.observedAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}));const p=document.createElement("p");p.textContent=n.text||(n.noteType==="voice"?"Голосовая запись":"");card.append(time,p);renderNoteLotusBadge(time,n,card);if(n.aiOriginV1?.kind==="personal_ai")time.append(aiNoteBadge(n.aiOriginV1.author));
+    const card=document.createElement("article");card.className="st-day-note-saved";card.dataset.noteId=String(n.id);card.style.setProperty("--observation-accent",observationColor(row,n,"note"));const time=document.createElement("time");time.dateTime=n.observedAt||"";const date=dayDate(observationDayOf(n));time.textContent=date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" · "+(scopeOf(n)==="day"?(n.aiTimePrecisionV1==="date"?"Без времени":"За весь день"):new Date(n.observedAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}));const p=document.createElement("p");p.textContent=n.text||(n.noteType==="voice"?"Голосовая запись":"");card.append(time,p);renderNoteMarks(card,n);if(n.aiOriginV1?.kind==="personal_ai")time.append(aiNoteBadge(n.aiOriginV1.author));
     if(dayEditDate===observationDayOf(n)&&daySelected===dayEditDate){
       const edit=document.createElement("button");edit.type="button";edit.className="st-day-past-note-edit";edit.innerHTML=dayIcon("M4 20l4-.8L20 7l-4-4L4.8 15.8 4 20Z M13 6l5 5");edit.setAttribute("aria-label","Редактировать заметку");
       edit.onclick=()=>{const x=C.getData().notes.find(v=>String(v.id)===String(n.id));if(!x||x.publicPublished||["pending","published"].includes(x.publicModerationStatus)){C.inlineStatus(card,"Опубликованную заметку сначала нужно снять с публикации.","error");return}if(card.querySelector("textarea"))return;
