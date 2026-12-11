@@ -40,7 +40,7 @@
   const p=snapshot?.profile;
   if(snapshot?.configured!==true||!obj(p)||!date(day)||!date(p.lastPeriodStart))return null;
   const cycle=Number(p.cycleLength),period=Number(p.periodLength);
-  if(!Number.isInteger(cycle)||cycle<15||cycle>60||!Number.isInteger(period)||period<1||period>10||period>=cycle)return null;
+  if(!Number.isInteger(cycle)||cycle<15||cycle>60||!Number.isInteger(period)||period<1||period>15||period>=cycle)return null;
   const delta=Math.round((Date.parse(day)-Date.parse(p.lastPeriodStart))/86400000);
   const n=((delta%cycle)+cycle)%cycle+1,ov=Math.max(period+5,cycle-14);
   const phase=n<=period?"menstruation":n===ov?"ovulation":n>=ov-4&&n<ov?"fertile":n<ov-4?"follicular":"luteal";
