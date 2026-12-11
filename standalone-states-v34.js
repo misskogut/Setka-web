@@ -255,8 +255,8 @@
   function stateMini(pts){const p=pts.slice(-7).filter(x=>x.intensity!=null&&Number.isFinite(Number(x.intensity)));if(p.length<2)return "";return '<svg class="st34-state-mini" viewBox="0 0 44 24" aria-hidden="true"><polyline points="'+p.map((x,i)=>[2+i*40/(p.length-1),22-Math.min(10,Math.max(0,Number(x.intensity)))*2].join(",")).join(" ")+'" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
   function renderStateCard(parent,s,range){
     const pts=pointsFor(s,range),latestPoint=latestFor(s),latest=Number.isInteger(latestPoint?.intensity)?latestPoint.intensity:null,trend=trendObservation(pts),setka=setkaObservation(s,range);
-    const card=document.createElement("section");card.className="st34-state-card";card.dataset.aiStateId=String(s.id);const [accent,path]=stateArt(s.name);card.style.setProperty("--state-accent",latestPoint?accent:"#919191");
-    const head=document.createElement("div");head.className="st34-state-head";head.innerHTML=`<span class="st34-state-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></span><div><div class="st34-state-name">${esc(s.name)}</div><div class="st34-state-last">${latestPoint?esc(latestPoint.event?.payload?.aiTimePrecisionV1==="date"?latestPoint.observationDayV1:dt(latestPoint.observedAt)):"Пока нет отметок"}</div></div>${stateMini(pointsFor(s,0))}<div class="st34-state-now">${latest===null?"—":latest+"/10"}</div>`;card.appendChild(head);
+    const card=document.createElement("section");card.className="st34-state-card st-note-context";card.dataset.aiStateId=String(s.id);C.applyObservationCardTheme(card,C.stateHistoryMood(latestPoint));const [accent,path]=stateArt(s.name);card.style.setProperty("--state-accent",latestPoint?accent:"#919191");
+    const head=document.createElement("div");head.className="st34-state-head";head.innerHTML=`<span class="st34-state-ico st-note-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></span><div><div class="st34-state-name">${esc(s.name)}</div><div class="st34-state-last">${latestPoint?esc(latestPoint.event?.payload?.aiTimePrecisionV1==="date"?latestPoint.observationDayV1:dt(latestPoint.observedAt)):"Пока нет отметок"}</div></div>${stateMini(pointsFor(s,0))}<div class="st34-state-now">${latest===null?"—":latest+"/10"}</div>`;card.appendChild(head);
 
     const actions=document.createElement("div");actions.className="st34-state-actions";actions.innerHTML='<button type="button" class="st34-details-btn">История и статистика ›</button>';card.appendChild(actions);
     // All new marks are made in the shared quick-entry grid above.
@@ -299,7 +299,7 @@
     currentRange=range;expandedStateId=keepExpanded;C.setNav("symptoms");
     const b=C.screen("Состояния","","МОЁ ПРОСТРАНСТВО",C.showPatterns);
     const quick=document.createElement("div");quick.className="st-day-page st-states-quick";b.append(quick);
-    const card=document.createElement("section");card.className="st-day-card st-day-state-card";quick.append(card);
+    const card=document.createElement("section");card.className="st-day-card st-day-state-card st-observation-dashboard";quick.append(card);
     const heading=document.createElement("h3");heading.textContent="Мои состояния";const plus=document.createElement("button");plus.type="button";plus.className="st-day-plus st-dashboard-toggle";plus.innerHTML=C.dashboardActionIcon("plus");plus.setAttribute("aria-label","Управление состояниями");plus.setAttribute("aria-expanded","false");heading.append(plus);card.append(heading);
     const grid=document.createElement("div");grid.className="st-day-split-grid";card.append(grid);
     const manager=document.createElement("div");manager.hidden=true;card.append(manager);
@@ -309,7 +309,7 @@
     let openId=null,managing=false,busy=false,receipt=null,contextMood=null,contextEvents=[];const picked=new Map();
     const history=document.createElement("section");history.className="st-state-history-section";const archive=C.mountArchiveControls(history,"states","История и статистика",redrawHistory);const historyCards=document.createElement("div");history.append(historyCards);
     function redrawHistory(){historyCards.replaceChildren();const all=C.stateObservations(data()).slice().reverse(),rows=archive.render(all,C.archiveStateColor);if(C.archiveView("states").calendar){for(const x of rows){const s=data().symptoms.find(s=>s.id===x.symptomId)||{id:x.symptomId,name:x.label||"Состояние"};C.renderStateHistoryCard?.(historyCards,x,s,redrawHistory)}}else for(const s of activeStates())renderStateCard(historyCards,s,currentRange);if(!historyCards.children.length){const p=document.createElement("p");p.className="st34-state-empty";p.textContent=C.archiveView("states").calendar?"За этот день нет отметок состояний.":"Здесь появятся твои состояния и их история.";historyCards.append(p)}}
-    const moodControl=C.mountLinkedMoodPicker?.(tools,()=>contextMood,m=>{if(busy||receipt)return false;contextMood=m;return true});
+    const moodControl=C.mountLinkedMoodPicker?.(tools,()=>contextMood,m=>{if(busy||receipt)return false;contextMood=m;drawGrid();return true});
     const eventsControl=C.mountLinkedEventPicker?.(tools,()=>contextEvents,items=>{if(busy||receipt)return false;contextEvents=items;return true});
     const noteToggle=document.createElement("button");noteToggle.type="button";noteToggle.className="st34-note-state-add";noteToggle.setAttribute("aria-label","Добавить заметку");noteToggle.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8"/></svg>';tools.append(noteToggle);
     const noteField=document.createElement("textarea");noteField.className="st-textarea st-context-note-panel";noteField.placeholder="Что хочется записать?";noteField.maxLength=5000;noteField.hidden=true;tools.append(noteField);
@@ -321,10 +321,10 @@
     submit.onclick=async()=>{if(busy||!picked.size)return;busy=true;submit.disabled=true;try{if(!receipt)receipt=C.commitObservationDraft({trigger:"state",states:[...picked.values()],events:contextEvents,mood:contextMood,text:noteField.value});else C.save();if(!receipt)throw Error("Проверь выбранные состояния.");if(C.whenSaved&&!await C.whenSaved()){status.textContent="Запись в памяти. Повтори сохранение.";return}reset();redrawHistory()}catch(e){status.textContent=e.message||"Не удалось сохранить."}finally{busy=false;drawGrid()}};
     function visibility(s,hidden){s.dashboardHiddenV1=hidden;s.updatedAt=new Date(Math.max(Date.now(),(Date.parse(s.updatedAt)||0)+1)).toISOString();C.save();requestStateSync();drawGrid();drawManager()}
     function drawGrid(){
-      const view=C.getTodayStateView?.()||{stateMap:new Map(),periodStates:[],mood:null,colorOf:()=>"#999"};C.applyQuickStateTheme?.(quick,view.mood);
+      C.applyQuickStateTheme?.(quick,contextMood);
       const visible=activeStates().filter(x=>!x.dashboardHiddenV1);
       const selection=new Map([...picked].map(([id,x])=>[id,{selected:true,count:0,intensity:x.intensity}]));
-      C.mountQuickStateGrid?.(grid,{states:visible,stateMap:selection,periodStates:[],openId,managing,canWrite:!busy&&!receipt,draftMode:true,colorOf:view.colorOf,onOpen:id=>{openId=id;drawGrid()},onMark:mark,onHide:s=>visibility(s,true),onEdit:s=>openStateCategoryEditor(card,s,categorySaved)});
+      C.mountQuickStateGrid?.(grid,{states:visible,stateMap:selection,periodStates:[],openId,managing,canWrite:!busy&&!receipt,draftMode:true,onOpen:id=>{openId=id;drawGrid()},onMark:mark,onHide:s=>visibility(s,true),onEdit:s=>openStateCategoryEditor(card,s,categorySaved)});
       context.hidden=managing||!picked.size;submit.hidden=managing||!picked.size;submit.disabled=busy||!picked.size;submit.textContent=receipt?"Повторить сохранение":picked.size>1?"Добавить состояния":"Добавить состояние";noteField.disabled=busy||!!receipt;
       if(!visible.length){const p=document.createElement("p");p.className="st-day-small";p.textContent="Добавь состояния для быстрых отметок через «+».";grid.append(p)}
     }
