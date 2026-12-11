@@ -468,7 +468,29 @@
     .st-event-primary-choices .st-event-icon-choice,.st-event-icon-choice{min-height:65px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:7px 4px;font-size:12px;overflow-wrap:anywhere;white-space:normal}.st-event-icon-choice svg{width:22px;height:22px;flex:none}.st-event-icon-choice[aria-pressed=true]{background:#eee;color:#111;border-color:#eee}
     .st-event-primary-choices[hidden],.st-day-tags[hidden]{display:none!important}
     .st-event-catalog-manager{display:grid;gap:10px}.st-event-catalog-manager h4{font-size:13px;margin:6px 0;color:#aaa}.st-event-management-tile{position:relative;min-width:0}.st-event-tile-main{width:100%;min-height:78px;border:1px solid #35353a;background:#1b1b20;color:#eee;border-radius:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:13px 4px 5px;font-size:12px;overflow-wrap:anywhere}.st-event-tile-main svg{width:23px;height:23px}.st-event-tile-visibility{position:absolute;right:2px;top:2px;width:25px;height:25px;min-height:0!important;display:grid;place-items:center;border:1px solid #555;border-radius:50%;background:#252525;color:#eee;padding:0}
-    .st-event-category-form{display:grid;gap:10px}.st-event-icon-preview{display:grid;place-items:center;margin:auto;width:64px;height:64px;border-radius:17px;border:1px solid #444}.st-event-icon-preview svg{width:32px;height:32px}.st-entity-icon-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.st-entity-icon-grid button{aspect-ratio:1;min-width:0;min-height:34px;padding:4px;display:grid;place-items:center;background:#222228;color:#ddd;border:1px solid #37373a;border-radius:12px}.st-entity-icon-grid button[aria-pressed=true]{background:#eee;color:#111}.st-entity-icon-grid svg{width:23px;height:23px}.st-event-dashboard-check{display:flex;gap:8px;align-items:center;font-size:13px}.st-event-dashboard-check input{width:18px;height:18px;accent-color:white}.st-event-history-title{display:flex;align-items:center;gap:8px}.st-event-history-title svg{width:20px;height:20px}
+    .st-event-category-form{display:grid;gap:10px}
+    #st34Layer .st-state-dashboard-manager{box-sizing:border-box;margin-top:10px;padding:10px;border-radius:12px;background:#191919;display:grid;gap:8px}
+    #st34Layer .st-state-dashboard-manager[hidden]{display:none!important}
+    #st34Layer .st-state-dashboard-manager>b{font-size:13px;line-height:1.3;color:#eee;margin:0}
+    #st34Layer .st-state-dashboard-manager .st-day-quick{gap:6px}
+    #st34Layer .st-state-dashboard-manager .st-day-dashboard-done{margin-top:9px}
+    #st34Layer dialog.st-event-category-dialog{position:fixed;inset:0;margin:auto;width:min(calc(100% - 32px),380px);height:min(390px,calc(100dvh - 40px));max-width:none;max-height:none;box-sizing:border-box;border:1px solid #444;border-radius:22px;background:#0d0d0d;color:#eee;padding:14px;overflow:hidden;overscroll-behavior:contain}
+    #st34Layer dialog.st-event-category-dialog::backdrop{background:rgba(0,0,0,.76)}
+    #st34Layer dialog.st-event-category-dialog>.st-event-category-form{height:100%;min-height:0;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto auto;gap:8px;overflow:hidden}
+    #st34Layer .st-event-category-dialog h4{margin:0;font-size:14px;line-height:1.2;color:#eee}
+    #st34Layer .st-event-category-dialog .st-event-category-name{display:flex;align-items:center;gap:8px;min-width:0}
+    #st34Layer .st-event-category-dialog .st-event-icon-preview{margin:0;width:38px;height:38px;border-radius:10px;flex:0 0 38px}
+    #st34Layer .st-event-category-dialog .st-event-icon-preview svg{width:22px;height:22px}
+    #st34Layer .st-event-category-dialog .st-input{box-sizing:border-box;width:100%;min-width:0;height:36px;min-height:36px;margin:0;padding:6px 10px;border-radius:12px;font-size:16px}
+    #st34Layer .st-event-category-dialog .st-entity-icon-grid{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:34px;align-content:start;gap:5px;padding:1px 3px 2px 1px;scrollbar-width:thin;scrollbar-color:#666 transparent}
+    #st34Layer .st-event-category-dialog .st-entity-icon-grid button{height:34px;min-height:34px;aspect-ratio:auto;border-radius:9px;padding:3px}
+    #st34Layer .st-event-category-dialog .st-entity-icon-grid button svg{width:20px;height:20px}
+    #st34Layer .st-event-category-dialog .st-event-category-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+    #st34Layer .st-event-category-dialog .st-event-category-actions button{width:100%;height:40px;min-height:40px;margin:0;font-size:14px;padding:6px 8px}
+    #st34Layer .st-event-category-dialog .st-event-category-status{font-size:11px;line-height:1.2;color:#ff9b9b;max-height:30px;overflow:auto;margin:0}
+    #st34Layer .st-event-category-dialog .st-event-category-status:empty{height:0;min-height:0}
+    @media(max-height:420px){#st34Layer dialog.st-event-category-dialog{padding:10px;height:calc(100dvh - 20px)}#st34Layer dialog.st-event-category-dialog>.st-event-category-form{gap:5px}}
+    .st-event-icon-preview{display:grid;place-items:center;margin:auto;width:64px;height:64px;border-radius:17px;border:1px solid #444}.st-event-icon-preview svg{width:32px;height:32px}.st-entity-icon-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.st-entity-icon-grid button{aspect-ratio:1;min-width:0;min-height:34px;padding:4px;display:grid;place-items:center;background:#222228;color:#ddd;border:1px solid #37373a;border-radius:12px}.st-entity-icon-grid button[aria-pressed=true]{background:#eee;color:#111}.st-entity-icon-grid svg{width:23px;height:23px}.st-event-dashboard-check{display:flex;gap:8px;align-items:center;font-size:13px}.st-event-dashboard-check input{width:18px;height:18px;accent-color:white}.st-event-history-title{display:flex;align-items:center;gap:8px}.st-event-history-title svg{width:20px;height:20px}
 
     .st-observation-history-card .st-observation-history-primary{display:flex;gap:9px;align-items:center;min-width:0;margin:7px 0}
     .st-observation-history-primary .st-note-mark{flex:0 0 36px;width:36px;height:36px;cursor:default}.st-observation-history-primary b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;font-weight:600}
@@ -939,7 +961,7 @@
     const input=document.createElement("input");input.className="st-input";input.placeholder="Поиск значка";input.setAttribute("aria-label","Поиск значка");parent.append(input);
     const grid=document.createElement("div");grid.className="st-entity-icon-grid";parent.append(grid);
     function render(){grid.replaceChildren();const q=input.value.toLocaleLowerCase("ru-RU").trim();for(const [id,label,path] of ENTITY_ICONS.filter(x=>!q||(x[0]+" "+x[1]).toLocaleLowerCase("ru-RU").includes(q))){
-      const b=document.createElement("button");b.type="button";b.title=label;b.setAttribute("aria-label",label);b.setAttribute("aria-pressed",String(selected===id));b.innerHTML=dayIcon(path);b.onclick=()=>{selected=id;onChange(id);render()};grid.append(b)
+      const b=document.createElement("button");b.type="button";b.title=label;b.setAttribute("aria-label",label);b.setAttribute("aria-pressed",String(selected===id));b.innerHTML=dayIcon(path);b.onclick=()=>{selected=id;onChange(id);for(const option of grid.querySelectorAll("button"))option.setAttribute("aria-pressed",String(option===b))};grid.append(b)
     }}input.oninput=render;render();
   }
   C.mountEntityIconPicker=iconPicker;
@@ -965,18 +987,26 @@
       const create=document.createElement("button");create.type="button";create.className="st-secondary";dashboardActionLabel(create,"Создать событие");create.onclick=()=>openEditor(null);root.append(create);
     }
     function openEditor(row){
-      root.replaceChildren();const form=document.createElement("form");form.className="st-event-category-form";root.append(form);const h=document.createElement("h4");h.textContent=row?"Изменить событие":"Новое событие";form.append(h);
-      let iconId=row?.iconId||"plus";const preview=document.createElement("div");preview.className="st-event-icon-preview";preview.innerHTML=dayIcon(entityIconPath(iconId));form.append(preview);
-      const name=document.createElement("input");name.className="st-input";name.placeholder="Название события";name.setAttribute("aria-label","Название события");name.maxLength=80;name.required=true;name.value=row?.label||"";form.append(name);
+      if(root.querySelector(".st-event-category-dialog"))return;
+      const dialog=document.createElement("dialog");dialog.className="st-event-category-dialog";dialog.setAttribute("aria-label",row?"Изменить событие":"Новое событие");root.append(dialog);
+      const form=document.createElement("form");form.className="st-event-category-form";dialog.append(form);
+      const h=document.createElement("h4");h.textContent=row?"Изменить событие":"Новое событие";h.tabIndex=-1;h.autofocus=true;form.append(h);
+      let iconId=row?.iconId||"plus";const nameRow=document.createElement("div");nameRow.className="st-event-category-name";form.append(nameRow);
+      const preview=document.createElement("div");preview.className="st-event-icon-preview";preview.innerHTML=dayIcon(entityIconPath(iconId));nameRow.append(preview);
+      const name=document.createElement("input");name.className="st-input";name.placeholder="Название события";name.setAttribute("aria-label","Название события");name.maxLength=80;name.required=true;name.value=row?.label||"";nameRow.append(name);
       iconPicker(form,iconId,id=>{iconId=id;preview.innerHTML=dayIcon(entityIconPath(id))});
-      const check=document.createElement("label");check.className="st-event-dashboard-check";const cb=document.createElement("input");cb.type="checkbox";cb.checked=!row||!eventDashboardHidden(row);check.append(cb,document.createTextNode("Добавить на дашборд «Сегодня»"));if(row)form.append(check);
-      const actions=document.createElement("div");actions.className="st-row";const cancel=document.createElement("button");cancel.type="button";cancel.className="st-secondary";cancel.textContent="Отмена";cancel.onclick=draw;const save=document.createElement("button");save.type="submit";save.className="st-primary";save.textContent="Сохранить";actions.append(cancel,save);form.append(actions);
+      const status=document.createElement("div");status.className="st-event-category-status";status.setAttribute("role","status");form.append(status);
+      const actions=document.createElement("div");actions.className="st-event-category-actions";const cancel=document.createElement("button");cancel.type="button";cancel.className="st-secondary";cancel.textContent="Отмена";cancel.onclick=()=>dialog.close();const save=document.createElement("button");save.type="submit";save.className="st-primary";save.textContent="Сохранить";actions.append(cancel,save);form.append(actions);
+      const viewport=window.visualViewport;function fit(){if(!viewport)return;dialog.style.height=Math.min(390,Math.max(150,viewport.height-24))+"px";dialog.style.top=viewport.offsetTop+"px";dialog.style.bottom="auto";dialog.style.marginTop=Math.max(0,(viewport.height-dialog.offsetHeight)/2)+"px"}
+      function cleanup(){viewport?.removeEventListener("resize",fit);viewport?.removeEventListener("scroll",fit);observer.disconnect();dialog.remove()}
+      const observer=new MutationObserver(()=>{if(!dialog.isConnected){viewport?.removeEventListener("resize",fit);viewport?.removeEventListener("scroll",fit);observer.disconnect()}});observer.observe(document.getElementById("st34Layer"),{childList:true,subtree:true});
+      dialog.addEventListener("close",cleanup,{once:true});dialog.showModal();h.focus({preventScroll:true});fit();viewport?.addEventListener("resize",fit);viewport?.addEventListener("scroll",fit);
       form.onsubmit=e=>{e.preventDefault();try{
-        const restore=!row&&eventCategoryCreateTarget(eventCatalogRows(C.getData()),name.value);
+        const rows=eventCatalogRows(C.getData()),restore=!row&&eventCategoryCreateTarget(rows,name.value);
         if(restore)writeEventCategory(restore,{hidden:false,dashboardHidden:false});
-        else writeEventCategory(row||{key:C.id("daytag"),hidden:false},{label:name.value,iconId,hidden:false,dashboardHidden:row?!cb.checked:false});
-        draw();onChanged?.();if(restore)C.inlineStatus(root,"Существующее событие возвращено на дашборд.");
-      }catch(e){C.inlineStatus(form,e.message,"error")}};
+        else {const current=row?rows.find(x=>x.key===row.key)||row:null;writeEventCategory(current||{key:C.id("daytag"),hidden:false},{label:name.value,iconId,hidden:false,dashboardHidden:current?eventDashboardHidden(current):false})}
+        dialog.close();draw();onChanged?.();if(restore)C.inlineStatus(root,"Существующее событие возвращено на дашборд.");
+      }catch(e){status.textContent=e.message||"Не удалось сохранить событие."}};
     }
     draw();return {root,draw};
   }
@@ -1058,6 +1088,19 @@
   function dashboardActionBadge(kind){return '<span class="st-dashboard-action-badge">'+dashboardActionIcon(kind)+'</span>'}
   function dashboardActionLabel(button,label){button.classList.add("st-dashboard-action-label");button.innerHTML=dashboardActionIcon("plus");button.append(document.createTextNode(label));return button}
   C.dashboardActionIcon=dashboardActionIcon;C.dashboardActionLabel=dashboardActionLabel;
+  function renderStateDashboardManager(root,{states,presets,onRestore,onCreate,onDone}){
+    root.classList.add("st-day-inline","st-state-dashboard-manager");root.replaceChildren();
+    const title=document.createElement("b");title.textContent="Добавить на дашборд";root.append(title);
+    const choices=document.createElement("div");choices.className="st-day-quick";root.append(choices);
+    const add=(label,fn)=>{const btn=document.createElement("button");btn.type="button";btn.className="st-day-chip";dashboardActionLabel(btn,label);btn.onclick=fn;choices.append(btn)};
+    const byName=name=>states.find(x=>x.name.toLocaleLowerCase("ru-RU")===name.toLocaleLowerCase("ru-RU"));
+    const create=name=>{const existing=byName(name);if(existing){if(existing.dashboardHiddenV1)onRestore(existing);return}onCreate(name)};
+    for(const st of states.filter(x=>x.dashboardHiddenV1))add(st.name,()=>onRestore(st));
+    for(const name of presets)if(!byName(name))add(name,()=>create(name));
+    const form=document.createElement("form");form.className="st-day-custom";const input=document.createElement("input");input.maxLength=80;input.required=true;input.placeholder="Своё состояние";input.setAttribute("aria-label",input.placeholder);const submit=document.createElement("button");submit.type="submit";submit.textContent="Добавить";form.append(input,submit);form.onsubmit=e=>{e.preventDefault();const name=input.value.trim();if(name)create(name)};root.append(form);
+    const done=document.createElement("button");done.type="button";done.className="st-day-chip st-day-dashboard-done";done.textContent="Готово";done.onclick=onDone;root.append(done);
+  }
+  C.renderStateDashboardManager=renderStateDashboardManager;
   // A dot is one observation. No circle outline; after six, distribute
   // the actual number evenly and reduce dot size to keep separation.
   function stateOrbitGeometry(count){
@@ -2144,19 +2187,14 @@
     function setStateDashboardVisibility(st,hidden){st.dashboardHiddenV1=hidden;st.updatedAt=new Date(Math.max(Date.now(),(Date.parse(st.updatedAt)||0)+1)).toISOString();C.save();window.dispatchEvent(new Event("setka:v34-sync-request"));dayRefresh()}
     function plus(box,open,toggle,label){const btn=document.createElement("button");btn.type="button";btn.className="st-day-plus st-dashboard-toggle";btn.innerHTML=dashboardActionIcon(open?"minus":"plus");btn.setAttribute("aria-label",open?"Закрыть редактирование":label);btn.setAttribute("aria-expanded",String(open));box.classList.toggle("st-day-dashboard-editing",open);btn.onclick=toggle;box.querySelector("h3").append(btn)}
     function chip(parent,label,onClick,cls=""){const btn=document.createElement("button");btn.type="button";btn.className="st-day-chip "+cls;btn.textContent=label;btn.onclick=onClick;parent.append(btn);return btn}
-    function custom(parent,placeholder,fn){const form=document.createElement("form");form.className="st-day-custom";const input=document.createElement("input");input.maxLength=80;input.placeholder=placeholder;input.setAttribute("aria-label",placeholder);const btn=document.createElement("button");btn.textContent="Добавить";btn.type="submit";form.append(input,btn);form.onsubmit=e=>{e.preventDefault();const name=input.value.trim();if(name)fn(name)};parent.append(form)}
     if(canWrite&&isToday)plus(stateBox,dayStatePicker,()=>{dayStatePicker=!dayStatePicker;dayStateEdit=null;dayRefresh()},"Настроить состояния на дашборде");
     const stateGrid=document.createElement("div");stateGrid.className="st-day-split-grid";stateBox.append(stateGrid);
     async function writeState(st,selected,intensity){if(!canWrite||dayStatePicker)return;const scope=await askDayScope(r,b);if(!scope||daySelected!==moodDay||!stateBox.isConnected)return;alignWriteView(scope);dayRecord("day_state_v1",{symptomId:st.id,label:st.name,selected:true,intensity,action:"add",observation:true});dayStateEdit=null;dayRefresh()}
     mountQuickStateGrid(stateGrid,{states,stateMap,periodStates,canWrite,managing:dayStatePicker,openId:dayStateEdit,colorOf:x=>observationColor(r,x,"state"),onOpen:id=>{dayStateEdit=id;dayRefresh()},onMark:(st,intensity)=>writeState(st,true,intensity),onHide:st=>setStateDashboardVisibility(st,true)});
     if(canWrite&&!dayStatePicker){const latest=dayStateObservations(r).findLast(x=>x.event?.payload?.observation===true);if(latest){const bar=document.createElement("div");bar.className="st-day-state-undo";const label=document.createElement("span");label.textContent="Последняя отметка: "+(latest.label||"Состояние");const undo=chip(bar,"Отменить",async()=>{undo.disabled=true;const saved=await deleteJournalItem({kind:"state",id:latest.symptomId,eventId:latest.id,label:latest.label},stateBox,moodDay);if(saved&&daySelected===moodDay)dayRefresh();else undo.disabled=false});bar.prepend(label);stateBox.append(bar)}}
     if(canWrite&&dayStatePicker){
-      const picker=document.createElement("div");picker.className="st-day-inline";picker.innerHTML='<b>Добавить на дашборд</b><div class="st-day-quick"></div>';stateBox.append(picker);
-      const list=picker.querySelector(".st-day-quick"),allStates=(d.symptoms||[]).filter(x=>x.active!==false);
-      const add=name=>{const existing=allStates.find(x=>x.name.toLowerCase()===name.toLowerCase());if(existing){if(existing.dashboardHiddenV1)setStateDashboardVisibility(existing,false);return}if(C.addPersonalState?.(name))dayRefresh()};
-      for(const st of allStates.filter(x=>x.dashboardHiddenV1))dashboardActionLabel(chip(list,st.name,()=>setStateDashboardVisibility(st,false)),st.name);
-      for(const name of C.personalStatePresets||[])if(!allStates.some(x=>x.name.toLowerCase()===name.toLowerCase()))dashboardActionLabel(chip(list,name,()=>add(name)),name);
-      custom(picker,"Своё состояние",add);chip(picker,"Готово",()=>{dayStatePicker=false;dayRefresh()},"st-day-dashboard-done")
+      const picker=document.createElement("div");stateBox.append(picker);
+      renderStateDashboardManager(picker,{states:(d.symptoms||[]).filter(x=>x.active!==false),presets:C.personalStatePresets||[],onRestore:st=>setStateDashboardVisibility(st,false),onCreate:name=>{if(C.addPersonalState?.(name))dayRefresh()},onDone:()=>{dayStatePicker=false;dayRefresh()}});
     }
     if(!states.length&&!dayStatePicker){const p=document.createElement("p");p.className="st-day-small";p.textContent=isToday?"Добавь то, за чем хочется наблюдать.":"Состояния не отмечены.";stateBox.append(p)}
     const tagBox=daySection(b,isToday?"Что было сегодня?":daySelected>today?"События дня":"Что было в этот день?",'<div class="st-day-tags st-unified-event-grid"></div>'),tagGrid=tagBox.querySelector(".st-day-tags");
