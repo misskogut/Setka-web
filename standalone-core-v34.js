@@ -129,6 +129,7 @@ function filterDeletedNotes(notes,deleted){
   function recordEvent(type,payload={},sessionScoped=true,batched=false,deferred=false){
     if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__)return null;
     const now=Date.now(),sid=sessionScoped?activeSession?.id||null:null;
+    if(["day_mood_v1","day_state_v1","day_context_v1"].includes(type)&&payload.selected!==false&&!Object.prototype.hasOwnProperty.call(payload,"cycleContextV1")){const cycle=window.SETKA_ALMA_CYCLE_LINK_V1?.noteLotus?.(payload.observedAt||new Date(now).toISOString(),payload.localOffsetMinutes??localOffset(),payload.day);if(cycle)payload={...payload,cycleContextV1:cycle}}
     const e={id:id("evt"),type,wallAt:new Date(now).toISOString(),sessionId:sid,phase:currentPhase(),tMs:sid?Math.max(0,now-Date.parse(activeSession.startedAt)):null,payload};
     data.events.push(e);
     if(data.events.length>5000){const daily=x=>/^day_(mood|state|context)_/.test(x.type||"");let excess=data.events.length-5000;data.events=data.events.filter(x=>{if(excess>0&&!daily(x)){excess--;return false}return true})}
@@ -220,7 +221,7 @@ function filterDeletedNotes(notes,deleted){
   // Every entry point uses the same note record, ID and tombstone-aware store.
   function createNoteRecord(fields={}){
     const now=new Date().toISOString(),observedAt=fields.observedAt||now;
-    const offset=fields.localOffsetMinutes??localOffset(),cycle=globalThis.SETKA_ALMA_CYCLE_LINK_V1?.noteLotus?.(observedAt,offset);
+    const offset=fields.localOffsetMinutes??localOffset(),cycle=globalThis.SETKA_ALMA_CYCLE_LINK_V1?.noteLotus?.(observedAt,offset,fields.observationDayV1);
     return {id:id("note"),noteType:"text",text:"",observedAt,updatedAt:now,localOffsetMinutes:offset,...(cycle?{cycleContextV1:cycle}:{}),phase:"standalone",sessionId:null,sessionElapsedMs:null,requestKey:null,patternId:null,patternVersion:null,sourceType:"personal_note",sourceId:null,communityId:null,configHash:null,config:null,frame:null,state:null,...fields,observedAt}
   }
   function storeNoteRecord(n){
@@ -238,7 +239,8 @@ function filterDeletedNotes(notes,deleted){
     if(trigger==="event"&&!eventMap.size||trigger==="state"&&!stateMap.size||trigger==="squish"&&!eventMap.size&&!stateMap.size&&mood===null||!["event","state","squish"].includes(trigger)||!(mood===null||[1,2,3,4,5].includes(mood)))return null;
     text=String(text||"").trim().slice(0,5000);
     const now=new Date().toISOString(),offset=localOffset(),day=new Date(Date.parse(now)+offset*60000).toISOString().slice(0,10);
-    const checks=[...stateMap.values()].map(({def,intensity})=>({id:id("check"),symptomId:def.id,phase:"standalone",sessionId:trigger==="squish"?sessionId:null,intensity,observedAt:now,localOffsetMinutes:offset,updatedAt:now}));
+    const cycle=window.SETKA_ALMA_CYCLE_LINK_V1?.noteLotus?.(now,offset,day);
+    const checks=[...stateMap.values()].map(({def,intensity})=>({...(cycle?{cycleContextV1:cycle}:{}),id:id("check"),symptomId:def.id,phase:"standalone",sessionId:trigger==="squish"?sessionId:null,intensity,observedAt:now,localOffsetMinutes:offset,updatedAt:now}));
     const note=text?createNoteRecord({text,observedAt:now,localOffsetMinutes:offset,noteOriginV1:trigger,stateCheckinIds:checks.map(x=>x.id)}):null;
     const linked=[...eventMap.values()].map(x=>({...x,observedAt:now,localOffsetMinutes:offset})),records=[];
     if(linked.length){for(const [i,x] of linked.entries())records.push({key:x.key,label:x.label,occurrenceId:id("occurrence"),selected:true,day,observedAt:now,localOffsetMinutes:offset,mood:i===0?mood:null,noteId:note?.id||null,stateCheckinIds:checks.map(x=>x.id)})}
