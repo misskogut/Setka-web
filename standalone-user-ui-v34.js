@@ -2382,7 +2382,7 @@
   }
   function miniLotusSvg(lotus){
     const angles=lotus.petals===1?[0]:lotus.petals===3?[-27,27,0]:lotus.petals===5?[-52,52,-27,27,0]:[-76,76,-52,52,-27,27,0];
-    return '<svg viewBox="0 0 28 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">'+angles.map(angle=>'<path d="M14 3C10.5 7 10 12 11 16C11.5 19 13 20 14 20C15 20 16.5 19 17 16C18 12 17.5 7 14 3Z" transform="rotate('+angle+' 14 20)"/>').join("")+'</svg>';
+    return '<svg viewBox="-4 0 36 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+angles.map(angle=>'<path d="M14 3C10.5 7 10 12 11 16C11.5 19 13 20 14 20C15 20 16.5 19 17 16C18 12 17.5 7 14 3Z" transform="rotate('+angle+' 14 20)"/>').join("")+'</svg>';
   }
   function renderNoteLotusBadge(parent,n,card,{compact=false}={}){
     const found=cycleBadgeContext(n);if(!found)return;
@@ -2810,7 +2810,7 @@
     const d=C.getData(),now=new Date().toISOString(),r=dayRows(d).get(day),states=[...activeDayStates(r)].filter(([,x])=>x.selected).map(([id,x])=>({id,name:(d.symptoms||[]).find(s=>s.id===id)?.name||x.label||"Состояние",intensity:x.intensity??null}));
     const fields=dayObservationFields(day,"day",null);if(!fields)return false;
     const n=C.createNoteRecord({text,...fields,updatedAt:now,noteOriginV1:"cycle",noteContextV1:{version:1,kind:"cycle",day,lotus:{day:lotus.day,petals:lotus.petals,color:lotus.color},mood:[1,2,3,4,5].includes(mood)?mood:null,states,events:(Array.isArray(events)?events:[]).slice(0,100).map(x=>({key:"cycle:"+String(x.label||"").slice(0,100),label:String(x.label||"").slice(0,100),symbol:String(x.icon||"✦").slice(0,4)}))}});
-    if([1,2,3,4,5].includes(mood)){n.noteMoodV1=mood;n.noteMoodAtV1=now;n.noteMoodOffsetV1=n.localOffsetMinutes}if(!C.storeNoteRecord(n))return false;C.save();if(C.whenSaved&&!await C.whenSaved()){d.notes=d.notes.filter(x=>x.id!==n.id);C.save();return false}C.recordEvent("note_create",{noteId:n.id,noteType:"text"},false);window.dispatchEvent(new Event("setka:v34-sync-request"));return true
+    if([1,2,3,4,5].includes(mood)){n.noteMoodV1=mood;n.noteMoodAtV1=n.observedAt;n.noteMoodOffsetV1=n.localOffsetMinutes}if(!C.storeNoteRecord(n))return false;C.save();if(C.whenSaved&&!await C.whenSaved()){d.notes=d.notes.filter(x=>x.id!==n.id);C.save();return false}C.recordEvent("note_create",{noteId:n.id,noteType:"text"},false);window.dispatchEvent(new Event("setka:v34-sync-request"));return true
   };
   C.showNotes=showNotes;
   C.refreshNotesFeed=refreshNotesFeed;
