@@ -96,7 +96,7 @@
    return previewLotus(day||new Date(t+offset*60000).toISOString().slice(0,10));
  }
  window.SETKA_ALMA_CYCLE_LINK_V1=Object.freeze({owner,getItem,setItem,receive,setSharing,noteLotus,previewLotus,saveNote:async v=>{if(locked||latest().consent?.accepted!==true||latest().slots.snapshot?.value?.configured!==true)return false;return !!await C.saveCycleNote?.(v)},legacyAvailable,importLegacy,guestAvailable,importGuest,backup,importBackup,
-  status:()=>({owner,configured:!locked&&!!K.lotusForDate(scopedProfile(),new Date().toISOString().slice(0,10)),sharing:latest().consent?.accepted===true,consentAt:latest().consent?.at||null,pending:!!pending,error,legacyAvailable:legacyAvailable(),guestAvailable:guestAvailable()})});
+  status:()=>({owner,configured:!locked&&!!K.lotusForDate(scopedProfile(),new Date().toISOString().slice(0,10)),sharing:!locked&&latest().consent?.accepted===true,consentAt:latest().consent?.at||null,pending:!!pending,error,legacyAvailable:legacyAvailable(),guestAvailable:guestAvailable()})});
  window.addEventListener("setka:account-switch-start",()=>{locked=true;pending=null;notifyCycle()});
  window.addEventListener("storage",e=>{if(e.key===storageKey&&!locked){const x=K.normalize(read(storageKey),owner);if(x)try{receive(x)}catch(err){error=String(err?.message||err)}}});
  Promise.resolve(C.ready).then(()=>{if(!locked){receive(C.getData()?.settings?.[K.FIELD]);publish();notifyCycle()}}).catch(e=>{error=String(e?.message||e)});
