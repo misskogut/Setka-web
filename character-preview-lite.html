@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SETKA — 3D-персонажи</title>
+<style>body{background:#11141b;color:#f3f0eb;margin:0;font:15px system-ui}main{max-width:580px;margin:auto;padding:16px}h1{font-size:22px}nav{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}button{font:inherit;color:inherit;background:#242936;border:1px solid #5a6471;border-radius:12px;padding:10px 15px}button[aria-pressed=true]{background:#43515e;border-color:#bfd8d7}#stage{height:clamp(310px,58vh,520px);position:relative;border-radius:20px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#373e4c,#181c25 75%)}canvas{display:block;touch-action:none;width:100%;height:100%}#status{position:absolute;top:14px;left:14px;right:14px;font-size:13px;pointer-events:none;color:#d5d8e1}a{color:#b8d5d5}small{color:#a9b2c2;line-height:1.6}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
+<body><main><h1>SETKA · Персонажи</h1><nav id="select"><button data-person="0" aria-pressed="true">Мальчик</button><button data-person="1" aria-pressed="false">Девочка</button></nav><div id="stage"><div id="status">Подключение 3D…</div></div><nav id="controls"><button data-motion="Walk" aria-pressed="true">Ходьба</button><button data-motion="Idle" aria-pressed="false">Стоять</button><button id="rotate" aria-pressed="false">Вращать</button></nav><p><small>Вращайте пальцем, приближайте двумя пальцами. Тестовые модели Casual Man / Casual Woman — vinish.dev, CC BY 4.0. Загружается только выбранная модель. Это отдельный эксперимент, не модуль основного приложения.</small></p><p><a href="https://vinish.dev/free-3d-models/people">Исходный 3D-просмотр</a> · <a id="asset" href="https://models.vinish.dev/people/casual-man.glb">Файл GLB</a></p></main>
+<script>
+const statusEl=document.getElementById('status');
+const bootTimer=setTimeout(()=>{if(!window.viewerBooted)statusEl.textContent='3D-библиотека не загрузилась. Доступен исходный просмотр по ссылке ниже.'},9000);
+window.addEventListener('unhandledrejection',e=>{if(!window.viewerBooted)statusEl.textContent='Ошибка загрузки 3D. Доступен исходный просмотр.'});
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=id=>document.getElementById(id),stage=$('stage'),status=$('status');
+const urls=['https://models.vinish.dev/people/casual-man.glb','https://models.vinish.dev/people/casual-woman.glb'];
+try{
+const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25));stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(34,1,.03,30);camera.position.set(2.4,1.55,4.4);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.88,0);controls.enablePan=false;controls.minDistance=1.8;controls.maxDistance=7;controls.update();
+scene.add(new THREE.HemisphereLight(0xfff6e7,0x8d96b0,2));const key=new THREE.DirectionalLight(0xffead4,2);key.position.set(3,5,4);scene.add(key);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(.72,32),new THREE.MeshStandardMaterial({color:0x515968,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.015;scene.add(floor);
+const loader=new GLTFLoader();let current=null,mixer=null,clips=[],motion='Walk',pending=null,serial=0,raf=0,prev=0,visible=true,dead=false,abort=null;
+function dispose(g){if(!g)return;const textures=new Set(),materials=new Set(),geometries=new Set(),skeletons=new Set();g.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.skeleton)skeletons.add(o.skeleton);for(const m of [].concat(o.material||[])){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}});textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());skeletons.forEach(s=>s.dispose());}
+function clear(){if(current){mixer?.stopAllAction();mixer?.uncacheRoot(current);scene.remove(current);dispose(current);current=null;mixer=null;clips=[]}}
+function play(){if(!mixer)return;const c=clips.find(x=>x.name.toLowerCase().includes(motion.toLowerCase()));if(!c){status.textContent='Анимация '+motion+' отсутствует';return}mixer.stopAllAction();mixer.clipAction(c).reset().play()}
+async function select(i){const t=++serial;abort?.abort();clear();abort=new AbortController();const controller=abort;const timer=setTimeout(()=>controller.abort(),12000);$('asset').href=urls[i];document.querySelectorAll('[data-person]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.person===i)));status.textContent='Загрузка одной GLB-модели…';try{const res=await fetch(urls[i],{signal:controller.signal});if(!res.ok)throw Error('HTTP '+res.status);const data=await res.arrayBuffer();const g=await loader.parseAsync(data,new URL('.',urls[i]).href);if(dead||t!==serial){dispose(g.scene);return}current=g.scene;const bounds=new THREE.Box3().setFromObject(current),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());const k=1.72/size.y;current.scale.multiplyScalar(k);current.position.sub(new THREE.Vector3(center.x,bounds.min.y,center.z).multiplyScalar(k));scene.add(current);clips=g.animations;mixer=new THREE.AnimationMixer(current);status.textContent='3D · '+(i?'Девочка':'Мальчик');play()}catch(e){if(t===serial&&!dead)status.textContent='GLB не загрузился. Откройте исходный просмотр по ссылке ниже.'}finally{clearTimeout(timer)}}
+function fit(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+const ro=new ResizeObserver(fit);ro.observe(stage);fit();
+function frame(now){raf=0;if(dead||document.hidden||!visible)return;raf=requestAnimationFrame(frame);if(now-prev<32)return;const dt=prev?Math.min((now-prev)/1000,.065):0;prev=now;mixer?.update(dt);controls.update();renderer.render(scene,camera)}
+function sync(){if(dead||document.hidden||!visible){if(raf)cancelAnimationFrame(raf);raf=0;prev=0}else if(!raf)raf=requestAnimationFrame(frame)}
+const io=new IntersectionObserver(e=>{visible=e[0].isIntersecting;sync()});io.observe(stage);document.addEventListener('visibilitychange',sync);
+document.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>select(+b.dataset.person));document.querySelectorAll('[data-motion]').forEach(b=>b.onclick=()=>{motion=b.dataset.motion;document.querySelectorAll('[data-motion]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));play()});$('rotate').onclick=()=>{controls.autoRotate=!controls.autoRotate;$('rotate').setAttribute('aria-pressed',String(controls.autoRotate))};
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();dead=true;sync();status.textContent='Графический контекст потерян. Перезагрузите только эту страницу.'});
+window.addEventListener('pagehide',e=>{if(e.persisted)return;dead=true;sync();abort?.abort();clear();ro.disconnect();io.disconnect();controls.dispose();floor.geometry.dispose();floor.material.dispose();renderer.dispose()});
+window.viewerBooted=true;clearTimeout(bootTimer);select(0);sync();
+}catch(e){status.textContent='3D недоступно на устройстве. Откройте исходный просмотр.'}
+</script></body></html>
