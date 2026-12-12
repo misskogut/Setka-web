@@ -2798,6 +2798,14 @@
     action(b,"Очистить мою историю","Удалить данные этой копии с устройства",resetLocal);
   }
 
+  // Read-only day projection for the existing reverse card surfaces.
+  C.dayPanoramaDays=()=>{const d=C.getData(),out=new Map();for(const [day,row] of dayRows(d)){
+    const moods=visibleDayMoods(row).map(e=>e.payload.value);
+    const events=dayEventObservations(row).map(e=>({key:e.key,label:e.label||e.key}));
+    const states=dayStateObservations(row).map(e=>({name:d.symptoms?.find(x=>x.id===e.symptomId)?.name||e.label||"Состояние",intensity:Number.isInteger(e.intensity)?e.intensity:null}));
+    const notes=(row.notes||[]).length,pulse=Boolean(row.pulse),played=Boolean(row.played);
+    if(moods.length||events.length||states.length||notes||pulse||played)out.set(day,{moods,events,states,notes,pulse,played});
+  }return out};
   C.showToday=showToday;C.showAIToday=()=>{const now=new Date();daySelected=dayKey(now);dayMonth=new Date(now.getFullYear(),now.getMonth(),1);dayEditDate=null;dayPeriodView=null;showToday();return true};C.showDayJournal=showDayJournal;
   C.showMe=showMe;
   // An archive may finish loading after Notes is already open. Repaint that view without losing data.
