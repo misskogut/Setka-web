@@ -2807,16 +2807,20 @@
     if(moods.length||events.length||states.length||notes||pulse||played)out.set(day,{moods,events,states,notes,pulse,played});
   }return out};
   // Read-only details for the selected panorama day; never writes or copies records to storage.
-  C.dayPanoramaDetails=day=>{
-    const d=C.getData(),r=dayRows(d).get(day),out={mood:[],state:[],event:[],note:[],session:[],pulse:[]};if(!r)return out;
-    const time=(x,at=x.observedAt)=>{if(scopeOf(x)==="day")return "За день";const t=Date.parse(at),offset=x.localOffsetMinutes??x.payload?.localOffsetMinutes;if(!Number.isFinite(t))return "";return Number.isFinite(offset)?new Date(t+offset*60000).toISOString().slice(11,16):new Date(t).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})};
-    for(const e of visibleDayMoods(r))out.mood.push({title:DAY_MOOD_NAMES[e.payload.value-1],time:time(e,e.payload.observedAt||e.wallAt),color:dayMoodColor(e.payload.value)});
-    for(const x of dayStateObservations(r))out.state.push({title:d.symptoms?.find(y=>y.id===x.symptomId)?.name||x.label||"Состояние",detail:Number.isInteger(x.intensity)?x.intensity+"/10":"Без оценки",time:time(x)});
-    for(const x of dayEventObservations(r))out.event.push({key:String(x.key||x.label),title:x.label||x.key||"Событие",time:time(x)});
-    for(const x of r.notes||[])out.note.push({title:x.noteType==="voice"?"Голосовая заметка":"Заметка",detail:String(x.text||""),time:time(x)});
-    for(const x of journalItems(d,r))if(x.kind==="session"||x.kind==="pulse")out[x.kind].push({title:x.title,detail:x.sub,time:time(x,x.at)});
-    if(r.played&&!out.session.length)out.session.push({title:"Время со сквишами",detail:fmt(r.ms)});
-    if(r.pulse&&!out.pulse.length)out.pulse.push({title:"Подключение датчика",detail:"Нет сохранённых измерений за этот день"});
+  C.dayPanoramaDetails=(start,end=start)=>{
+    const d=C.getData(),out={mood:[],state:[],event:[],note:[],session:[],pulse:[]};
+    const time=(x,at=x.observedAt)=>{if(x.timeScopeV1==="day"||scopeOf(x)==="day")return "За день";const t=Date.parse(at),offset=x.localOffsetMinutes??x.payload?.localOffsetMinutes;if(!Number.isFinite(t))return "";return Number.isFinite(offset)?new Date(t+offset*60000).toISOString().slice(11,16):new Date(t).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})};
+    for(const [day,r] of [...dayRows(d).entries()].sort((a,b)=>a[0].localeCompare(b[0]))){
+      if(day<start||day>end)continue;
+      for(const e of visibleDayMoods(r))out.mood.push({title:DAY_MOOD_NAMES[e.payload.value-1],time:time(e,e.payload.observedAt||e.wallAt),color:dayMoodColor(e.payload.value),day});
+      for(const x of dayStateObservations(r))out.state.push({title:d.symptoms?.find(y=>y.id===x.symptomId)?.name||x.label||"Состояние",detail:Number.isInteger(x.intensity)?x.intensity+"/10":"Без оценки",time:time(x),day});
+      for(const x of dayEventObservations(r))out.event.push({key:String(x.key||x.label),title:x.label||x.key||"Событие",time:time(x),day});
+      for(const x of r.notes||[])out.note.push({title:x.noteType==="voice"?"Голосовая заметка":"Заметка",detail:String(x.text||""),time:time(x),day});
+      const sessionStart=out.session.length,pulseStart=out.pulse.length;
+      if(r.played||r.pulse)for(const x of journalItems(d,r))if(x.kind==="session"||x.kind==="pulse")out[x.kind].push({title:x.title,detail:x.sub,time:time(x,x.at),day});
+      if(r.played&&out.session.length===sessionStart)out.session.push({title:"Время со сквишами",detail:fmt(r.ms),day});
+      if(r.pulse&&out.pulse.length===pulseStart)out.pulse.push({title:"Подключение датчика",detail:"Нет сохранённых измерений за этот день",day});
+    }
     return out;
   };
   C.showToday=showToday;C.showAIToday=()=>{const now=new Date();daySelected=dayKey(now);dayMonth=new Date(now.getFullYear(),now.getMonth(),1);dayEditDate=null;dayPeriodView=null;showToday();return true};C.showDayJournal=showDayJournal;
