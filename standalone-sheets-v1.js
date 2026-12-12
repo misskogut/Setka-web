@@ -62,6 +62,7 @@
   // Presentation only. Static SVG, no canvas loop, network, or saved images.
   const panoramaStyle=document.createElement("style");
   panoramaStyle.textContent=".st-panorama{display:grid;gap:12px;margin:0 0 22px;color:#eee;min-width:0}.st-panorama h2{margin:0;font-size:20px}.st-panorama small{color:#aaa;font-size:12px}.st-panorama-nav{display:grid;grid-template-columns:25px repeat(7,minmax(0,1fr)) 25px;align-items:center;gap:3px;touch-action:pan-y}.st-panorama-nav button{border:0;background:transparent;color:#bbb;min-width:0;padding:5px 0;display:grid;justify-items:center;gap:4px;font-size:11px;cursor:pointer}.st-panorama-nav button:disabled{opacity:.25}.st-panorama-nav button b{width:29px;max-width:100%;height:29px;display:grid;place-items:center;border-radius:50%;font-size:13px;font-weight:500}.st-panorama-nav button[aria-pressed=true] b{border:1px solid #e6d8f7;background:#292332;color:#fff}.st-panorama-nav i{height:3px;width:3px;border-radius:50%;background:transparent}.st-panorama-nav .has-data i{background:#c8a8f5}.st-panorama-visual{border-radius:22px;overflow:hidden;position:relative;background:#292332;isolation:isolate}.st-panorama-visual svg{width:100%;height:auto;display:block}.st-panorama-caption{position:absolute;bottom:14px;left:16px;right:16px;color:#fff;font-size:15px;font-weight:600;text-shadow:0 1px 8px #171321}.st-panorama-tags{display:flex;gap:6px;flex-wrap:wrap}.st-panorama-tags span{border:1px solid #414047;padding:6px 9px;border-radius:20px;font-size:11px;color:#ddd}.st-panorama-tools{display:flex;justify-content:space-between;align-items:center;gap:8px}.st-panorama-tools button{background:transparent;color:#ccc;border:1px solid #444;border-radius:14px;padding:7px 12px;font-size:12px}.st-panorama-tools input{color:#ddd;background:#171717;border:1px solid #444;border-radius:10px;padding:5px;max-width:135px;color-scheme:dark}.st-section-reverse .st-panorama+details{margin-top:12px}.st-section-reverse .st-panorama+details summary{font-size:13px;color:#aaa;cursor:pointer;padding:10px 0}";
+  panoramaStyle.textContent+="body.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-header) > .st-today-panorama-reverse:not([hidden]){flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;display:block;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 18px 22px;box-sizing:border-box}.st-top.st-today-header .st-today-panorama-flip{width:29px;height:29px;margin-left:0;flex:0 0 29px}.st-today-panorama-flip svg{width:17px;height:17px}";
   document.head.append(panoramaStyle);
   const panoPalette={1:["#302940","#986d91"],2:["#526078","#dca29a"],3:["#8299a9","#eac5a3"],4:["#527f83","#c4d7b5"],5:["#6c5b9e","#f5bed3"]};
   const panoEmpty={moods:[],events:[],states:[],notes:0,pulse:false,played:false};
@@ -105,10 +106,9 @@
     if(data.pulse)svg+='<path d="M110 282h30l5 -7 5 14 7 -20 5 13h88" fill="none" stroke="#f1bac9" stroke-width="1.4" opacity=".72"/>';
     return svg+'<rect y="265" width="360" height="55" fill="url(#'+id+'g)"/></svg>';
   }
-  let panoramaDay=null;
-  function mountPanorama(parent){
+  function mountPanorama(parent,selectedDay){
     const root=document.createElement("section");root.className="st-panorama";parent.append(root);
-    let days=C.dayPanoramaDays?.()||new Map(),today=panoDate(new Date()),day=panoramaDay&&panoramaDay<=today?panoramaDay:today,demo=false;
+    let days=C.dayPanoramaDays?.()||new Map(),today=panoDate(new Date()),day=selectedDay&&selectedDay<=today?selectedDay:today,demo=false;
     const h=document.createElement("h2");h.textContent="Панорама дня";root.append(h);
     const dateText=document.createElement("small");root.append(dateText);
     const nav=document.createElement("div");nav.className="st-panorama-nav";nav.setAttribute("aria-label","Календарь панорамы");root.append(nav);
@@ -118,10 +118,10 @@
     const input=document.createElement("input");input.type="date";input.max=today;input.setAttribute("aria-label","Выбрать дату");tools.append(input);
     const test=document.createElement("button");test.type="button";tools.append(test);
     const help=document.createElement("small");help.textContent="Художественные символы отметок, не оценка дня и не реальные места.";root.append(help);
-    function select(k){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||k>today||!Number.isFinite(+new Date(k+"T12:00:00")))return;day=k;panoramaDay=k;demo=false;draw()}
+    function select(k){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||k>today||!Number.isFinite(+new Date(k+"T12:00:00")))return;day=k;demo=false;draw()}
     function button(label,action){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=action;return b}
     function draw(){
-      const data=demo?panoDemo:days.get(day)||panoEmpty;input.value=day;
+      if(!demo)days=C.dayPanoramaDays?.()||new Map();const data=demo?panoDemo:days.get(day)||panoEmpty;input.value=day;
       dateText.textContent=demo?"Демонстрация · вымышленные отметки":new Date(day+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});
       test.textContent=demo?"Мои отметки":"Пример";test.setAttribute("aria-pressed",String(demo));
       nav.replaceChildren();const prev=button("‹",()=>select(panoOffset(day,-1)));prev.setAttribute("aria-label","Предыдущий день");nav.append(prev);
@@ -140,35 +140,36 @@
     draw();
   }
 
-  const flipSections=new Set(["Заметки","Пульс","Состояния","События"]);
+  const flipSections=new Set(["Сегодня","Заметки","Пульс","Состояния","События"]);
   function mountFlip(screenTitle,front){
     if(!flipSections.has(screenTitle)||!front)return;
-    const header=wrap.querySelector(".st-top");if(!header)return;
-    const toggle=document.createElement("button");toggle.type="button";toggle.className="st-section-flip";toggle.setAttribute("aria-label","Перевернуть карточку: аналитика");toggle.setAttribute("aria-pressed","false");
+    const header=wrap.querySelector(".st-top");if(!header)return;const isToday=screenTitle==="Сегодня";
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="st-section-flip"+(isToday?" st-today-panorama-flip":"");toggle.setAttribute("aria-label",isToday?"Перевернуть карточку: панорама дня":"Перевернуть карточку: аналитика");if(isToday)toggle.title="Панорама дня";toggle.setAttribute("aria-pressed","false");
     toggle.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4m4 4-4 4M20 16H5l4-4m-4 4 4 4"/></svg>';
     header.append(toggle);
-    const reverse=document.createElement("section");reverse.className="st-section-reverse";reverse.hidden=true;front.after(reverse);
+    const reverse=document.createElement("section");reverse.className="st-section-reverse"+(isToday?" st-today-panorama-reverse":"");reverse.hidden=true;front.after(reverse);
     const copy=wrap.querySelector(".st-copy");let flipped=false,busy=false,scroll=0;
     function render(){
-      const d=C.getData(),O=window.SetkaObservationsV1;reverse.replaceChildren();mountPanorama(reverse);const stats=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Аналитика за всё время";stats.append(summary);reverse.append(stats);
-      const h=document.createElement("h2");h.textContent="Аналитика · "+screenTitle;stats.append(h);
-      const desc=document.createElement("p");desc.textContent="По сохранённым личным записям";desc.className="st-muted";stats.append(desc);
-      function line(label,value){const row=document.createElement("div");row.className="st-section-stat";const a=document.createElement("span"),b=document.createElement("b");a.textContent=label;b.textContent=String(value);row.append(a,b);stats.append(row)}
+      reverse.replaceChildren();if(isToday){mountPanorama(reverse,front.dataset.renderedDay);return}const d=C.getData(),O=window.SetkaObservationsV1;
+      const h=document.createElement("h2");h.textContent="Аналитика · "+screenTitle;reverse.append(h);
+      const desc=document.createElement("p");desc.textContent="По сохранённым личным записям";desc.className="st-muted";reverse.append(desc);
+      function line(label,value){const row=document.createElement("div");row.className="st-section-stat";const a=document.createElement("span"),b=document.createElement("b");a.textContent=label;b.textContent=String(value);row.append(a,b);reverse.append(row)}
       const counts=(items,key)=>{const m=new Map();for(const i of items){const k=key(i);if(k)m.set(k,(m.get(k)||0)+1)}return [...m].sort((a,b)=>b[1]-a[1])};
       if(screenTitle==="Заметки"){const notes=d.notes||[];line("Заметок",notes.length);line("Дней с заметками",new Set(notes.map(n=>{const t=Date.parse(n.observedAt);return Number.isFinite(t)?new Date(t+(n.localOffsetMinutes||0)*60000).toISOString().slice(0,10):null}).filter(Boolean)).size);line("Со связанными событиями",notes.filter(n=>n.linkedEventsV1?.length).length)}
       if(screenTitle==="События"){const events=O.eventObservations(d);line("Отметок событий",events.length);for(const [name,n] of counts(events,e=>e.label).slice(0,12))line(name,n)}
       if(screenTitle==="Состояния"){const rows=O.stateObservations(d);line("Отметок состояний",rows.length);for(const [name,n] of counts(rows,e=>d.symptoms.find(x=>x.id===e.symptomId)?.name||e.label).slice(0,12))line(name,n)}
       if(screenTitle==="Пульс"){const rows=C.pulse?.realHeartRates?.(d.physio?.samples)||[];line("Измерений датчика",rows.length);if(rows.length){let min=Infinity,max=-Infinity;for(const row of rows){const value=Number(row.value);if(Number.isFinite(value)){min=Math.min(min,value);max=Math.max(max,value)}}if(Number.isFinite(min))line("Диапазон, уд/мин",Math.round(min)+"–"+Math.round(max))}}
-      const p=document.createElement("p");p.className="st-muted";p.textContent="Предварительная сводка. Подробные показатели будут определены отдельно.";stats.append(p);
+      const p=document.createElement("p");p.className="st-muted";p.textContent="Предварительная сводка. Подробные показатели будут определены отдельно.";reverse.append(p);
     }
     async function flip(){
       if(busy||!toggle.isConnected)return;busy=true;
       const motion=!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches&&typeof wrap.animate==="function";
-      if(!flipped){scroll=wrap.scrollTop;render()}
       try{
+        if(!flipped){scroll=isToday?front.scrollTop:wrap.scrollTop;render()}
         if(motion)await wrap.animate([{transform:"perspective(900px) rotateY(0deg)"},{transform:"perspective(900px) rotateY(90deg)"}],{duration:150,fill:"none"}).finished;
         if(!toggle.isConnected)return;
-        flipped=!flipped;front.classList.toggle("st-section-front-hidden",flipped);reverse.hidden=!flipped;if(copy)copy.hidden=flipped;toggle.setAttribute("aria-pressed",String(flipped));toggle.setAttribute("aria-label",flipped?"Вернуть лицевую сторону":"Перевернуть карточку: аналитика");wrap.scrollTop=flipped?0:scroll;
+        flipped=!flipped;front.classList.toggle("st-section-front-hidden",flipped);reverse.hidden=!flipped;if(copy)copy.hidden=flipped;toggle.setAttribute("aria-pressed",String(flipped));toggle.setAttribute("aria-label",flipped?"Вернуть лицевую сторону":isToday?"Перевернуть карточку: панорама дня":"Перевернуть карточку: аналитика");if(isToday){if(flipped)reverse.scrollTop=0;else front.scrollTop=scroll}else wrap.scrollTop=flipped?0:scroll;
+        if(!flipped&&isToday)reverse.replaceChildren();
         if(motion)await wrap.animate([{transform:"perspective(900px) rotateY(-90deg)"},{transform:"perspective(900px) rotateY(0deg)"}],{duration:150,fill:"none"}).finished;
       }catch(_){/* Navigation or reduced-motion may interrupt a transient animation. */}finally{busy=false}
     }
