@@ -15,7 +15,7 @@
   const pageByTitle={'Сегодня':'today','Журнал дня':'today','Заметки':'notes','Записать мысль':'notes','Пульс':'pulse','Состояния':'symptoms','Симптомы':'symptoms','Я':'me','События':'events'};
   function panelPage(screenTitle=title(),kicker=wrap.querySelector('.st-kicker')?.textContent){return pageByTitle[screenTitle]||(['ПЕРЕД СЕССИЕЙ','ОЦЕНКА ПОСЛЕ','ГОТОВО'].includes(kicker)?'today':null)}
   const visible=()=>!layer.classList.contains('hidden');
-  const getScroller=()=>wrap.querySelector(':scope > .st-today-header')?wrap.querySelector(':scope > #stBody')||wrap:wrap;
+  const getScroller=()=>wrap.querySelector(':scope > .st-today-header')?wrap.querySelector(':scope > .st-today-panorama-reverse:not([hidden])')||wrap.querySelector(':scope > #stBody')||wrap:wrap;
   const title=()=>wrap.querySelector('.st-title')?.textContent?.trim()||'';
   let page=pageByTitle[title()]||'today',contentPage=page,frame=0,savedRoute=null,fromDock=false;
   const drafts=new Map(),savedComposers=new WeakSet();
@@ -144,9 +144,10 @@
   function mountFlip(screenTitle,front){
     if(!flipSections.has(screenTitle)||!front)return;
     const header=wrap.querySelector(".st-top");if(!header)return;const isToday=screenTitle==="Сегодня";
+    if(isToday){const old=header.querySelector(".st-today-panorama-flip");if(old){const tools=header.querySelector("#stTodayTools");if(tools&&old.parentElement!==tools)tools.prepend(old);return}}
     const toggle=document.createElement("button");toggle.type="button";toggle.className="st-section-flip"+(isToday?" st-today-panorama-flip":"");toggle.setAttribute("aria-label",isToday?"Перевернуть карточку: панорама дня":"Перевернуть карточку: аналитика");if(isToday)toggle.title="Панорама дня";toggle.setAttribute("aria-pressed","false");
     toggle.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4m4 4-4 4M20 16H5l4-4m-4 4 4 4"/></svg>';
-    header.append(toggle);
+    if(isToday){toggle.id="stTodayPanoramaFlip";toggle.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17" cy="6.5" r="2"/><path d="M3 18l6-8 4 5 3-3 5 6H3Z"/></svg>';const tools=header.querySelector("#stTodayTools");(tools||header).prepend(toggle)}else header.append(toggle);
     const reverse=document.createElement("section");reverse.className="st-section-reverse"+(isToday?" st-today-panorama-reverse":"");reverse.hidden=true;front.after(reverse);
     const copy=wrap.querySelector(".st-copy");let flipped=false,busy=false,scroll=0;
     function render(){
@@ -178,11 +179,12 @@
     header.addEventListener("pointercancel",()=>{gesture=null});
     header.addEventListener("pointerup",e=>{const g=gesture;gesture=null;if(g?.id===e.pointerId&&Math.abs(e.clientX-g.x)>65&&Math.abs(e.clientX-g.x)>2*Math.abs(e.clientY-g.y))void flip()});
   }
+  C.mountTodayPanoramaFlip=front=>{if(front?.isConnected&&title()==="Сегодня")mountFlip("Сегодня",front)};
   const nativeScreen=C.screen.bind(C);
   C.screen=function(screenTitle,copy='',kicker='SETKA',back){
     const rootBack=back===C.showPatterns||(fromDock&&pageByTitle[screenTitle]===page);
     const body=nativeScreen(screenTitle,copy,kicker,rootBack?()=>close('back'):back);
-    page=panelPage(screenTitle,kicker)||page;contentPage=page;wrap.scrollTop=0;savedRoute=null;mountFlip(screenTitle,body);sync();
+    page=panelPage(screenTitle,kicker)||page;contentPage=page;wrap.scrollTop=0;savedRoute=null;if(screenTitle!=="Сегодня")mountFlip(screenTitle,body);sync();
     return body;
   };
   function activate(key){
@@ -264,5 +266,5 @@
   }
   wrap.addEventListener('focusin',()=>{viewport();requestAnimationFrame(viewport)});
   window.visualViewport?.addEventListener('resize',viewport);window.visualViewport?.addEventListener('scroll',viewport);window.addEventListener('resize',viewport);
-  window.__SETKA_SHEET_LAYOUT_V1__={version:'1.3.1',close,activate,getScroller};sync();
+  window.__SETKA_SHEET_LAYOUT_V1__={version:'1.3.2',close,activate,getScroller};if(title()==='Сегодня')C.mountTodayPanoramaFlip(wrap.querySelector('#stBody'));sync();
 })();
