@@ -63,6 +63,7 @@
   const panoramaStyle=document.createElement("style");
   panoramaStyle.textContent=".st-panorama{display:grid;gap:12px;margin:0 0 22px;color:#eee;min-width:0}.st-panorama h2{margin:0;font-size:18px}.st-panorama small{color:#aaa;font-size:12px}.st-panorama-nav{display:grid;grid-template-columns:25px repeat(7,minmax(0,1fr)) 25px;align-items:center;gap:3px;touch-action:pan-y}.st-panorama-nav button{border:0;background:transparent;color:#bbb;min-width:0;padding:5px 0;display:grid;justify-items:center;gap:4px;font-size:11px;cursor:pointer}.st-panorama-nav button:disabled{opacity:.25}.st-panorama-nav button b{width:29px;max-width:100%;height:29px;display:grid;place-items:center;border-radius:50%;font-size:13px;font-weight:500}.st-panorama-nav button[aria-pressed=true] b{border:1px solid #e6d8f7;background:#292332;color:#fff}.st-panorama-nav i{height:3px;width:3px;border-radius:50%;background:transparent}.st-panorama-nav .has-data i{background:#c8a8f5}.st-panorama-visual{border-radius:20px;overflow:hidden;position:relative;background:#536763;isolation:isolate}.st-panorama-visual svg{width:100%;height:auto;display:block}.st-panorama-caption{position:absolute;bottom:14px;left:16px;right:16px;color:#fff;font-size:15px;font-weight:600;text-shadow:0 1px 8px #171321}.st-panorama-tags{display:flex;gap:6px;flex-wrap:wrap}.st-panorama-tags span{border:1px solid #414047;padding:6px 9px;border-radius:20px;font-size:11px;color:#ddd}.st-panorama-tools{display:flex;justify-content:space-between;align-items:center;gap:8px}.st-panorama-tools button{background:transparent;color:#ccc;border:1px solid #444;border-radius:14px;padding:7px 12px;font-size:12px}.st-panorama-tools input{color:#ddd;background:#171717;border:1px solid #444;border-radius:10px;padding:5px;max-width:135px;color-scheme:dark}.st-section-reverse .st-panorama+details{margin-top:12px}.st-section-reverse .st-panorama+details summary{font-size:13px;color:#aaa;cursor:pointer;padding:10px 0}";
   panoramaStyle.textContent+="body.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-header) > .st-today-panorama-reverse:not([hidden]){flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;display:block;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 18px 22px;box-sizing:border-box}.st-top.st-today-header .st-today-panorama-flip{width:29px;height:29px;margin-left:0;flex:0 0 29px}.st-today-panorama-flip svg{width:17px;height:17px}";
+  panoramaStyle.textContent+="\n/* The reverse is the whole card, not an illustration inside a second card. */\nbody.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-panorama-reverse:not([hidden])){position:relative;isolation:isolate;overflow:hidden;padding:0;background:#293f52}\nbody.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-panorama-reverse:not([hidden])) > .st-today-header{position:relative;z-index:4;background:transparent;margin:0;padding:8px 18px 0;pointer-events:auto}\nbody.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-panorama-reverse:not([hidden])) > .st-today-header .st-today-tool,\nbody.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-panorama-reverse:not([hidden])) > .st-today-header .st-section-flip,\nbody.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-panorama-reverse:not([hidden])) > .st-today-header .st-back{background:#14233660;border-color:#ffffff45;color:#fff}\nbody.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-header) > .st-today-panorama-reverse:not([hidden]){position:absolute;inset:0;display:block;overflow:hidden;padding:0!important;z-index:1}\n.st-today-panorama-reverse .st-panorama{position:relative;display:block;width:100%;height:100%;margin:0;overflow:hidden;color:#fff;isolation:isolate}\n.st-today-panorama-reverse .st-panorama-visual{position:absolute;inset:0;border-radius:0;background:#405769;overflow:hidden;isolation:auto}\n.st-today-panorama-reverse .st-panorama-visual>svg{display:block;width:100%;height:100%}\n.st-panorama-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#101b30b8 0%,#101b3050 22%,transparent 38%,transparent 78%,#0d17225c 100%)}\n.st-panorama-calendar-overlay{position:absolute;z-index:3;top:58px;left:14px;right:14px;padding:5px 0 0;color:white;text-shadow:0 1px 6px #12243c}\n.st-panorama-date-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 8px 7px}\n.st-panorama-date-picker{position:relative;display:inline-flex;align-items:center;font-size:12px;color:#fff;min-height:25px}\n.st-panorama-date-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}\n.st-panorama-calendar-overlay .st-panorama-nav{grid-template-columns:22px repeat(7,minmax(0,1fr)) 22px;gap:1px;touch-action:pan-y}\n.st-panorama-calendar-overlay .st-panorama-nav button{color:#fff;padding:2px 0;min-height:54px;gap:2px;font-size:11px}\n.st-panorama-calendar-overlay .st-panorama-nav button b{width:31px;height:31px;color:#fff;font-size:14px}\n.st-panorama-calendar-overlay .st-panorama-nav button[aria-pressed=true] b{background:#ffffff25;border-color:#fff;box-shadow:0 0 10px #fff3}\n.st-panorama-calendar-overlay .st-panorama-nav .has-data i{background:#fff;box-shadow:0 0 5px #fff}\n.st-panorama-calendar-overlay .st-panorama-nav button:disabled{opacity:.3}\n.st-panorama-example{border:1px solid #ffffff40;background:#17273c35;color:#fff;border-radius:20px;padding:5px 10px;font:11px system-ui;cursor:pointer}\n.st-panorama-marker{position:absolute;z-index:2;display:grid;place-items:center;transform:translate(-50%,-50%);width:44px;height:44px;min-width:44px;padding:0;background:none;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}\n.st-panorama-marker::before{content:\"\";width:12px;height:12px;border:1.5px solid #fffdf4;border-radius:50%;background:#fff5d8;box-shadow:0 0 0 4px #ffffff2b,0 0 14px 4px #ffe4ac80,0 1px 4px #18253780;transition:transform .18s,box-shadow .18s}\n.st-panorama-marker[aria-pressed=true]::before,.st-panorama-marker:focus-visible::before{transform:scale(1.35);box-shadow:0 0 0 5px #fff6,0 0 18px 6px #fff1bb}\n.st-panorama-detail{position:absolute;z-index:5;left:12px;right:12px;bottom:12px;max-height:min(48%,350px);display:flex;flex-direction:column;gap:9px;padding:14px 15px;border:1px solid #ffffff35;border-radius:20px;background:#142332ee;color:#fff;box-shadow:0 8px 30px #0005;overflow:hidden}\n.st-panorama-detail[hidden]{display:none!important}\n.st-panorama-detail-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none}\n.st-panorama-detail-head strong{font-size:16px;font-weight:600}\n.st-panorama-detail-head button{width:34px;height:34px;border:1px solid #ffffff35;border-radius:50%;background:#fff1;color:#fff;font-size:20px;line-height:1}\n.st-panorama-detail-list{overflow-y:auto;min-height:0;overscroll-behavior:contain;display:grid;gap:0}\n.st-panorama-detail-item{display:grid;gap:4px;padding:9px 0;border-bottom:1px solid #ffffff18;overflow-wrap:anywhere}\n.st-panorama-detail-item:last-child{border-bottom:0}\n.st-panorama-detail-item b{font-size:13px;font-weight:550;color:#fff}\n.st-panorama-detail-item time{font-size:11px;color:#d1dce7}\n.st-panorama-detail-item p{font-size:13px;line-height:1.45;white-space:pre-wrap;margin:0;color:#edf0f4}\n.st-panorama-empty-note{position:absolute;bottom:22px;left:15px;right:15px;text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 5px #12232f;pointer-events:none}\n";
   document.head.append(panoramaStyle);
   const panoPalette={
     0:["#8f9da9","#d9d2c8","#e8c7a6","#a6a0a0","#777c83","#515c61","#39484a"],
@@ -76,6 +77,12 @@
   const panoDemo={moods:[2,3,4],events:[{key:"work",label:"Работа"},{key:"walk",label:"Прогулка"},{key:"social",label:"Общение"},{key:"rest",label:"Отдых"}],states:[{name:"Усталость",intensity:5},{name:"Спокойствие",intensity:6}],notes:3,pulse:false,played:true};
   const panoDate=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   function panoOffset(k,n){const d=new Date(k+"T12:00:00");d.setDate(d.getDate()+n);return panoDate(d)}
+  function panoEventPositions(day,data){
+    const seed=[...day].reduce((v,c)=>(Math.imul(v,31)+c.charCodeAt(0))>>>0,7),rand=i=>((Math.sin(seed%10007+i*78.233)*43758.5453)%1+1)%1;
+    const keys=[...new Set(data.events.map(e=>String(e.key||e.label)))];
+    const slots=[267,82,216,132,320,39,170,295];
+    return keys.slice(0,8).map((key,i)=>({key,x:slots[i],y:225+(i>=4?35:0)+Math.round(rand(i+100)*8),index:i+1}));
+  }
   function panoramaArt(day,data){
     const seed=[...day].reduce((v,c)=>(Math.imul(v,31)+c.charCodeAt(0))>>>0,7),rand=i=>((Math.sin(seed%10007+i*78.233)*43758.5453)%1+1)%1;
     const mood=data.moods.length?data.moods:[0],p=mood.map(v=>panoPalette[v]||panoPalette[0]),last=p.at(-1),first=p[0];
@@ -86,7 +93,7 @@
     const url=k=>"url(#"+id+k+")",n=x=>Number(x).toFixed(2),stop=(at,color,opacity=1)=>'<stop offset="'+at+'%" stop-color="'+color+'" stop-opacity="'+opacity+'"/>';
     const linear=(key,stops,x2="0%",y2="100%")=>'<linearGradient id="'+id+key+'" x1="0%" y1="0%" x2="'+x2+'" y2="'+y2+'">'+stops.join("")+'</linearGradient>';
     const radial=(key,color,opacity)=>'<radialGradient id="'+id+key+'">'+stop(0,color,opacity)+stop(38,color,opacity*.5)+stop(100,color,0)+'</radialGradient>';
-    let svg='<svg viewBox="0 0 360 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Художественный портрет дня"><defs>';
+    let svg='<svg viewBox="0 0 360 515" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Художественный портрет дня"><defs>';
     svg+=linear("sky",[stop(0,night?"#263850":first[0]),stop(44,night?"#617086":last[1]),stop(80,last[2]),stop(100,last[2])]);
     svg+=linear("mood",p.map((a,i)=>stop(p.length===1?0:i/(p.length-1)*100,a[1],.22)),"100%","0%");
     svg+=radial("sun","#ffe8bc",.85)+radial("mist","#fff0d9",.52)+radial("r","#ffedb6",.8)+radial("shade","#172c35",.2);
@@ -94,7 +101,7 @@
     svg+=linear("water",[stop(0,last[2],.57),stop(35,last[1],.64),stop(100,last[5],.94)]);
     svg+=linear("trail",[stop(0,"#ead3b4",.5),stop(100,"#b99e88",.84)]);
     svg+=linear("bottom",[stop(0,last[6],0),stop(100,"#182b2c",.16)]);
-    svg+='</defs><rect width="360" height="330" fill="'+url("sky")+'"/><rect width="360" height="330" fill="'+url("mood")+'"/>';
+    svg+='</defs><rect width="360" height="515" fill="'+url("sky")+'"/><rect width="360" height="515" fill="'+url("mood")+'"/><g transform="translate(0 185)">';
     // Broad soft light, not rectangular tint bands.
     const sunX=228+rand(8)*35,sunY=84+rand(9)*13;
     if(data.moods.length||night){svg+='<ellipse cx="'+n(sunX)+'" cy="'+n(sunY)+'" rx="136" ry="106" fill="'+url("sun")+'"/><circle cx="'+n(sunX)+'" cy="'+n(sunY)+'" r="23" fill="'+(night?"#eeeef0":"#fff2d4")+'" opacity=".96"/>';if(night)svg+='<circle cx="'+n(sunX+9)+'" cy="'+n(sunY-8)+'" r="21" fill="#52647b"/>'}
@@ -126,8 +133,7 @@
     for(let i=0;i<44;i++){const x=rand(300+i)*360,y=293+rand(360+i)*41,h=2+rand(420+i)*8;svg+='<path d="M'+n(x)+' '+n(y)+'q-2 -'+n(h/2)+' -3 -'+n(h)+' m3 '+n(h)+'q2 -'+n(h/2)+' 4 -'+n(h*.8)+'" stroke="#c0c6ac" stroke-width=".5" opacity="'+n(.12+rand(480+i)*.2)+'" fill="none"/>'}
     const tree=(x,y,z)=>'<g transform="translate('+x+' '+y+') scale('+z+')"><path d="M0 0V-34" stroke="#3d3b4b" stroke-width="2"/><path d="M0 -48 Q-21 -26 -12 -17 Q0 -10 12 -17 Q21 -26 0 -48Z" fill="#596e69"/><path d="M0 -42 Q-13 -26 -7 -20 Q0 -16 6 -20" fill="#a9b7a0" opacity=".45"/></g>';
     const house='<path d="M-23 0V-23L0 -42 25 -23V0Z" fill="#82736c"/><path d="M-27 -22L0 -45 29 -22" stroke="#e5bda8" stroke-width="2" fill="none"/><rect x="-15" y="-18" width="11" height="12" rx="1" fill="#ffd69e"/><rect x="5" y="-18" width="11" height="18" fill="#51495d"/>';
-    let slots=[267,82,216,132,320,39,170,295],i=0;
-    for(const [key,e] of [...keys].slice(0,8)){const x=slots[i%6],y=225+(i>=4?35:0)+Math.round(rand(i+100)*8),k=key.toLowerCase();i++;let art="";
+    for(const {key,x,y,index:i} of panoEventPositions(day,data)){const k=key.toLowerCase();let art="";
       if(k==="work")art='<rect x="-25" y="-49" width="24" height="49" rx="2" fill="#697b83"/><rect x="0" y="-32" width="25" height="32" rx="2" fill="#8b8585"/>'+[-42,-32,-22,-12].map(y=>'<path d="M-20 '+y+'h5m5 0h5" stroke="#f9d4ad" stroke-width="3"/>').join("")+'<path d="M5 -24h5m5 0h5 M5 -14h5m5 0h5" stroke="#e7bfad" stroke-width="3"/>';
       else if(k==="walk")art=tree(-19,0,.9)+tree(1,0,1.2)+tree(23,0,.75)+'<path d="M-7 2Q0 12 13 21T4 45" fill="none" stroke="#d6bca6" stroke-width="3" opacity=".7"/>';
       else if(k==="social")art='<path d="M-24 -3V-27H24V-3M-30 -27L0 -44 30 -27Z" fill="#8a716e" stroke="#d4b0a9" stroke-width="1.4"/><path d="M-24 -23Q0 -9 24 -23" fill="none" stroke="#e9c49c"/>'+[-19,-9,0,9,19].map(x=>'<circle cx="'+x+'" cy="'+(-16-Math.abs(x)*.3)+'" r="2" fill="#ffe2a5"/>').join("")+'<path d="M-17 -8H17" stroke="#f4d9bd" stroke-width="2"/>';
@@ -146,36 +152,62 @@
     if(data.played||calm){for(let i=0;i<(data.played?3:1);i++)svg+='<ellipse cx="185" cy="254" rx="'+(16+i*9)+'" ry="'+(2.1+i*1.3)+'" fill="none" stroke="#f4e4df" stroke-width=".6" opacity="'+(.48-i*.11)+'"/>'}
     if(count&&level>=0){svg+='<ellipse cx="120" cy="188" rx="135" ry="'+(tired?16:8)+'" fill="'+url("mist")+'" opacity="'+n(.16+Math.min(10,level)*.035)+'"/>'}
     if(data.pulse){for(let i=0;i<4;i++)svg+='<path d="M'+(95+i*16)+' 270q8 -3 16 0" fill="none" stroke="#ebc5c2" stroke-width=".7" opacity=".6"/>'}
-    return svg+'<rect y="278" width="360" height="52" fill="'+url("bottom")+'"/></svg>';
+    return svg+'<rect y="278" width="360" height="52" fill="'+url("bottom")+'"/></g></svg>';
   }
   function mountPanorama(parent,selectedDay){
     const root=document.createElement("section");root.className="st-panorama";parent.append(root);
-    let days=C.dayPanoramaDays?.()||new Map(),today=panoDate(new Date()),day=selectedDay&&selectedDay<=today?selectedDay:today,demo=false;
-    const h=document.createElement("h2");h.textContent="Панорама дня";root.append(h);
-    const dateText=document.createElement("small");root.append(dateText);
-    const nav=document.createElement("div");nav.className="st-panorama-nav";nav.setAttribute("aria-label","Календарь панорамы");root.append(nav);
+    let days=C.dayPanoramaDays?.()||new Map(),today=panoDate(new Date()),day=selectedDay&&selectedDay<=today?selectedDay:today,demo=false,active=null;
     const visual=document.createElement("div");visual.className="st-panorama-visual";root.append(visual);
-    const tags=document.createElement("div");tags.className="st-panorama-tags";root.append(tags);
-    const tools=document.createElement("div");tools.className="st-panorama-tools";root.append(tools);
-    const input=document.createElement("input");input.type="date";input.max=today;input.setAttribute("aria-label","Выбрать дату");tools.append(input);
-    const test=document.createElement("button");test.type="button";tools.append(test);
-    const help=document.createElement("small");help.textContent="Художественные символы отметок, не оценка дня и не реальные места.";root.append(help);
+    const shade=document.createElement("div");shade.className="st-panorama-shade";root.append(shade);
+    const calendar=document.createElement("div");calendar.className="st-panorama-calendar-overlay";root.append(calendar);
+    const dateRow=document.createElement("div");dateRow.className="st-panorama-date-row";calendar.append(dateRow);
+    const picker=document.createElement("label");picker.className="st-panorama-date-picker";dateRow.append(picker);
+    const dateText=document.createElement("span");picker.append(dateText);
+    const input=document.createElement("input");input.type="date";input.max=today;input.setAttribute("aria-label","Выбрать дату");picker.append(input);
+    const test=document.createElement("button");test.type="button";test.className="st-panorama-example";dateRow.append(test);
+    const nav=document.createElement("div");nav.className="st-panorama-nav";nav.setAttribute("aria-label","Календарь панорамы");calendar.append(nav);
+    const panel=document.createElement("section");panel.className="st-panorama-detail";panel.hidden=true;panel.setAttribute("role","region");panel.setAttribute("aria-label","Отметки выбранного элемента");root.append(panel);
+    const head=document.createElement("div");head.className="st-panorama-detail-head";panel.append(head);
+    const heading=document.createElement("strong");head.append(heading);
+    const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label","Закрыть отметки");head.append(close);
+    const list=document.createElement("div");list.className="st-panorama-detail-list";panel.append(list);
+    function hideDetails(){if(active)active.setAttribute("aria-pressed","false");active=null;panel.hidden=true;list.replaceChildren()}
+    close.onclick=hideDetails;
+    function showDetails(marker,label,items){
+      if(active===marker){hideDetails();return}
+      hideDetails();active=marker;active.setAttribute("aria-pressed","true");heading.textContent=label;panel.hidden=false;
+      for(const item of items){const row=document.createElement("div");row.className="st-panorama-detail-item";
+        const title=document.createElement("b");title.textContent=item.title||label;if(/^#[0-9a-f]{6}$/i.test(item.color||""))title.style.color=item.color;row.append(title);
+        if(item.time){const time=document.createElement("time");time.textContent=item.time;row.append(time)}
+        if(item.detail){const p=document.createElement("p");p.textContent=item.detail;row.append(p)}list.append(row)
+      }
+    }
+    function marker(x,y,label,items){
+      if(!items?.length)return;
+      const b=document.createElement("button");b.type="button";b.className="st-panorama-marker";
+      b.style.left=(x/360*100)+"%";b.style.top=((y+185)/515*100)+"%";
+      b.setAttribute("aria-label",label+": "+items.length);b.setAttribute("aria-pressed","false");b.title=label;
+      b.onclick=e=>{e.stopPropagation();showDetails(b,label,items)};visual.append(b)
+    }
     function select(k){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||k>today||!Number.isFinite(+new Date(k+"T12:00:00")))return;day=k;demo=false;draw()}
     function button(label,action){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=action;return b}
+    const demoDetails=()=>({mood:[{title:"Плохо",time:"09:00"},{title:"Нормально",time:"13:00"},{title:"Хорошо",time:"18:00"}],state:panoDemo.states.map(x=>({title:x.name,detail:x.intensity+"/10"})),event:panoDemo.events.map(x=>({key:x.key,title:x.label})),note:[{title:"Пример заметки",detail:"Сегодня заметил, как менялось настроение."}],session:[{title:"Игра со сквишами",detail:"Пример сессии"}],pulse:[]});
     function draw(){
-      if(!demo)days=C.dayPanoramaDays?.()||new Map();const data=demo?panoDemo:days.get(day)||panoEmpty;input.value=day;
-      dateText.textContent=demo?"Демонстрация · вымышленные отметки":new Date(day+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});
+      hideDetails();if(!demo)days=C.dayPanoramaDays?.()||new Map();const data=demo?panoDemo:days.get(day)||panoEmpty;const details=demo?demoDetails():C.dayPanoramaDetails?.(day)||{};
+      input.value=day;dateText.textContent=demo?"Пример · вымышленные отметки":new Date(day+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});
       test.textContent=demo?"Мои отметки":"Пример";test.setAttribute("aria-pressed",String(demo));
       nav.replaceChildren();const prev=button("‹",()=>select(panoOffset(day,-1)));prev.setAttribute("aria-label","Предыдущий день");nav.append(prev);
       for(let i=-3;i<=3;i++){const k=panoOffset(day,i),date=new Date(k+"T12:00:00"),b=button("",()=>select(k));b.disabled=k>today;b.setAttribute("aria-pressed",String(k===day));b.setAttribute("aria-label",date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"}));b.classList.toggle("has-data",days.has(k));const wk=document.createElement("span");wk.textContent=date.toLocaleDateString("ru-RU",{weekday:"short"});const num=document.createElement("b");num.textContent=date.getDate();b.append(wk,num,document.createElement("i"));nav.append(b)}
       const next=button("›",()=>select(panoOffset(day,1)));next.disabled=day>=today;next.setAttribute("aria-label","Следующий день");nav.append(next);
-      visual.innerHTML=panoramaArt(day,data);const caption=document.createElement("div");caption.className="st-panorama-caption";caption.textContent=demo?"Пример композиции":days.has(day)?"Твой день":"Пока нет отметок";if(demo||!days.has(day))visual.append(caption);
-      tags.replaceChildren();const add=t=>{const el=document.createElement("span");el.textContent=t;tags.append(el)};
-      const seen=new Map();for(const e of data.events)seen.set(e.label,(seen.get(e.label)||0)+1);for(const [label,n] of seen)add(label+(n>1?" · "+n:""));
-      const stateNames=new Set(data.states.map(x=>x.name));for(const name of stateNames)add(name);
-      if(data.moods.length)add("Настроение · "+data.moods.length);if(data.notes)add("Заметки · "+data.notes);if(data.played)add("Сквиши");if(data.pulse)add("Пульс");
+      visual.innerHTML=panoramaArt(day,data);
+      marker(160,119,"Настроение",details.mood);marker(64,173,"Состояния",details.state);
+      const positions=panoEventPositions(day,data),shown=new Set(positions.map(x=>x.key));
+      for(const {key,x,y} of positions){const rows=(details.event||[]).filter(e=>e.key===key);marker(x,y-26,rows[0]?.title||"Событие",rows)}
+      marker(321,142,"Другие события",(details.event||[]).filter(e=>!shown.has(e.key)));
+      marker(100,65,"Заметки",details.note);marker(185,254,"Сквиши",details.session);marker(113,286,"Пульс",details.pulse);
+      if(!demo&&!days.has(day)){const empty=document.createElement("div");empty.className="st-panorama-empty-note";empty.textContent="В этот день пока нет отметок";visual.append(empty)}
     }
-    input.onchange=()=>select(input.value);test.onclick=()=>{demo=!demo;draw()};
+    visual.addEventListener("click",hideDetails);input.onchange=()=>select(input.value);test.onclick=()=>{demo=!demo;draw()};
     let gesture=null,suppress=false;nav.addEventListener("pointerdown",e=>{gesture={x:e.clientX,y:e.clientY,id:e.pointerId}});nav.addEventListener("pointercancel",()=>gesture=null);
     nav.addEventListener("pointerup",e=>{const g=gesture;gesture=null;if(g?.id===e.pointerId&&Math.abs(e.clientX-g.x)>40&&Math.abs(e.clientX-g.x)>1.5*Math.abs(e.clientY-g.y)){suppress=true;select(panoOffset(day,e.clientX<g.x?1:-1));setTimeout(()=>suppress=false,350)}});
     nav.addEventListener("click",e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation()}},true);
