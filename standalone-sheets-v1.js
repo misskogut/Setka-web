@@ -58,6 +58,88 @@
   }
   C.hideLayer=function(){saveDraft();nativeHide();sync()};
   // One reversible section surface. Keep the original body and all its live draft nodes.
+
+  // Presentation only. Static SVG, no canvas loop, network, or saved images.
+  const panoramaStyle=document.createElement("style");
+  panoramaStyle.textContent=".st-panorama{display:grid;gap:12px;margin:0 0 22px;color:#eee;min-width:0}.st-panorama h2{margin:0;font-size:20px}.st-panorama small{color:#aaa;font-size:12px}.st-panorama-nav{display:grid;grid-template-columns:25px repeat(7,minmax(0,1fr)) 25px;align-items:center;gap:3px;touch-action:pan-y}.st-panorama-nav button{border:0;background:transparent;color:#bbb;min-width:0;padding:5px 0;display:grid;justify-items:center;gap:4px;font-size:11px;cursor:pointer}.st-panorama-nav button:disabled{opacity:.25}.st-panorama-nav button b{width:29px;max-width:100%;height:29px;display:grid;place-items:center;border-radius:50%;font-size:13px;font-weight:500}.st-panorama-nav button[aria-pressed=true] b{border:1px solid #e6d8f7;background:#292332;color:#fff}.st-panorama-nav i{height:3px;width:3px;border-radius:50%;background:transparent}.st-panorama-nav .has-data i{background:#c8a8f5}.st-panorama-visual{border-radius:22px;overflow:hidden;position:relative;background:#292332;isolation:isolate}.st-panorama-visual svg{width:100%;height:auto;display:block}.st-panorama-caption{position:absolute;bottom:14px;left:16px;right:16px;color:#fff;font-size:15px;font-weight:600;text-shadow:0 1px 8px #171321}.st-panorama-tags{display:flex;gap:6px;flex-wrap:wrap}.st-panorama-tags span{border:1px solid #414047;padding:6px 9px;border-radius:20px;font-size:11px;color:#ddd}.st-panorama-tools{display:flex;justify-content:space-between;align-items:center;gap:8px}.st-panorama-tools button{background:transparent;color:#ccc;border:1px solid #444;border-radius:14px;padding:7px 12px;font-size:12px}.st-panorama-tools input{color:#ddd;background:#171717;border:1px solid #444;border-radius:10px;padding:5px;max-width:135px;color-scheme:dark}.st-section-reverse .st-panorama+details{margin-top:12px}.st-section-reverse .st-panorama+details summary{font-size:13px;color:#aaa;cursor:pointer;padding:10px 0}";
+  document.head.append(panoramaStyle);
+  const panoPalette={1:["#302940","#986d91"],2:["#526078","#dca29a"],3:["#8299a9","#eac5a3"],4:["#527f83","#c4d7b5"],5:["#6c5b9e","#f5bed3"]};
+  const panoEmpty={moods:[],events:[],states:[],notes:0,pulse:false,played:false};
+  const panoDemo={moods:[2,3,4],events:[{key:"work",label:"Работа"},{key:"walk",label:"Прогулка"},{key:"social",label:"Общение"},{key:"rest",label:"Отдых"}],states:[{name:"Усталость",intensity:5},{name:"Спокойствие",intensity:6}],notes:3,pulse:false,played:true};
+  const panoDate=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  function panoOffset(k,n){const d=new Date(k+"T12:00:00");d.setDate(d.getDate()+n);return panoDate(d)}
+  function panoramaArt(day,data){
+    const seed=[...day].reduce((v,c)=>(Math.imul(v,31)+c.charCodeAt(0))>>>0,7),rand=i=>((Math.sin(seed%10007+i*78.233)*43758.5453)%1+1)%1;
+    const mood=data.moods.length?data.moods:[0],p=mood.map(v=>panoPalette[v]||["#667586","#c2b9bd"]);
+    const keys=new Map();for(const e of data.events){const k=String(e.key||e.label);if(!keys.has(k))keys.set(k,e)}
+    const count=data.states.length,level=data.states.reduce((sum,x)=>sum+(x.intensity??4),0)/Math.max(1,count);
+    const words=data.states.map(x=>x.name).join(" ").toLowerCase(),tension=/тревог|напряж|стресс|раздраж|беспокой/.test(words),tired=/устал|сонлив|слабост|истощ/.test(words),calm=/спокой|расслаб|умиротвор/.test(words);
+    const night=keys.has("sleep"),id="pano-"+seed;
+    let svg='<svg viewBox="0 0 360 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Художественный портрет дня"><defs><linearGradient id="'+id+'s" x2="0" y2="1"><stop stop-color="'+p[0][0]+'"/><stop offset="1" stop-color="'+p.at(-1)[1]+'"/></linearGradient><linearGradient id="'+id+'h" x1="0" x2="1">'+p.map((a,i)=>'<stop offset="'+(p.length===1?0:i/(p.length-1))+'" stop-color="'+a[1]+'"/>').join("")+'</linearGradient><linearGradient id="'+id+'g" x2="0" y2="1"><stop stop-color="#302c43" stop-opacity="0"/><stop offset="1" stop-color="#171522" stop-opacity=".8"/></linearGradient><radialGradient id="'+id+'r"><stop stop-color="#fff3db" stop-opacity=".65"/><stop offset="1" stop-color="#fff3db" stop-opacity="0"/></radialGradient></defs>';
+    svg+='<rect width="360" height="320" fill="url(#'+id+'s)"/><rect y="72" width="360" height="114" fill="url(#'+id+'h)" opacity=".45"/>';
+    if(data.moods.length||night){svg+='<circle cx="244" cy="76" r="62" fill="url(#'+id+'r)"/><circle cx="244" cy="76" r="23" fill="#fff0ce" opacity=".92"/>';if(night)svg+='<circle cx="253" cy="68" r="20" fill="'+p[0][0]+'"/>'}
+    if(night||data.notes){for(let i=0;i<10;i++)svg+='<circle cx="'+(15+rand(i)*330).toFixed(1)+'" cy="'+(13+rand(i+20)*92).toFixed(1)+'" r="'+(.5+rand(i+40)).toFixed(1)+'" fill="#fff7e6" opacity=".48"/>'}
+    for(let i=0;i<3;i++){const y=124+i*27;svg+='<path d="M0 '+y+' C53 '+(y-45*rand(i+50))+' 79 '+(y+23)+' 131 '+(y-6)+' S207 '+(y-39)+' 254 '+(y-8)+' S324 '+(y+12)+' 360 '+(y-21)+' V320 H0Z" fill="'+["#756e87","#625e77","#514d62"][i]+'" opacity="'+[.45,.64,.84][i]+'"/>'}
+    svg+='<path d="M0 227 Q68 191 131 220 T254 213 T360 202 V320H0Z" fill="#443f55"/><path d="M0 227 Q68 191 131 220 T254 213 T360 202" fill="none" stroke="#d1c3cc" opacity=".48" stroke-width=".8"/>';
+    const tree=(x,y,z)=>'<g transform="translate('+x+' '+y+') scale('+z+')"><path d="M0 0V-34" stroke="#3d3b4b" stroke-width="2"/><path d="M0 -48 Q-21 -26 -12 -17 Q0 -10 12 -17 Q21 -26 0 -48Z" fill="#526d68"/><path d="M0 -42 Q-13 -26 -7 -20 Q0 -16 6 -20" fill="#a9b7a0" opacity=".45"/></g>';
+    const house='<path d="M-23 0V-23L0 -42 25 -23V0Z" fill="#736273"/><path d="M-27 -22L0 -45 29 -22" stroke="#e5bda8" stroke-width="2" fill="none"/><rect x="-15" y="-18" width="11" height="12" rx="1" fill="#ffd69e"/><rect x="5" y="-18" width="11" height="18" fill="#51495d"/>';
+    let slots=[44,106,168,230,292,326],i=0;
+    for(const [key,e] of [...keys].slice(0,8)){const x=slots[i%6],y=216+(i>=6?34:0)+Math.round(rand(i+100)*12),k=key.toLowerCase();i++;let art="";
+      if(k==="work")art='<rect x="-25" y="-49" width="24" height="49" rx="2" fill="#57647a"/><rect x="0" y="-32" width="25" height="32" rx="2" fill="#7b7184"/>'+[-42,-32,-22,-12].map(y=>'<path d="M-20 '+y+'h5m5 0h5" stroke="#f9d4ad" stroke-width="3"/>').join("")+'<path d="M5 -24h5m5 0h5 M5 -14h5m5 0h5" stroke="#e7bfad" stroke-width="3"/>';
+      else if(k==="walk")art=tree(-19,0,.9)+tree(1,0,1.2)+tree(23,0,.75)+'<path d="M-7 2Q0 12 13 21T4 45" fill="none" stroke="#d6bca6" stroke-width="3" opacity=".7"/>';
+      else if(k==="social")art='<path d="M-24 -3V-27H24V-3M-30 -27L0 -44 30 -27Z" fill="#746177" stroke="#d4b0a9" stroke-width="1.4"/><path d="M-24 -23Q0 -9 24 -23" fill="none" stroke="#e9c49c"/>'+[-19,-9,0,9,19].map(x=>'<circle cx="'+x+'" cy="'+(-16-Math.abs(x)*.3)+'" r="2" fill="#ffe2a5"/>').join("")+'<path d="M-17 -8H17" stroke="#f4d9bd" stroke-width="2"/>';
+      else if(k==="rest"||k==="home")art=house+tree(30,0,.65);
+      else if(k==="study")art='<path d="M-24 -28L0 -43 24 -28Z" fill="#b5a1aa"/><rect x="-21" y="-26" width="42" height="26" fill="#6c667d"/><path d="M-14 -26V-3M-5 -26V-3M5 -26V-3M14 -26V-3" stroke="#dfc3ad" stroke-width="3"/><path d="M-26 0H26" stroke="#dfc3ad" stroke-width="3"/>';
+      else if(k==="sport")art='<ellipse cx="0" cy="-9" rx="27" ry="10" fill="none" stroke="#e3b6a1" stroke-width="4"/><ellipse cx="0" cy="-9" rx="20" ry="6" fill="none" stroke="#c8b6c5"/><path d="M-21 -9H21" stroke="#a09ab0" stroke-dasharray="2 3"/>';
+      else if(k==="trip")art='<path d="M-35 9Q-9 -12 32 -4" stroke="#c5b9bf" stroke-width="7" fill="none"/><path d="M-35 9Q-9 -12 32 -4" stroke="#f6d9b3" stroke-width="1" stroke-dasharray="4 5" fill="none"/><rect x="-10" y="-14" width="25" height="10" rx="4" fill="#ba93a6"/><circle cx="-5" cy="-3" r="3" fill="#363346"/><circle cx="10" cy="-3" r="3" fill="#363346"/>';
+      else if(k==="hobby")art='<path d="M-13 0L0 -38 13 0M0 -9V2" stroke="#d4b9a8" stroke-width="2" fill="none"/><rect x="-15" y="-35" width="30" height="24" rx="2" fill="#dcc4c0"/><path d="M-13 -14L-4 -26 2 -20 8 -29 13 -14Z" fill="#8b8ca2"/>';
+      else if(k==="sleep")art='<path d="M-24 0V-24M24 0V-24M-24 -11H24" stroke="#cdb8c3" stroke-width="3"/><rect x="-22" y="-19" width="44" height="12" rx="4" fill="#9d92ae"/><rect x="-20" y="-18" width="13" height="9" rx="3" fill="#e1d2d5"/>';
+      else art='<path d="M0 0V-25" stroke="#cbb9c9" stroke-width="2"/><circle cy="-29" r="10" fill="url(#'+id+'r)"/><circle cy="-29" r="4" fill="#ffdfac"/>';
+      svg+='<g transform="translate('+x+' '+y+')">'+art+'</g>';
+    }
+    if(count){for(let j=0;j<Math.min(5,count);j++){const yy=140+j*13;svg+='<path d="M-10 '+yy+' Q80 '+(yy-10)+' 172 '+yy+' T370 '+yy+'" fill="none" stroke="#efe5e7" stroke-width="'+(tired?4:1.4)+'" opacity="'+Math.min(.25,.035+level*.017)+'"/>'}}
+    if(tension)svg+='<path d="M13 90Q42 68 73 85T133 80 M22 104Q60 82 100 99" stroke="#e4d8ef" opacity=".42" fill="none" stroke-linecap="round"/>';
+    if(calm)svg+='<ellipse cx="180" cy="268" rx="62" ry="10" stroke="#d0c4df" opacity=".35" fill="none"/>';
+    for(let j=0;j<Math.min(14,data.notes);j++){const x=20+rand(150+j)*320,y=115+rand(180+j)*106;svg+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="9" fill="url(#'+id+'r)"/><circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="2" fill="#fff1c8"/>'}
+    if(data.played)svg+='<g fill="none" stroke="#c5b3ee" opacity=".58"><ellipse cx="180" cy="258" rx="40" ry="11"/><ellipse cx="180" cy="258" rx="54" ry="15"/></g>';
+    if(data.pulse)svg+='<path d="M110 282h30l5 -7 5 14 7 -20 5 13h88" fill="none" stroke="#f1bac9" stroke-width="1.4" opacity=".72"/>';
+    return svg+'<rect y="265" width="360" height="55" fill="url(#'+id+'g)"/></svg>';
+  }
+  let panoramaDay=null;
+  function mountPanorama(parent){
+    const root=document.createElement("section");root.className="st-panorama";parent.append(root);
+    let days=C.dayPanoramaDays?.()||new Map(),today=panoDate(new Date()),day=panoramaDay&&panoramaDay<=today?panoramaDay:today,demo=false;
+    const h=document.createElement("h2");h.textContent="Панорама дня";root.append(h);
+    const dateText=document.createElement("small");root.append(dateText);
+    const nav=document.createElement("div");nav.className="st-panorama-nav";nav.setAttribute("aria-label","Календарь панорамы");root.append(nav);
+    const visual=document.createElement("div");visual.className="st-panorama-visual";root.append(visual);
+    const tags=document.createElement("div");tags.className="st-panorama-tags";root.append(tags);
+    const tools=document.createElement("div");tools.className="st-panorama-tools";root.append(tools);
+    const input=document.createElement("input");input.type="date";input.max=today;input.setAttribute("aria-label","Выбрать дату");tools.append(input);
+    const test=document.createElement("button");test.type="button";tools.append(test);
+    const help=document.createElement("small");help.textContent="Художественные символы отметок, не оценка дня и не реальные места.";root.append(help);
+    function select(k){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||k>today||!Number.isFinite(+new Date(k+"T12:00:00")))return;day=k;panoramaDay=k;demo=false;draw()}
+    function button(label,action){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=action;return b}
+    function draw(){
+      const data=demo?panoDemo:days.get(day)||panoEmpty;input.value=day;
+      dateText.textContent=demo?"Демонстрация · вымышленные отметки":new Date(day+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});
+      test.textContent=demo?"Мои отметки":"Пример";test.setAttribute("aria-pressed",String(demo));
+      nav.replaceChildren();const prev=button("‹",()=>select(panoOffset(day,-1)));prev.setAttribute("aria-label","Предыдущий день");nav.append(prev);
+      for(let i=-3;i<=3;i++){const k=panoOffset(day,i),date=new Date(k+"T12:00:00"),b=button("",()=>select(k));b.disabled=k>today;b.setAttribute("aria-pressed",String(k===day));b.setAttribute("aria-label",date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"}));b.classList.toggle("has-data",days.has(k));const wk=document.createElement("span");wk.textContent=date.toLocaleDateString("ru-RU",{weekday:"short"});const num=document.createElement("b");num.textContent=date.getDate();b.append(wk,num,document.createElement("i"));nav.append(b)}
+      const next=button("›",()=>select(panoOffset(day,1)));next.disabled=day>=today;next.setAttribute("aria-label","Следующий день");nav.append(next);
+      visual.innerHTML=panoramaArt(day,data);const caption=document.createElement("div");caption.className="st-panorama-caption";caption.textContent=demo?"Пример композиции":days.has(day)?"Твой день":"Пока нет отметок";visual.append(caption);
+      tags.replaceChildren();const add=t=>{const el=document.createElement("span");el.textContent=t;tags.append(el)};
+      const seen=new Map();for(const e of data.events)seen.set(e.label,(seen.get(e.label)||0)+1);for(const [label,n] of seen)add(label+(n>1?" · "+n:""));
+      const stateNames=new Set(data.states.map(x=>x.name));for(const name of stateNames)add(name);
+      if(data.moods.length)add("Настроение · "+data.moods.length);if(data.notes)add("Заметки · "+data.notes);if(data.played)add("Сквиши");if(data.pulse)add("Пульс");
+    }
+    input.onchange=()=>select(input.value);test.onclick=()=>{demo=!demo;draw()};
+    let gesture=null,suppress=false;nav.addEventListener("pointerdown",e=>{gesture={x:e.clientX,y:e.clientY,id:e.pointerId}});nav.addEventListener("pointercancel",()=>gesture=null);
+    nav.addEventListener("pointerup",e=>{const g=gesture;gesture=null;if(g?.id===e.pointerId&&Math.abs(e.clientX-g.x)>40&&Math.abs(e.clientX-g.x)>1.5*Math.abs(e.clientY-g.y)){suppress=true;select(panoOffset(day,e.clientX<g.x?1:-1));setTimeout(()=>suppress=false,350)}});
+    nav.addEventListener("click",e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation()}},true);
+    draw();
+  }
+
   const flipSections=new Set(["Заметки","Пульс","Состояния","События"]);
   function mountFlip(screenTitle,front){
     if(!flipSections.has(screenTitle)||!front)return;
@@ -68,16 +150,16 @@
     const reverse=document.createElement("section");reverse.className="st-section-reverse";reverse.hidden=true;front.after(reverse);
     const copy=wrap.querySelector(".st-copy");let flipped=false,busy=false,scroll=0;
     function render(){
-      const d=C.getData(),O=window.SetkaObservationsV1;reverse.replaceChildren();
-      const h=document.createElement("h2");h.textContent="Аналитика · "+screenTitle;reverse.append(h);
-      const desc=document.createElement("p");desc.textContent="По сохранённым личным записям";desc.className="st-muted";reverse.append(desc);
-      function line(label,value){const row=document.createElement("div");row.className="st-section-stat";const a=document.createElement("span"),b=document.createElement("b");a.textContent=label;b.textContent=String(value);row.append(a,b);reverse.append(row)}
+      const d=C.getData(),O=window.SetkaObservationsV1;reverse.replaceChildren();mountPanorama(reverse);const stats=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Аналитика за всё время";stats.append(summary);reverse.append(stats);
+      const h=document.createElement("h2");h.textContent="Аналитика · "+screenTitle;stats.append(h);
+      const desc=document.createElement("p");desc.textContent="По сохранённым личным записям";desc.className="st-muted";stats.append(desc);
+      function line(label,value){const row=document.createElement("div");row.className="st-section-stat";const a=document.createElement("span"),b=document.createElement("b");a.textContent=label;b.textContent=String(value);row.append(a,b);stats.append(row)}
       const counts=(items,key)=>{const m=new Map();for(const i of items){const k=key(i);if(k)m.set(k,(m.get(k)||0)+1)}return [...m].sort((a,b)=>b[1]-a[1])};
       if(screenTitle==="Заметки"){const notes=d.notes||[];line("Заметок",notes.length);line("Дней с заметками",new Set(notes.map(n=>{const t=Date.parse(n.observedAt);return Number.isFinite(t)?new Date(t+(n.localOffsetMinutes||0)*60000).toISOString().slice(0,10):null}).filter(Boolean)).size);line("Со связанными событиями",notes.filter(n=>n.linkedEventsV1?.length).length)}
       if(screenTitle==="События"){const events=O.eventObservations(d);line("Отметок событий",events.length);for(const [name,n] of counts(events,e=>e.label).slice(0,12))line(name,n)}
       if(screenTitle==="Состояния"){const rows=O.stateObservations(d);line("Отметок состояний",rows.length);for(const [name,n] of counts(rows,e=>d.symptoms.find(x=>x.id===e.symptomId)?.name||e.label).slice(0,12))line(name,n)}
       if(screenTitle==="Пульс"){const rows=C.pulse?.realHeartRates?.(d.physio?.samples)||[];line("Измерений датчика",rows.length);if(rows.length){let min=Infinity,max=-Infinity;for(const row of rows){const value=Number(row.value);if(Number.isFinite(value)){min=Math.min(min,value);max=Math.max(max,value)}}if(Number.isFinite(min))line("Диапазон, уд/мин",Math.round(min)+"–"+Math.round(max))}}
-      const p=document.createElement("p");p.className="st-muted";p.textContent="Предварительная сводка. Подробные показатели будут определены отдельно.";reverse.append(p);
+      const p=document.createElement("p");p.className="st-muted";p.textContent="Предварительная сводка. Подробные показатели будут определены отдельно.";stats.append(p);
     }
     async function flip(){
       if(busy||!toggle.isConnected)return;busy=true;
