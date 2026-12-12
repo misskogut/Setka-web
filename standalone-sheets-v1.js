@@ -61,34 +61,76 @@
 
   // Presentation only. Static SVG, no canvas loop, network, or saved images.
   const panoramaStyle=document.createElement("style");
-  panoramaStyle.textContent=".st-panorama{display:grid;gap:12px;margin:0 0 22px;color:#eee;min-width:0}.st-panorama h2{margin:0;font-size:20px}.st-panorama small{color:#aaa;font-size:12px}.st-panorama-nav{display:grid;grid-template-columns:25px repeat(7,minmax(0,1fr)) 25px;align-items:center;gap:3px;touch-action:pan-y}.st-panorama-nav button{border:0;background:transparent;color:#bbb;min-width:0;padding:5px 0;display:grid;justify-items:center;gap:4px;font-size:11px;cursor:pointer}.st-panorama-nav button:disabled{opacity:.25}.st-panorama-nav button b{width:29px;max-width:100%;height:29px;display:grid;place-items:center;border-radius:50%;font-size:13px;font-weight:500}.st-panorama-nav button[aria-pressed=true] b{border:1px solid #e6d8f7;background:#292332;color:#fff}.st-panorama-nav i{height:3px;width:3px;border-radius:50%;background:transparent}.st-panorama-nav .has-data i{background:#c8a8f5}.st-panorama-visual{border-radius:22px;overflow:hidden;position:relative;background:#292332;isolation:isolate}.st-panorama-visual svg{width:100%;height:auto;display:block}.st-panorama-caption{position:absolute;bottom:14px;left:16px;right:16px;color:#fff;font-size:15px;font-weight:600;text-shadow:0 1px 8px #171321}.st-panorama-tags{display:flex;gap:6px;flex-wrap:wrap}.st-panorama-tags span{border:1px solid #414047;padding:6px 9px;border-radius:20px;font-size:11px;color:#ddd}.st-panorama-tools{display:flex;justify-content:space-between;align-items:center;gap:8px}.st-panorama-tools button{background:transparent;color:#ccc;border:1px solid #444;border-radius:14px;padding:7px 12px;font-size:12px}.st-panorama-tools input{color:#ddd;background:#171717;border:1px solid #444;border-radius:10px;padding:5px;max-width:135px;color-scheme:dark}.st-section-reverse .st-panorama+details{margin-top:12px}.st-section-reverse .st-panorama+details summary{font-size:13px;color:#aaa;cursor:pointer;padding:10px 0}";
+  panoramaStyle.textContent=".st-panorama{display:grid;gap:12px;margin:0 0 22px;color:#eee;min-width:0}.st-panorama h2{margin:0;font-size:18px}.st-panorama small{color:#aaa;font-size:12px}.st-panorama-nav{display:grid;grid-template-columns:25px repeat(7,minmax(0,1fr)) 25px;align-items:center;gap:3px;touch-action:pan-y}.st-panorama-nav button{border:0;background:transparent;color:#bbb;min-width:0;padding:5px 0;display:grid;justify-items:center;gap:4px;font-size:11px;cursor:pointer}.st-panorama-nav button:disabled{opacity:.25}.st-panorama-nav button b{width:29px;max-width:100%;height:29px;display:grid;place-items:center;border-radius:50%;font-size:13px;font-weight:500}.st-panorama-nav button[aria-pressed=true] b{border:1px solid #e6d8f7;background:#292332;color:#fff}.st-panorama-nav i{height:3px;width:3px;border-radius:50%;background:transparent}.st-panorama-nav .has-data i{background:#c8a8f5}.st-panorama-visual{border-radius:20px;overflow:hidden;position:relative;background:#536763;isolation:isolate}.st-panorama-visual svg{width:100%;height:auto;display:block}.st-panorama-caption{position:absolute;bottom:14px;left:16px;right:16px;color:#fff;font-size:15px;font-weight:600;text-shadow:0 1px 8px #171321}.st-panorama-tags{display:flex;gap:6px;flex-wrap:wrap}.st-panorama-tags span{border:1px solid #414047;padding:6px 9px;border-radius:20px;font-size:11px;color:#ddd}.st-panorama-tools{display:flex;justify-content:space-between;align-items:center;gap:8px}.st-panorama-tools button{background:transparent;color:#ccc;border:1px solid #444;border-radius:14px;padding:7px 12px;font-size:12px}.st-panorama-tools input{color:#ddd;background:#171717;border:1px solid #444;border-radius:10px;padding:5px;max-width:135px;color-scheme:dark}.st-section-reverse .st-panorama+details{margin-top:12px}.st-section-reverse .st-panorama+details summary{font-size:13px;color:#aaa;cursor:pointer;padding:10px 0}";
   panoramaStyle.textContent+="body.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-header) > .st-today-panorama-reverse:not([hidden]){flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;display:block;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 18px 22px;box-sizing:border-box}.st-top.st-today-header .st-today-panorama-flip{width:29px;height:29px;margin-left:0;flex:0 0 29px}.st-today-panorama-flip svg{width:17px;height:17px}";
   document.head.append(panoramaStyle);
-  const panoPalette={1:["#302940","#986d91"],2:["#526078","#dca29a"],3:["#8299a9","#eac5a3"],4:["#527f83","#c4d7b5"],5:["#6c5b9e","#f5bed3"]};
+  const panoPalette={
+    0:["#8f9da9","#d9d2c8","#e8c7a6","#a6a0a0","#777c83","#515c61","#39484a"],
+    1:["#334457","#77768e","#d4a3a0","#898495","#686f84","#4b5e70","#344956"],
+    2:["#637d93","#b6b3bb","#efc1a5","#aaa1a4","#81838e","#5d6e76","#43585b"],
+    3:["#83a2b2","#d5d9d4","#f8d9b2","#b6aaa7","#9a9695","#747f7e","#526763"],
+    4:["#82a6b4","#d0dfd9","#f6dfb9","#b3b9ac","#8faaa2","#688e84","#456e65"],
+    5:["#8589b2","#e4cbd8","#ffdbb4","#c3aabb","#a18fa9","#787f9b","#555f7e"]
+  };
   const panoEmpty={moods:[],events:[],states:[],notes:0,pulse:false,played:false};
   const panoDemo={moods:[2,3,4],events:[{key:"work",label:"Работа"},{key:"walk",label:"Прогулка"},{key:"social",label:"Общение"},{key:"rest",label:"Отдых"}],states:[{name:"Усталость",intensity:5},{name:"Спокойствие",intensity:6}],notes:3,pulse:false,played:true};
   const panoDate=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   function panoOffset(k,n){const d=new Date(k+"T12:00:00");d.setDate(d.getDate()+n);return panoDate(d)}
   function panoramaArt(day,data){
     const seed=[...day].reduce((v,c)=>(Math.imul(v,31)+c.charCodeAt(0))>>>0,7),rand=i=>((Math.sin(seed%10007+i*78.233)*43758.5453)%1+1)%1;
-    const mood=data.moods.length?data.moods:[0],p=mood.map(v=>panoPalette[v]||["#667586","#c2b9bd"]);
+    const mood=data.moods.length?data.moods:[0],p=mood.map(v=>panoPalette[v]||panoPalette[0]),last=p.at(-1),first=p[0];
     const keys=new Map();for(const e of data.events){const k=String(e.key||e.label);if(!keys.has(k))keys.set(k,e)}
     const count=data.states.length,level=data.states.reduce((sum,x)=>sum+(x.intensity??4),0)/Math.max(1,count);
     const words=data.states.map(x=>x.name).join(" ").toLowerCase(),tension=/тревог|напряж|стресс|раздраж|беспокой/.test(words),tired=/устал|сонлив|слабост|истощ/.test(words),calm=/спокой|расслаб|умиротвор/.test(words);
-    const night=keys.has("sleep"),id="pano-"+seed;
-    let svg='<svg viewBox="0 0 360 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Художественный портрет дня"><defs><linearGradient id="'+id+'s" x2="0" y2="1"><stop stop-color="'+p[0][0]+'"/><stop offset="1" stop-color="'+p.at(-1)[1]+'"/></linearGradient><linearGradient id="'+id+'h" x1="0" x2="1">'+p.map((a,i)=>'<stop offset="'+(p.length===1?0:i/(p.length-1))+'" stop-color="'+a[1]+'"/>').join("")+'</linearGradient><linearGradient id="'+id+'g" x2="0" y2="1"><stop stop-color="#302c43" stop-opacity="0"/><stop offset="1" stop-color="#171522" stop-opacity=".8"/></linearGradient><radialGradient id="'+id+'r"><stop stop-color="#fff3db" stop-opacity=".65"/><stop offset="1" stop-color="#fff3db" stop-opacity="0"/></radialGradient></defs>';
-    svg+='<rect width="360" height="320" fill="url(#'+id+'s)"/><rect y="72" width="360" height="114" fill="url(#'+id+'h)" opacity=".45"/>';
-    if(data.moods.length||night){svg+='<circle cx="244" cy="76" r="62" fill="url(#'+id+'r)"/><circle cx="244" cy="76" r="23" fill="#fff0ce" opacity=".92"/>';if(night)svg+='<circle cx="253" cy="68" r="20" fill="'+p[0][0]+'"/>'}
-    if(night||data.notes){for(let i=0;i<10;i++)svg+='<circle cx="'+(15+rand(i)*330).toFixed(1)+'" cy="'+(13+rand(i+20)*92).toFixed(1)+'" r="'+(.5+rand(i+40)).toFixed(1)+'" fill="#fff7e6" opacity=".48"/>'}
-    for(let i=0;i<3;i++){const y=124+i*27;svg+='<path d="M0 '+y+' C53 '+(y-45*rand(i+50))+' 79 '+(y+23)+' 131 '+(y-6)+' S207 '+(y-39)+' 254 '+(y-8)+' S324 '+(y+12)+' 360 '+(y-21)+' V320 H0Z" fill="'+["#756e87","#625e77","#514d62"][i]+'" opacity="'+[.45,.64,.84][i]+'"/>'}
-    svg+='<path d="M0 227 Q68 191 131 220 T254 213 T360 202 V320H0Z" fill="#443f55"/><path d="M0 227 Q68 191 131 220 T254 213 T360 202" fill="none" stroke="#d1c3cc" opacity=".48" stroke-width=".8"/>';
-    const tree=(x,y,z)=>'<g transform="translate('+x+' '+y+') scale('+z+')"><path d="M0 0V-34" stroke="#3d3b4b" stroke-width="2"/><path d="M0 -48 Q-21 -26 -12 -17 Q0 -10 12 -17 Q21 -26 0 -48Z" fill="#526d68"/><path d="M0 -42 Q-13 -26 -7 -20 Q0 -16 6 -20" fill="#a9b7a0" opacity=".45"/></g>';
-    const house='<path d="M-23 0V-23L0 -42 25 -23V0Z" fill="#736273"/><path d="M-27 -22L0 -45 29 -22" stroke="#e5bda8" stroke-width="2" fill="none"/><rect x="-15" y="-18" width="11" height="12" rx="1" fill="#ffd69e"/><rect x="5" y="-18" width="11" height="18" fill="#51495d"/>';
-    let slots=[44,106,168,230,292,326],i=0;
-    for(const [key,e] of [...keys].slice(0,8)){const x=slots[i%6],y=216+(i>=6?34:0)+Math.round(rand(i+100)*12),k=key.toLowerCase();i++;let art="";
-      if(k==="work")art='<rect x="-25" y="-49" width="24" height="49" rx="2" fill="#57647a"/><rect x="0" y="-32" width="25" height="32" rx="2" fill="#7b7184"/>'+[-42,-32,-22,-12].map(y=>'<path d="M-20 '+y+'h5m5 0h5" stroke="#f9d4ad" stroke-width="3"/>').join("")+'<path d="M5 -24h5m5 0h5 M5 -14h5m5 0h5" stroke="#e7bfad" stroke-width="3"/>';
+    const night=keys.has("sleep")&&data.events.length===1,id="pano-"+seed;
+    const url=k=>"url(#"+id+k+")",n=x=>Number(x).toFixed(2),stop=(at,color,opacity=1)=>'<stop offset="'+at+'%" stop-color="'+color+'" stop-opacity="'+opacity+'"/>';
+    const linear=(key,stops,x2="0%",y2="100%")=>'<linearGradient id="'+id+key+'" x1="0%" y1="0%" x2="'+x2+'" y2="'+y2+'">'+stops.join("")+'</linearGradient>';
+    const radial=(key,color,opacity)=>'<radialGradient id="'+id+key+'">'+stop(0,color,opacity)+stop(38,color,opacity*.5)+stop(100,color,0)+'</radialGradient>';
+    let svg='<svg viewBox="0 0 360 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Художественный портрет дня"><defs>';
+    svg+=linear("sky",[stop(0,night?"#263850":first[0]),stop(44,night?"#617086":last[1]),stop(80,last[2]),stop(100,last[2])]);
+    svg+=linear("mood",p.map((a,i)=>stop(p.length===1?0:i/(p.length-1)*100,a[1],.22)),"100%","0%");
+    svg+=radial("sun","#ffe8bc",.85)+radial("mist","#fff0d9",.52)+radial("r","#ffedb6",.8)+radial("shade","#172c35",.2);
+    for(let i=0;i<4;i++)svg+=linear("hill"+i,[stop(0,last[3+i]),stop(100,last[Math.min(6,4+i)])]);
+    svg+=linear("water",[stop(0,last[2],.57),stop(35,last[1],.64),stop(100,last[5],.94)]);
+    svg+=linear("trail",[stop(0,"#ead3b4",.5),stop(100,"#b99e88",.84)]);
+    svg+=linear("bottom",[stop(0,last[6],0),stop(100,"#182b2c",.16)]);
+    svg+='</defs><rect width="360" height="330" fill="'+url("sky")+'"/><rect width="360" height="330" fill="'+url("mood")+'"/>';
+    // Broad soft light, not rectangular tint bands.
+    const sunX=228+rand(8)*35,sunY=84+rand(9)*13;
+    if(data.moods.length||night){svg+='<ellipse cx="'+n(sunX)+'" cy="'+n(sunY)+'" rx="136" ry="106" fill="'+url("sun")+'"/><circle cx="'+n(sunX)+'" cy="'+n(sunY)+'" r="23" fill="'+(night?"#eeeef0":"#fff2d4")+'" opacity=".96"/>';if(night)svg+='<circle cx="'+n(sunX+9)+'" cy="'+n(sunY-8)+'" r="21" fill="#52647b"/>'}
+    // Cloud ribbons with no hard edges; weather is symbolic.
+    for(let i=0;i<(tension?6:3);i++){const x=rand(i+10)*420-30,y=26+rand(i+20)*86,w=38+rand(i+30)*80;svg+='<ellipse cx="'+n(x)+'" cy="'+n(y)+'" rx="'+n(w)+'" ry="'+(tension?7:4)+'" fill="'+url("mist")+'" opacity="'+(tension?.55:.3)+'"/>'}
+    if(night)for(let i=0;i<25;i++)svg+='<circle cx="'+n(rand(i+40)*360)+'" cy="'+n(rand(i+75)*105)+'" r="'+n(.35+rand(i+90)*.7)+'" fill="#fff4db" opacity=".65"/>';
+    // Four differently shaped ridges. Far peaks are lighter, close ones darker.
+    const ridges=[
+      "M-15 150 C12 139 25 107 48 110 C66 112 79 141 101 142 C123 143 141 115 161 119 C190 125 193 150 224 147 C248 144 267 110 286 108 C315 104 327 136 375 127",
+      "M-15 174 C16 163 33 137 62 141 C92 145 111 171 139 158 C168 145 186 133 207 146 C224 156 237 181 262 173 C292 162 316 131 345 138 L375 149",
+      "M-15 210 C27 208 36 182 65 178 C98 173 119 193 148 193 C175 193 188 168 214 169 C253 171 263 197 292 195 C317 194 340 175 375 179",
+      "M-15 253 C13 240 37 217 66 222 C100 228 115 250 145 245 C175 240 196 208 228 210 C265 213 294 244 320 230 C343 217 356 210 375 214"
+    ];
+    const shifts=[Math.round(rand(100)*10-5),Math.round(rand(101)*8-4),0,0];
+    for(let i=0;i<ridges.length;i++){
+      svg+='<g transform="translate(0 '+shifts[i]+')"><path d="'+ridges[i]+' V340 H-15Z" fill="'+url("hill"+i)+'"/>';
+      if(i<3)svg+='<path d="'+ridges[i]+'" fill="none" stroke="#f6e6d4" stroke-width=".65" opacity="'+(.23-i*.06)+'"/>';
+      svg+='</g>';
+      if(i<3)svg+='<ellipse cx="'+(i===1?238:115)+'" cy="'+(150+i*30)+'" rx="218" ry="'+(tired?18:10)+'" fill="'+url("mist")+'" opacity="'+(tired?.75:.44)+'"/>';
+    }
+    // Lake nestled into the valley; reflection and ripples replace floating rings.
+    svg+='<path d="M119 238 C144 225 163 221 189 225 C209 227 220 239 246 244 C261 247 267 258 250 267 C225 280 170 284 133 270 C110 262 101 248 119 238Z" fill="'+url("water")+'"/>';
+    if(data.moods.length)svg+='<ellipse cx="203" cy="246" rx="45" ry="10" fill="'+url("sun")+'" opacity=".44"/>';
+    for(let i=0;i<11;i++){let yy=235+i*3,xx=143+rand(190+i)*54,w=9+rand(210+i)*32;svg+='<path d="M'+n(xx)+' '+yy+'h'+n(w)+'" stroke="#fff2dc" stroke-width=".55" opacity="'+n(.11+rand(230+i)*.23)+'" stroke-linecap="round"/>'}
+    // Near banks add depth and asymmetry.
+    svg+='<path d="M-5 260 C30 238 56 245 84 269 C109 290 141 296 172 288 C212 277 239 260 270 267 C304 274 332 253 365 246 V330H-5Z" fill="'+last[6]+'"/><path d="M-5 293 C48 270 72 293 108 307 C149 320 198 297 235 294 C282 290 306 312 365 280 V330H-5Z" fill="#263e40" opacity=".32"/>';
+    if(keys.has("walk")||keys.has("work")||keys.has("trip"))svg+='<path d="M360 315 C305 300 293 276 306 259 C321 240 305 229 267 222 C289 234 300 241 284 253 C257 275 273 307 318 330 H360Z" fill="'+url("trail")+'"/>';
+    // Small shoreline grasses and distant trees, drawn only once.
+    for(let i=0;i<44;i++){const x=rand(300+i)*360,y=293+rand(360+i)*41,h=2+rand(420+i)*8;svg+='<path d="M'+n(x)+' '+n(y)+'q-2 -'+n(h/2)+' -3 -'+n(h)+' m3 '+n(h)+'q2 -'+n(h/2)+' 4 -'+n(h*.8)+'" stroke="#c0c6ac" stroke-width=".5" opacity="'+n(.12+rand(480+i)*.2)+'" fill="none"/>'}
+    const tree=(x,y,z)=>'<g transform="translate('+x+' '+y+') scale('+z+')"><path d="M0 0V-34" stroke="#3d3b4b" stroke-width="2"/><path d="M0 -48 Q-21 -26 -12 -17 Q0 -10 12 -17 Q21 -26 0 -48Z" fill="#596e69"/><path d="M0 -42 Q-13 -26 -7 -20 Q0 -16 6 -20" fill="#a9b7a0" opacity=".45"/></g>';
+    const house='<path d="M-23 0V-23L0 -42 25 -23V0Z" fill="#82736c"/><path d="M-27 -22L0 -45 29 -22" stroke="#e5bda8" stroke-width="2" fill="none"/><rect x="-15" y="-18" width="11" height="12" rx="1" fill="#ffd69e"/><rect x="5" y="-18" width="11" height="18" fill="#51495d"/>';
+    let slots=[267,82,216,132,320,39,170,295],i=0;
+    for(const [key,e] of [...keys].slice(0,8)){const x=slots[i%6],y=225+(i>=4?35:0)+Math.round(rand(i+100)*8),k=key.toLowerCase();i++;let art="";
+      if(k==="work")art='<rect x="-25" y="-49" width="24" height="49" rx="2" fill="#697b83"/><rect x="0" y="-32" width="25" height="32" rx="2" fill="#8b8585"/>'+[-42,-32,-22,-12].map(y=>'<path d="M-20 '+y+'h5m5 0h5" stroke="#f9d4ad" stroke-width="3"/>').join("")+'<path d="M5 -24h5m5 0h5 M5 -14h5m5 0h5" stroke="#e7bfad" stroke-width="3"/>';
       else if(k==="walk")art=tree(-19,0,.9)+tree(1,0,1.2)+tree(23,0,.75)+'<path d="M-7 2Q0 12 13 21T4 45" fill="none" stroke="#d6bca6" stroke-width="3" opacity=".7"/>';
-      else if(k==="social")art='<path d="M-24 -3V-27H24V-3M-30 -27L0 -44 30 -27Z" fill="#746177" stroke="#d4b0a9" stroke-width="1.4"/><path d="M-24 -23Q0 -9 24 -23" fill="none" stroke="#e9c49c"/>'+[-19,-9,0,9,19].map(x=>'<circle cx="'+x+'" cy="'+(-16-Math.abs(x)*.3)+'" r="2" fill="#ffe2a5"/>').join("")+'<path d="M-17 -8H17" stroke="#f4d9bd" stroke-width="2"/>';
+      else if(k==="social")art='<path d="M-24 -3V-27H24V-3M-30 -27L0 -44 30 -27Z" fill="#8a716e" stroke="#d4b0a9" stroke-width="1.4"/><path d="M-24 -23Q0 -9 24 -23" fill="none" stroke="#e9c49c"/>'+[-19,-9,0,9,19].map(x=>'<circle cx="'+x+'" cy="'+(-16-Math.abs(x)*.3)+'" r="2" fill="#ffe2a5"/>').join("")+'<path d="M-17 -8H17" stroke="#f4d9bd" stroke-width="2"/>';
       else if(k==="rest"||k==="home")art=house+tree(30,0,.65);
       else if(k==="study")art='<path d="M-24 -28L0 -43 24 -28Z" fill="#b5a1aa"/><rect x="-21" y="-26" width="42" height="26" fill="#6c667d"/><path d="M-14 -26V-3M-5 -26V-3M5 -26V-3M14 -26V-3" stroke="#dfc3ad" stroke-width="3"/><path d="M-26 0H26" stroke="#dfc3ad" stroke-width="3"/>';
       else if(k==="sport")art='<ellipse cx="0" cy="-9" rx="27" ry="10" fill="none" stroke="#e3b6a1" stroke-width="4"/><ellipse cx="0" cy="-9" rx="20" ry="6" fill="none" stroke="#c8b6c5"/><path d="M-21 -9H21" stroke="#a09ab0" stroke-dasharray="2 3"/>';
@@ -96,15 +138,15 @@
       else if(k==="hobby")art='<path d="M-13 0L0 -38 13 0M0 -9V2" stroke="#d4b9a8" stroke-width="2" fill="none"/><rect x="-15" y="-35" width="30" height="24" rx="2" fill="#dcc4c0"/><path d="M-13 -14L-4 -26 2 -20 8 -29 13 -14Z" fill="#8b8ca2"/>';
       else if(k==="sleep")art='<path d="M-24 0V-24M24 0V-24M-24 -11H24" stroke="#cdb8c3" stroke-width="3"/><rect x="-22" y="-19" width="44" height="12" rx="4" fill="#9d92ae"/><rect x="-20" y="-18" width="13" height="9" rx="3" fill="#e1d2d5"/>';
       else art='<path d="M0 0V-25" stroke="#cbb9c9" stroke-width="2"/><circle cy="-29" r="10" fill="url(#'+id+'r)"/><circle cy="-29" r="4" fill="#ffdfac"/>';
-      svg+='<g transform="translate('+x+' '+y+')">'+art+'</g>';
+      svg+='<g transform="translate('+x+' '+y+') scale('+(i>4?.7:.82)+')"><ellipse cy="2" rx="27" ry="4" fill="#393b40" opacity=".18"/>'+art+'</g>';
     }
-    if(count){for(let j=0;j<Math.min(5,count);j++){const yy=140+j*13;svg+='<path d="M-10 '+yy+' Q80 '+(yy-10)+' 172 '+yy+' T370 '+yy+'" fill="none" stroke="#efe5e7" stroke-width="'+(tired?4:1.4)+'" opacity="'+Math.min(.25,.035+level*.017)+'"/>'}}
-    if(tension)svg+='<path d="M13 90Q42 68 73 85T133 80 M22 104Q60 82 100 99" stroke="#e4d8ef" opacity=".42" fill="none" stroke-linecap="round"/>';
-    if(calm)svg+='<ellipse cx="180" cy="268" rx="62" ry="10" stroke="#d0c4df" opacity=".35" fill="none"/>';
-    for(let j=0;j<Math.min(14,data.notes);j++){const x=20+rand(150+j)*320,y=115+rand(180+j)*106;svg+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="9" fill="url(#'+id+'r)"/><circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="2" fill="#fff1c8"/>'}
-    if(data.played)svg+='<g fill="none" stroke="#c5b3ee" opacity=".58"><ellipse cx="180" cy="258" rx="40" ry="11"/><ellipse cx="180" cy="258" rx="54" ry="15"/></g>';
-    if(data.pulse)svg+='<path d="M110 282h30l5 -7 5 14 7 -20 5 13h88" fill="none" stroke="#f1bac9" stroke-width="1.4" opacity=".72"/>';
-    return svg+'<rect y="265" width="360" height="55" fill="url(#'+id+'g)"/></svg>';
+
+    // The number of notes is represented by small natural fireflies, not decoration.
+    for(let j=0;j<Math.min(14,data.notes);j++){const x=30+rand(550+j)*300,y=190+rand(580+j)*94;svg+='<circle cx="'+n(x)+'" cy="'+n(y)+'" r="8" fill="'+url("r")+'"/><circle cx="'+n(x)+'" cy="'+n(y)+'" r="1.25" fill="#fff1c8"/>'}
+    if(data.played||calm){for(let i=0;i<(data.played?3:1);i++)svg+='<ellipse cx="185" cy="254" rx="'+(16+i*9)+'" ry="'+(2.1+i*1.3)+'" fill="none" stroke="#f4e4df" stroke-width=".6" opacity="'+(.48-i*.11)+'"/>'}
+    if(count&&level>=0){svg+='<ellipse cx="120" cy="188" rx="135" ry="'+(tired?16:8)+'" fill="'+url("mist")+'" opacity="'+n(.16+Math.min(10,level)*.035)+'"/>'}
+    if(data.pulse){for(let i=0;i<4;i++)svg+='<path d="M'+(95+i*16)+' 270q8 -3 16 0" fill="none" stroke="#ebc5c2" stroke-width=".7" opacity=".6"/>'}
+    return svg+'<rect y="278" width="360" height="52" fill="'+url("bottom")+'"/></svg>';
   }
   function mountPanorama(parent,selectedDay){
     const root=document.createElement("section");root.className="st-panorama";parent.append(root);
@@ -127,7 +169,7 @@
       nav.replaceChildren();const prev=button("‹",()=>select(panoOffset(day,-1)));prev.setAttribute("aria-label","Предыдущий день");nav.append(prev);
       for(let i=-3;i<=3;i++){const k=panoOffset(day,i),date=new Date(k+"T12:00:00"),b=button("",()=>select(k));b.disabled=k>today;b.setAttribute("aria-pressed",String(k===day));b.setAttribute("aria-label",date.toLocaleDateString("ru-RU",{day:"numeric",month:"long"}));b.classList.toggle("has-data",days.has(k));const wk=document.createElement("span");wk.textContent=date.toLocaleDateString("ru-RU",{weekday:"short"});const num=document.createElement("b");num.textContent=date.getDate();b.append(wk,num,document.createElement("i"));nav.append(b)}
       const next=button("›",()=>select(panoOffset(day,1)));next.disabled=day>=today;next.setAttribute("aria-label","Следующий день");nav.append(next);
-      visual.innerHTML=panoramaArt(day,data);const caption=document.createElement("div");caption.className="st-panorama-caption";caption.textContent=demo?"Пример композиции":days.has(day)?"Твой день":"Пока нет отметок";visual.append(caption);
+      visual.innerHTML=panoramaArt(day,data);const caption=document.createElement("div");caption.className="st-panorama-caption";caption.textContent=demo?"Пример композиции":days.has(day)?"Твой день":"Пока нет отметок";if(demo||!days.has(day))visual.append(caption);
       tags.replaceChildren();const add=t=>{const el=document.createElement("span");el.textContent=t;tags.append(el)};
       const seen=new Map();for(const e of data.events)seen.set(e.label,(seen.get(e.label)||0)+1);for(const [label,n] of seen)add(label+(n>1?" · "+n:""));
       const stateNames=new Set(data.states.map(x=>x.name));for(const name of stateNames)add(name);
