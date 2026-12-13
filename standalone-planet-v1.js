@@ -2286,7 +2286,7 @@ const cache=Object.create(null),stars=[];
 for(let {r,d,size,fit=1,stamp} of marks){
  const p=new T.Group(),k=r.kind;
  layers[k].add(p);align(p,d);p.position.copy(d).multiplyScalar(surface.radiusAt(d));
- let target={p,r};targets.push(target);
+ let target={p,r,d,stamp:stamp??r.minute};targets.push(target);
  if(stamp!=null&&stamp!==r.minute)target.guide=line(layers[k],[dir(stamp,.16).multiplyScalar(1.24),dir(r.minute).multiplyScalar(1.32)],0xffe6b9,.85);
  if(k==='event'){place(p,r,size,cache);p.scale.setScalar(.86*fit)}
  else if(k==='state'){
@@ -2313,6 +2313,26 @@ for(const {p,r} of targets){
  const factor=markerScale;
  p.scale.multiplyScalar(factor);
  for(const child of p.children)if(child.renderOrder===-2){child.position.y*=radius/factor;child.scale.multiplyScalar(radius/factor)}
+}
+// Keep the walker's silhouette clear while preserving each mark's clock angle.
+// Shift crowded columns together, leaving the outermost track for the traveller.
+const tracks=targets.filter(t=>!t.r.all&&['event','state','squish','bio'].includes(t.r.kind));
+for(const t of tracks){t.baseScale=t.p.scale.clone();t.basePosition=t.p.position.clone();t.shift=0}
+function clearPath(){
+ for(const t of tracks){
+  const delta=Math.abs(minute-t.stamp),distance=Math.min(delta,1440-delta);
+  const u=walker.visible?Math.min(1,Math.max(0,(87-distance)/47)):0;
+  const shift=u*u*(3-2*u);
+  if(t.shift===shift)continue;
+  t.shift=shift;
+  const {p,d}=t;
+  const radial=Math.hypot(d.x,d.y)*(1-.295*shift);
+  const n=dir(t.stamp,Math.sqrt(1-radial*radial));
+  align(p,n);
+  if(shift)p.position.copy(n).multiplyScalar((surface.radiusAt(n)+(t.r.kind==='squish'?.115:0))*radius);
+  else p.position.copy(t.basePosition);
+  p.scale.copy(t.baseScale).multiplyScalar(1-.17*shift)
+ }
 }
 // The marker and actor use the exact same local direction as hour ticks.
 const cursor=new T.Group();root.add(cursor);
@@ -2360,7 +2380,7 @@ function render(dt){
  elapsed+=dt;cycles=(cycles+dt*.96)%1;
  const normal=dir(minute);
  walker.visible=cursor.visible=today||replay;
- align(walker,normal);walker.position.copy(normal).multiplyScalar(radius);
+ clearPath();align(walker,normal);walker.position.copy(normal).multiplyScalar(radius*surface.radiusAt(normal));
  cursor.position.copy(normal).multiplyScalar(1.407);
  cursor.rotation.z=-minute*tau/1440;
  actor.pose(cycles,1,1/.255);

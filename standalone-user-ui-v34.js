@@ -1621,7 +1621,7 @@
       s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);reject(Error(src))};document.head.append(s)})}
     if(!planetLoad)planetLoad=(async()=>{
       if(!window.SetkaPlanetThree)await load('standalone-planet-three-v1.js?v=117');
-      if(!window.SetkaDayPlanet)await load('standalone-planet-v1.js?v=119');
+      if(!window.SetkaDayPlanet)await load('standalone-planet-v1.js?v=120');
       if(!window.SetkaDayPlanet)throw Error('planet')
     })().catch(e=>{planetLoad=null;throw e});
     return planetLoad
@@ -1640,7 +1640,7 @@
   function queueThumb(orbit,prefs,k,rows){
     const config=planetConfig(prefs,k);
     // Cache pixels only. No note bodies or personal records in the cache key.
-    const key=JSON.stringify([config.world,config.girl,config.radius,config.marks,config.today,rows.map(r=>[r.kind,r.minute,r.all,r.value,r.kind==='event'||r.kind==='state'?r.text:null,r.samples])]);
+    const key=JSON.stringify([config.world,config.girl,config.radius,config.marks,config.today,rows.map(r=>[r.kind,r.minute,r.all,r.value,r.metric,r.kind==='event'||r.kind==='state'?r.text:null,r.samples])]);
     const draw=view=>{if(!orbit.isConnected||!orbit.classList.contains('p117'))return;
       const c=document.createElement('canvas');c.width=c.height=196;c.getContext('2d').drawImage(view,0,0);orbit.replaceChildren(c)};
     if(thumbCache.has(key)&&!config.today){draw(thumbCache.get(key));return}
