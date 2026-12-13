@@ -677,6 +677,7 @@
     .st34-note-open-mark{position:absolute;right:12px;bottom:12px;height:30px;padding:0 11px;border:1px solid rgba(255,255,255,.25);border-radius:15px;background:rgba(0,0,0,.62);display:flex;align-items:center;color:#fff;font-size:10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
     .st34-note-no-preview{border:1px dashed rgba(255,255,255,.13);border-radius:18px;padding:22px;text-align:center;color:rgba(255,255,255,.3);font-size:11px}
   `;
+  style.textContent+="\n    /* Today background: decorative only, no data changes or additional renderer. */\n    .st-day-page[data-today-bg]:not([data-today-bg=\"classic\"]),.st-day-bg-preview[data-today-bg]:not([data-today-bg=\"classic\"]){position:relative;isolation:isolate;background-color:#090a0d;background-repeat:no-repeat;border-radius:18px}\n    .st-day-page[data-today-bg=\"atmosphere\"],.st-day-bg-preview[data-today-bg=\"atmosphere\"]{background-image:radial-gradient(ellipse 95% 29% at 12% 8%,var(--bg-a),transparent 95%),radial-gradient(ellipse 92% 28% at 88% 29%,var(--bg-b),transparent 95%),radial-gradient(ellipse 100% 32% at 16% 52%,var(--bg-c),transparent 95%),radial-gradient(ellipse 96% 28% at 90% 75%,var(--bg-d),transparent 95%),radial-gradient(ellipse 92% 26% at 25% 96%,var(--bg-e),transparent 95%)}\n    .st-day-page[data-today-bg=\"horizon\"],.st-day-bg-preview[data-today-bg=\"horizon\"]{background-image:radial-gradient(circle 45px at 78% 90px,var(--bg-sun) 96%,transparent 100%),radial-gradient(ellipse 95% 190px at 78% 90px,var(--bg-a),transparent 90%),radial-gradient(ellipse 120% 270px at -18% 365px,var(--bg-b) 63%,transparent 64%),radial-gradient(ellipse 115% 245px at 118% 445px,var(--bg-c) 65%,transparent 66%),radial-gradient(ellipse 120% 260px at 5% 585px,var(--bg-d) 67%,transparent 68%),linear-gradient(180deg,var(--bg-e),transparent 75%);background-size:100% 660px;background-repeat:repeat-y}\n    .st-day-page[data-today-bg=\"glass\"],.st-day-bg-preview[data-today-bg=\"glass\"]{background-image:radial-gradient(ellipse 90% 26% at 75% 14%,var(--bg-a),transparent 90%),radial-gradient(ellipse 100% 30% at 10% 44%,var(--bg-c),transparent 95%),radial-gradient(ellipse 100% 35% at 85% 85%,var(--bg-e),transparent 95%)}\n    #st34Layer #stBody.st-day-page[data-today-bg=\"glass\"] .st-day-card,#st34Layer #stBody.st-day-page[data-today-bg=\"glass\"] .st-day-note-slot{background:linear-gradient(135deg,var(--bg-glass-a),var(--bg-glass-b) 55%,#111111cf);box-shadow:inset 0 1px 0 #ffffff0b}\n    .st-day-page[data-today-bg=\"flows\"],.st-day-bg-preview[data-today-bg=\"flows\"]{background-image:radial-gradient(ellipse 100% 36% at -15% 11%,transparent 50%,var(--bg-a) 62%,transparent 78%),radial-gradient(ellipse 105% 36% at 112% 34%,transparent 49%,var(--bg-b) 62%,transparent 79%),radial-gradient(ellipse 110% 34% at -12% 57%,transparent 47%,var(--bg-c) 60%,transparent 77%),radial-gradient(ellipse 110% 33% at 110% 77%,transparent 48%,var(--bg-d) 61%,transparent 78%),radial-gradient(ellipse 95% 22% at 20% 97%,var(--bg-e),transparent 90%)}\n    .st-day-page[data-today-bg=\"atmosphere\"] .st-day-card,.st-day-page[data-today-bg=\"horizon\"] .st-day-card,.st-day-page[data-today-bg=\"flows\"] .st-day-card{background-color:#111111bd}\n    .st-day-page[data-today-bg=\"atmosphere\"] .st-day-note-slot,.st-day-page[data-today-bg=\"horizon\"] .st-day-note-slot,.st-day-page[data-today-bg=\"flows\"] .st-day-note-slot{background-color:#111111bd}\n    .st-day-page[data-bg-motion=\"true\"]:not([data-today-bg=\"classic\"])::before,.st-day-bg-preview[data-bg-motion=\"true\"]:not([data-today-bg=\"classic\"])::before{content:\"\";position:absolute;z-index:-1;pointer-events:none;inset:0 0 auto;height:min(420px,100%);background:radial-gradient(ellipse at 65% 36%,var(--bg-b),transparent 68%);animation:setka-today-bg-breathe 12s ease-in-out infinite alternate}\n    @keyframes setka-today-bg-breathe{from{opacity:.15;transform:translateY(0)}to{opacity:.75;transform:translateY(12px)}}\n    @media(prefers-reduced-motion:reduce){.st-day-page[data-bg-motion=\"true\"]::before,.st-day-bg-preview[data-bg-motion=\"true\"]::before{animation:none!important;opacity:.2;transform:none}}\n    .st-day-bg-options{display:grid;gap:10px;min-width:0;margin:8px 0 14px;padding:12px;border:1px solid #393939;border-radius:18px;background:#101010}\n    .st-day-bg-options h3{margin:0;font-size:15px;color:#eee}\n    .st-day-bg-options p{margin:0;color:#aaa;font-size:11px;line-height:1.45}\n    .st-day-bg-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}\n    .st-day-bg-choices button{display:grid;gap:5px;align-content:center;min-height:56px;padding:7px;border:1px solid #444;border-radius:12px;background:#171717;color:#ddd;font:12px system-ui;text-align:left}\n    .st-day-bg-choices button[aria-pressed=\"true\"]{border-color:#e5e5e5;background:#292929;color:#fff}\n    .st-day-bg-choices i{height:14px;border-radius:6px;background:#222;display:block}\n    .st-day-bg-choices [data-bg-choice=\"atmosphere\"] i{background:radial-gradient(ellipse at 20% 30%,#8d9dc7,transparent 65%),radial-gradient(ellipse at 80% 75%,#507d68,transparent 65%),#171b23}\n    .st-day-bg-choices [data-bg-choice=\"horizon\"] i{background:radial-gradient(circle at 70% 25%,#e5bd86 8%,transparent 10%),radial-gradient(ellipse at 25% 100%,#81647d 48%,transparent 50%),#242c3c}\n    .st-day-bg-choices [data-bg-choice=\"glass\"] i{background:linear-gradient(130deg,#222a40,#705e84,#283e3a)}\n    .st-day-bg-choices [data-bg-choice=\"flows\"] i{background:linear-gradient(135deg,#171a28 20%,#557f85 35%,#171a28 52%,#8d729f 66%,#171a28 85%)}\n    .st-day-bg-options label{display:grid;gap:4px;font-size:12px;color:#ddd}\n    .st-day-bg-options output{font-variant-numeric:tabular-nums;color:#ccc}\n    .st-day-bg-options .st-bg-motion{display:flex;justify-content:space-between;align-items:center;min-height:34px}\n    .st-day-bg-options .st-bg-motion input{width:20px;height:20px;accent-color:#bda9e4}\n    .st-day-bg-preview{min-height:150px;position:relative;display:grid;justify-items:center;align-content:center;gap:12px;padding:10px;background:#090a0d;border:1px solid #343434;border-radius:13px;overflow:hidden}\n    .st-day-bg-preview[data-today-bg=\"horizon\"]{background-size:100% 240px;background-image:radial-gradient(circle 20px at 75% 32px,var(--bg-sun) 96%,transparent 100%),radial-gradient(ellipse 100% 110px at 10% 145px,var(--bg-b) 62%,transparent 63%),radial-gradient(ellipse 110% 100px at 100% 183px,var(--bg-d) 66%,transparent 67%),linear-gradient(180deg,var(--bg-a),transparent)}\n    .st-day-bg-preview-orb{width:58px;aspect-ratio:1;border:1px solid #c6c7d0;border-radius:50%;background:radial-gradient(circle at 40% 35%,#4b545d,#12151c 70%);display:grid;place-items:center;color:#ddd;font-size:22px}\n    .st-day-bg-preview-row{display:flex;gap:5px;width:100%}\n    .st-day-bg-preview-row span{flex:1;min-width:0;border:1px solid #777;border-radius:9px;background:#111c;padding:8px 2px;text-align:center;font-size:10px;color:#eee}\n    .st-day-bg-preview[data-today-bg=\"glass\"] .st-day-bg-preview-row span{background:linear-gradient(135deg,var(--bg-glass-a),var(--bg-glass-b),#111c)}\n    .st-day-bg-preview-row span:nth-child(1){border-color:#f4d45d}.st-day-bg-preview-row span:nth-child(2){border-color:#4fd39a}.st-day-bg-preview-row span:nth-child(3){border-color:#c45cff}\n";
   document.head.appendChild(style);
 
   function action(c,title,sub,fn){
@@ -2007,6 +2008,54 @@
   C.mountQuickStateGrid=mountQuickStateGrid;
   C.getTodayStateView=()=>{const d=C.getData(),day=dayKey(new Date()),r=dayRows(d).get(day),periodStates=dayStateObservations(r);return {day,stateMap:activeDayStates(r,periodStates),periodStates,mood:dayMoodScore(r),colorOf:x=>observationColor(r,x,"state")}};
   C.applyQuickStateTheme=applyDayMoodTheme;
+
+  const TODAY_BG_STYLES=[["classic","Классический"],["atmosphere","Живая атмосфера"],["horizon","Живой горизонт"],["glass","Цветное стекло"],["flows","Световые потоки"]];
+  const todayBgKey=()=>scopedDayKey("setka:today-background:v1");
+  const todayBgMemory=new Map();
+  function todayBgPrefs(){
+    const key=todayBgKey();let p=todayBgMemory.get(key);
+    if(!p)try{p=JSON.parse(localStorage.getItem(key)||"null")}catch(_){}
+    return {mode:TODAY_BG_STYLES.some(x=>x[0]===p?.mode)?p.mode:"classic",level:Number.isFinite(p?.level)?Math.max(0,Math.min(100,p.level)):55,motion:p?.motion===true}
+  }
+  function todayBgColors(row){
+    // Chronological observations from the same day projection, never inferred from notes.
+    const values=visibleDayMoods(row).map(e=>e.payload.value).filter(v=>DAY_MOOD_COLORS[v]);
+    const sequence=values.filter((v,i)=>i===0||v!==values[i-1]);
+    const hasMarks=sequence.length>0||dayStateObservations(row).length>0||dayEventObservations(row).length>0||!!(row?.notes?.length||row?.ms||row?.pulse||row?.sessions?.length);
+    return {active:hasMarks,colors:sequence.map(v=>DAY_MOOD_COLORS[v])}
+  }
+  function paintTodayBackground(el,p,info){
+    if(!el)return;
+    const strength=p.level/100;
+    const mode=info.active&&strength>0?p.mode:"classic";
+    el.dataset.todayBg=mode;el.dataset.bgMotion=String(mode!=="classic"&&p.motion);
+    const palette=info.colors.length?info.colors:["#a0a4b2"];
+    const sample=i=>palette[Math.round(i*(palette.length-1)/4)];
+    const rgba=(c,a)=>{const n=parseInt(c.slice(1),16);return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+Math.max(0,Math.min(1,a*strength)).toFixed(3)+")"};
+    for(const [i,k] of ["a","b","c","d","e"].entries())el.style.setProperty("--bg-"+k,rgba(sample(i),p.mode==="flows"?.44:p.mode==="horizon"?.36:.46));
+    el.style.setProperty("--bg-sun",rgba(sample(1),.63));
+    el.style.setProperty("--bg-glass-a",rgba(sample(0),.26));
+    el.style.setProperty("--bg-glass-b",rgba(sample(4),.14));
+  }
+  function applyTodayBackground(el,row){paintTodayBackground(el,todayBgPrefs(),todayBgColors(row))}
+  function todayBackgroundSettings(body){
+    const p=todayBgPrefs(),box=document.createElement("section");box.className="st-day-bg-options";
+    box.innerHTML='<h3>Фон</h3><p>Цвета выбранного дня. Рамки отметок сохраняют свои исходные цвета.</p><div class="st-day-bg-choices"></div><div class="st-day-bg-preview" aria-label="Предпросмотр фона"><div class="st-day-bg-preview-orb">◉</div><div class="st-day-bg-preview-row"><span>Состояния</span><span>События</span><span>Заметки</span></div></div><p>Пример нескольких настроений — не запись в дневнике.</p><label>Интенсивность фона <output></output><input class="st-day-guide-range" type="range" min="0" max="100" step="1" aria-label="Интенсивность фона"></label><label class="st-bg-motion">Плавное движение<input type="checkbox" aria-label="Плавное движение фона"></label>';
+    const anchor=body.querySelector(".p117-options");if(anchor)anchor.after(box);else body.prepend(box);
+    const choices=box.querySelector(".st-day-bg-choices"),range=box.querySelector('input[type="range"]'),motion=box.querySelector('input[type="checkbox"]'),out=box.querySelector("output"),preview=box.querySelector(".st-day-bg-preview");
+    range.value=String(p.level);motion.checked=p.motion;
+    for(const [id,label] of TODAY_BG_STYLES){const btn=document.createElement("button");btn.type="button";btn.dataset.bgChoice=id;const swatch=document.createElement("i");swatch.setAttribute("aria-hidden","true");btn.append(swatch,document.createTextNode(label));btn.onclick=()=>{p.mode=id;update(true)};choices.append(btn)}
+    function update(save){
+      if(save){const key=todayBgKey();todayBgMemory.set(key,{...p});try{localStorage.setItem(key,JSON.stringify(p))}catch(_){}}
+      out.textContent=p.level+"%";
+      for(const btn of choices.children)btn.setAttribute("aria-pressed",String(btn.dataset.bgChoice===p.mode));
+      paintTodayBackground(preview,p,{active:true,colors:[DAY_MOOD_COLORS[2],DAY_MOOD_COLORS[3],DAY_MOOD_COLORS[4],DAY_MOOD_COLORS[5]]});
+      const page=document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)");
+      if(save&&page){const day=page.dataset.renderedDay||daySelected||dayKey(new Date());applyTodayBackground(page,dayRows(C.getData()).get(day))}
+    }
+    range.oninput=()=>{p.level=Number(range.value);update(true)};motion.onchange=()=>{p.motion=motion.checked;update(true)};update(false)
+  }
+
   // Information uses the very same SVG renderer as real recorded days.
   // All controls below are a local demonstration, never research events.
   function showTodayInfo(trigger,settings=false){
@@ -2105,6 +2154,7 @@
     const savedStatus=document.createElement("div");savedStatus.className="st-day-guide-save-status";savedStatus.setAttribute("role","status");savedStatus.hidden=true;body.prepend(savedStatus);
     let settingsChanged=false,settingsSequence=0;
     planetSettings(body,()=>{settingsChanged=true});
+    todayBackgroundSettings(body);
     function applySettings(){
       settingsChanged=true;const sequence=++settingsSequence,submitted={style:styleId,level,frame:frameColor,frameLevel};
       savedStyle=styleId;savedLevel=level;savedFrame=frameColor;savedFrameLevel=frameLevel;
@@ -2190,7 +2240,7 @@
     // remain untouched during in-place refreshes.
     if(refresh!==true&&daySelected===today){dayPeriodView=null;dayMoodFocus=null;dayMoodDraft=null}
     const existing=refresh===true?document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)"):null,b=existing||C.screen("Сегодня","","SETKA",C.showPatterns);const retainedNote=existing?.dataset.renderedDay===daySelected?existing?.querySelector(".st-day-note-panel"):null;if(existing)b.replaceChildren();b.classList.add("st-day-page");b.dataset.renderedDay=daySelected;mountTodayInfo();C.mountTodayPanoramaFlip?.(b);
-    const footprintStyle=readDayFootprintStyle(),all=dayRows(d),r=all.get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[],ms:0,played:false},isToday=daySelected===today,editingPast=daySelected<today&&dayEditDate===daySelected;applyDayMoodTheme(b,dayMoodScore(r,daySelected<today));
+    const footprintStyle=readDayFootprintStyle(),all=dayRows(d),r=all.get(daySelected)||{ex:[],sessions:[],notes:[],checks:[],marks:[],ms:0,played:false},isToday=daySelected===today,editingPast=daySelected<today&&dayEditDate===daySelected;applyDayMoodTheme(b,dayMoodScore(r,daySelected<today));applyTodayBackground(b,r);
     const calendar=document.createElement("section");calendar.className="st-day-calendar";calendar.style.setProperty("--calendar-frame",displayDayFrameColor());calendar.innerHTML='<div class="st-day-month"><span>'+esc(dayDate(daySelected).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"}))+'</span><button type="button" class="st-day-toggle" aria-expanded="'+dayFull+'">'+esc(dayMonth.toLocaleDateString("ru-RU",{month:"long"}))+' '+(dayFull?"⌃":"⌄")+'</button></div>';b.append(calendar);
     const toggle=calendar.querySelector(".st-day-toggle");toggle.onclick=()=>{dayFull=!dayFull;const date=dayDate(daySelected);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);dayRefresh()};
     function selectDate(k,closeMonth=false){if(k!==daySelected)dayEditDate=null;daySelected=k;const date=dayDate(k);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);if(closeMonth)dayFull=false;dayStateEdit=null;dayScopePrompt?.resolve(null);dayMoodDraft=null;dayMoodFocus=null;dayPeriodView=null;dayStatePicker=false;dayTagPicker=false;dayRefresh()}
@@ -2513,7 +2563,7 @@
         }else btn.querySelector(".st-day-orbit").innerHTML=mark.svg;
         btn.classList.toggle("has-footprint",mark.active);btn.classList.toggle("has-date-mood",mark.mood!==null);btn.style.setProperty("--date-accent",dayMoodColor(mark.mood));
       }
-      applyDayMoodTheme(b,dayMoodScore(fresh,previewDay<today));
+      applyDayMoodTheme(b,dayMoodScore(fresh,previewDay<today));applyTodayBackground(b,fresh);
       const freshItems=journalItems(C.getData(),fresh),currentItems=viewId?freshItems.filter(x=>x.periodId===viewId):freshItems;
       const n=freshItems.filter(x=>["state","mood","event"].includes(x.kind)).length;
       const counter=stats.querySelectorAll(".st-day-counter-cell b")[2];if(counter)counter.textContent=String(n);
