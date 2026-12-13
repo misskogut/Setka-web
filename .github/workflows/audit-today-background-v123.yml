@@ -1,0 +1,42 @@
+name: Audit published Today settings
+on:
+  push:
+    branches: ['audit/today-background-v123']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Check actual published app
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+          const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+          page.on('pageerror',e=>console.log('PAGEERROR',e.message,e.stack));
+          page.on('requestfailed',r=>console.log('FAILED',r.url(),r.failure()));
+          page.on('response',r=>{if(r.status()>=400||r.url().includes('standalone-user-ui-v34.js'))console.log('RESPONSE',r.status(),r.url())});
+          try{
+            await page.goto('https://misskogut.github.io/Setka-web/polar-2026-12-13-123/standalone-v34-cycle-logo3d.html',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.waitForFunction(()=>window.__SETKA_PARTICIPANT_UI_V34__===true,{},{timeout:25000});
+            console.log('BOOT',await page.evaluate(()=>({url:location.href,build:document.querySelector('meta[name=setka-release-build]')?.content,ui:window.__SETKA_PARTICIPANT_UI_V34__,sheet:!!window.__SETKA_SHEET_LAYOUT_V1__,script:[...document.scripts].find(s=>s.src.includes('standalone-user-ui-v34'))?.src})));
+            await page.evaluate(()=>window.SetkaStandaloneV34.showToday());
+            await page.locator('#stTodayTools [data-today-settings]').waitFor({state:'visible',timeout:10000});
+            await page.locator('#stTodayTools [data-today-settings]').click();
+            await page.locator('.st-day-bg-options').waitFor({state:'visible',timeout:10000});
+            const choices=await page.locator('[data-bg-choice]').allTextContents();
+            console.log('SETTINGS',choices);
+            assert.equal(choices.length,5);
+            await page.locator('[data-bg-choice=flows]').click();
+            assert.equal(await page.locator('.st-day-bg-preview').getAttribute('data-today-bg'),'flows');
+            console.log('PASS Today settings, choices and preview');
+          } finally {await browser.close()}
+          JS
