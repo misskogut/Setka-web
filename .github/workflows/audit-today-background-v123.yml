@@ -7,36 +7,62 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
       - name: Check actual published app
         run: |
           node --input-type=module <<'JS'
           import {chromium} from 'playwright';
           import assert from 'node:assert/strict';
+          const base='https://misskogut.github.io/Setka-web/polar-2026-12-13-124/';
+          const rev='1278b1b91b37d6ccc869be6a3c3d66e17dffe02d';
+          let ready=false;
+          for(let i=0;i<40;i++){try{const r=await fetch(base+'standalone-release.json?audit='+rev,{cache:'no-store'});if(r.ok&&(await r.json()).build===rev){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,5000))}
+          assert.ok(ready,'Published revision missing');
           const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
           const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
           page.on('pageerror',e=>console.log('PAGEERROR',e.message,e.stack));
           page.on('requestfailed',r=>console.log('FAILED',r.url(),r.failure()));
           page.on('response',r=>{if(r.status()>=400||r.url().includes('standalone-user-ui-v34.js'))console.log('RESPONSE',r.status(),r.url())});
           try{
-            await page.goto('https://misskogut.github.io/Setka-web/polar-2026-12-13-123/standalone-v34-cycle-logo3d.html',{waitUntil:'domcontentloaded',timeout:45000});
+            await page.goto('https://misskogut.github.io/Setka-web/polar-2026-12-13-124/standalone-v34-cycle-logo3d.html',{waitUntil:'domcontentloaded',timeout:45000});
             await page.waitForFunction(()=>window.__SETKA_PARTICIPANT_UI_V34__===true,{},{timeout:25000});
             console.log('BOOT',await page.evaluate(()=>({url:location.href,build:document.querySelector('meta[name=setka-release-build]')?.content,ui:window.__SETKA_PARTICIPANT_UI_V34__,sheet:!!window.__SETKA_SHEET_LAYOUT_V1__,script:[...document.scripts].find(s=>s.src.includes('standalone-user-ui-v34'))?.src})));
-            await page.evaluate(()=>window.SetkaStandaloneV34.showToday());
+            await page.evaluate(()=>{
+              const C=window.SetkaStandaloneV34,scope=window.SetkaDataScopeV1;
+              localStorage.setItem(scope?.key?.('setka:day-planet:v1')||'setka:day-planet:v1',JSON.stringify({active:true,world:7,girl:true}));
+              const now=new Date(),at=now.toISOString(),offset=-now.getTimezoneOffset();
+              C.moodObservations=()=>[{id:'audit-mood',value:4,source:'day',observedAt:at,recordedAtV1:at,localOffsetMinutes:offset,confirmed:true,timeScopeV1:'moment'}];
+              C.showToday();
+            });
             await page.locator('#stTodayTools [data-today-settings]').waitFor({state:'visible',timeout:10000});
             await page.locator('#stTodayTools [data-today-settings]').click();
+            await page.locator('.st-day-guide.p117-enabled').waitFor({state:'visible'});
+            await page.locator('.st-day-bg-tab').click();
+            assert.ok(await page.locator('.st-day-guide').evaluate(el=>Array.from(el.children).findIndex(x=>x.classList.contains('st-day-bg-tab'))<Array.from(el.children).findIndex(x=>x.classList.contains('p117-options'))));
             await page.locator('.st-day-bg-options').waitFor({state:'visible',timeout:10000});
             const choices=await page.locator('[data-bg-choice]').allTextContents();
             console.log('SETTINGS',choices);
             assert.equal(choices.length,5);
             await page.locator('[data-bg-choice=flows]').click();
             assert.equal(await page.locator('.st-day-bg-preview').getAttribute('data-today-bg'),'flows');
-            console.log('PASS Today settings, choices and preview');
+            for(const mode of ['atmosphere','horizon','glass','flows']){
+              await page.locator('[data-bg-choice='+mode+']').click();
+              const result=await page.evaluate(()=>{
+                const layer=document.querySelector('#st34Layer'),header=layer.querySelector('.st-today-header'),body=layer.querySelector('#stBody');
+                return {mode:layer.dataset.todayBg,image:getComputedStyle(layer).backgroundImage,header:getComputedStyle(header).backgroundColor,body:getComputedStyle(body).backgroundColor,styles:Array.from(body.querySelectorAll('.st-day-card')).map(x=>({name:x.querySelector('h3')?.textContent,color:getComputedStyle(x).backgroundColor,image:getComputedStyle(x).backgroundImage}))};
+              });
+              console.log('THEME',mode,JSON.stringify(result));
+              assert.equal(result.mode,mode);assert.notEqual(result.image,'none');assert.equal(result.header,'rgba(0, 0, 0, 0)');assert.equal(result.body,'rgba(0, 0, 0, 0)');
+              assert.ok(result.styles.length>=3);for(const card of result.styles)assert.ok(mode==='glass'?card.image.includes('gradient'):card.color==='rgba(17, 17, 17, 0.62)',JSON.stringify(card));
+            }
+            await page.locator('[data-bg-choice=classic]').click();
+            assert.equal(await page.locator('#st34Layer').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
+            console.log('PASS: planet mode, background button order, all themes, full sheet, transparent header and cards');
           } finally {await browser.close()}
           JS
