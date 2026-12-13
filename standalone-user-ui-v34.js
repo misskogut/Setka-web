@@ -2043,6 +2043,9 @@
     box.innerHTML='<h3>Фон</h3><p>Цвета выбранного дня. Рамки отметок сохраняют свои исходные цвета.</p><div class="st-day-bg-choices"></div><div class="st-day-bg-preview" aria-label="Предпросмотр фона"><div class="st-day-bg-preview-orb">◉</div><div class="st-day-bg-preview-row"><span>Состояния</span><span>События</span><span>Заметки</span></div></div><p>Пример нескольких настроений — не запись в дневнике.</p><label>Интенсивность фона <output></output><input class="st-day-guide-range" type="range" min="0" max="100" step="1" aria-label="Интенсивность фона"></label><label class="st-bg-motion">Плавное движение<input type="checkbox" aria-label="Плавное движение фона"></label>';
     const anchor=body.querySelector(".p117-options");if(anchor)anchor.after(box);else body.prepend(box);
     const choices=box.querySelector(".st-day-bg-choices"),range=box.querySelector('input[type="range"]'),motion=box.querySelector('input[type="checkbox"]'),out=box.querySelector("output"),preview=box.querySelector(".st-day-bg-preview");
+    const selectedPage=document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)");
+    const selectedDate=selectedPage?.dataset.renderedDay||daySelected||dayKey(new Date());
+    const selectedColors=todayBgColors(dayRows(C.getData()).get(selectedDate));
     range.value=String(p.level);motion.checked=p.motion;
     for(const [id,label] of TODAY_BG_STYLES){const btn=document.createElement("button");btn.type="button";btn.dataset.bgChoice=id;const swatch=document.createElement("i");swatch.setAttribute("aria-hidden","true");btn.append(swatch,document.createTextNode(label));btn.onclick=()=>{p.mode=id;update(true)};choices.append(btn)}
     function update(save){
@@ -2051,7 +2054,7 @@
       for(const btn of choices.children)btn.setAttribute("aria-pressed",String(btn.dataset.bgChoice===p.mode));
       paintTodayBackground(preview,p,{active:true,colors:[DAY_MOOD_COLORS[2],DAY_MOOD_COLORS[3],DAY_MOOD_COLORS[4],DAY_MOOD_COLORS[5]]});
       const page=document.querySelector("#st34Layer #stBody.st-day-page:not(.st-journal-page)");
-      if(save&&page){const day=page.dataset.renderedDay||daySelected||dayKey(new Date());applyTodayBackground(page,dayRows(C.getData()).get(day))}
+      if(save&&page&&page.dataset.renderedDay===selectedDate)paintTodayBackground(page,p,selectedColors);
     }
     range.oninput=()=>{p.level=Number(range.value);update(true)};motion.onchange=()=>{p.motion=motion.checked;update(true)};update(false)
   }
