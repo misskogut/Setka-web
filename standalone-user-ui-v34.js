@@ -1544,6 +1544,10 @@
       put('bio',x,'Пульс','Пульс',Math.round(x.value)+' уд/мин',x.value);
       rows.at(-1).samples=ss.filter((_,i)=>i%Math.ceil(ss.length/96)===0).map(s=>s.value)
     }
+    if(typeof dayFootprint==='function'&&rows.some(r=>r.kind==='mood')){
+      const {moods,uniformMood}=dayFootprint(r).timeline;
+      rows.dialTimeline={moods:moods.map(({minute,value})=>({minute,value})),uniformMood}
+    }
     return rows
   }
   const planetCSS=document.createElement('style');
@@ -1587,7 +1591,7 @@
   document.head.append(planetCSS);
   function planetSettings(body,changed){
     const prefs=planetPrefs(),box=document.createElement('section');box.className='p117-options';
-    box.innerHTML='<h3>В календаре</h3><div class="p117-switch"><button>Сквиш дня</button><button>Планета дня</button></div><div class="p117-more"><canvas class="p119-preview" width="196" height="196" hidden></canvas><label>Размер планеты<output></output><input type="range" aria-label="Размер планеты" min="65" max="112"></label><label>Размер отметок<output></output><input type="range" aria-label="Размер отметок" min="45" max="165"></label><h3>Вид планеты</h3><div class="p117-list"></div><p></p><h3>Путешественник</h3><div class="p117-switch"><button>Девочка</button><button>Мальчик</button></div><p>Коснись планеты в центре календаря, чтобы её увеличить. Вращай пальцем, коснись предмета или звезды, чтобы открыть запись.</p></div>';
+    box.innerHTML='<h3>В календаре</h3><div class="p117-switch"><button>Сквиш дня</button><button>Планета дня</button></div><div class="p117-more"><canvas class="p119-preview" width="196" height="196" hidden></canvas><label>Размер планеты<output></output><input type="range" aria-label="Размер планеты" min="65" max="112"></label><label>Размер отметок<output></output><input type="range" aria-label="Размер отметок" min="45" max="165"></label><h3>Вид планеты</h3><div class="p117-list"></div><p></p><h3>Путешественник</h3><div class="p117-switch"><button>Девочка</button><button>Мальчик</button></div><p>Коснись центральной планеты или повторно нажми выбранное число в календаре месяца. Вращай пальцем, коснись предмета или звезды, чтобы открыть запись.</p></div>';
     body.prepend(box);
     const [modes,people]=box.querySelectorAll('.p117-switch'),list=box.querySelector('.p117-list');
     let timer;
@@ -1621,13 +1625,21 @@
       s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);reject(Error(src))};document.head.append(s)})}
     if(!planetLoad)planetLoad=(async()=>{
       if(!window.SetkaPlanetThree)await load('standalone-planet-three-v1.js?v=117');
-      if(!window.SetkaDayPlanet)await load('standalone-planet-v1.js?v=120');
+      if(!window.SetkaDayPlanet)await load('standalone-planet-v1.js?v=121');
       if(!window.SetkaDayPlanet)throw Error('planet')
     })().catch(e=>{planetLoad=null;throw e});
     return planetLoad
   }
   const thumbCache=new Map(),thumbQueue=new Map();
-  let thumbFrame=0;
+  let thumbFrame=0,thumbOwner;
+  function rememberThumb(key,c){
+    thumbCache.delete(key);
+    if(thumbCache.size>=100)thumbCache.delete(thumbCache.keys().next().value);
+    thumbCache.set(key,c)
+  }
+  function thumbKey(config,rows){
+    return JSON.stringify([config.world,config.girl,config.radius,config.marks,config.today,config.future,rows.dialTimeline,rows.map(r=>[r.kind,r.minute,r.all,r.value,r.metric,r.kind==='event'||r.kind==='state'?r.text:null,r.samples])])
+  }
   function planetConfig(prefs,k){
     const today=dayKey(new Date());
     return {...prefs,today:k===today,future:k>today}
@@ -1640,10 +1652,10 @@
   function queueThumb(orbit,prefs,k,rows){
     const config=planetConfig(prefs,k);
     // Cache pixels only. No note bodies or personal records in the cache key.
-    const key=JSON.stringify([config.world,config.girl,config.radius,config.marks,config.today,rows.map(r=>[r.kind,r.minute,r.all,r.value,r.metric,r.kind==='event'||r.kind==='state'?r.text:null,r.samples])]);
+    const key=thumbKey(config,rows);
     const draw=view=>{if(!orbit.isConnected||!orbit.classList.contains('p117'))return;
       const c=document.createElement('canvas');c.width=c.height=196;c.getContext('2d').drawImage(view,0,0);orbit.replaceChildren(c)};
-    if(thumbCache.has(key)&&!config.today){draw(thumbCache.get(key));return}
+    if(thumbCache.has(key)){draw(thumbCache.get(key));if(!config.today)return}
     if(!thumbQueue.has(key))thumbQueue.set(key,{prefs,k,rows,targets:[]});
     thumbQueue.get(key).targets.push({draw,orbit});
     pumpThumbs()
@@ -1656,16 +1668,22 @@
       const [key,task]=next;thumbQueue.delete(key);
       try{if(task.targets.some(t=>t.orbit.isConnected)){
         const c=document.createElement('canvas');snapshotPlanet(c,task.prefs,task.k,task.rows);
-        if(thumbCache.size>=36)thumbCache.delete(thumbCache.keys().next().value);
-        thumbCache.set(key,c);for(const {draw} of task.targets)draw(c)
+        rememberThumb(key,c);for(const {draw} of task.targets)draw(c)
       }}finally{pumpThumbs()}
     })
   }
   function stopPlanet(){
-    planetPending=null;thumbCache.clear();thumbQueue.clear();cancelAnimationFrame(thumbFrame);thumbFrame=0;
-    if(planetMount){planetMount.watch.disconnect();planetMount.engine.destroy();planetMount.canvas.remove();planetMount=null}
+    planetPending=null;thumbQueue.clear();cancelAnimationFrame(thumbFrame);thumbFrame=0;
+    if(planetMount){planetMount.watch.disconnect();
+      const {engine,canvas,key}=planetMount;
+      if(canvas.isConnected&&canvas.width===196&&key){
+        const c=document.createElement('canvas');c.width=c.height=196;
+        engine.repaint();c.getContext('2d').drawImage(canvas,0,0);rememberThumb(key,c)
+      }
+      planetMount.engine.destroy();planetMount.canvas.remove();planetMount=null}
   }
   function planetDate(btn,prefs,k,mark,d,row,live){
+    const owner=planetKey();if(thumbOwner!==owner){thumbOwner=owner;thumbCache.clear()}
     const orbit=btn.querySelector('.st-day-orbit');orbit.classList.add('p117');orbit.replaceChildren();
     if(!live){
       planetLibrary().then(()=>{if(orbit.isConnected)queueThumb(orbit,prefs,k,planetRows(d,row))}).catch(()=>{});
@@ -1676,10 +1694,11 @@
     req.ready=planetLibrary().then(()=>{
       if(planetPending!==req||!orbit.isConnected)return;
       const canvas=planetSurface??=document.createElement('canvas');orbit.append(canvas);
-      const engine=window.SetkaDayPlanet.mount(canvas,planetRows(d,row),prefs.world,prefs.girl,planetConfig(prefs,k));
+      const rows=planetRows(d,row),config=planetConfig(prefs,k),key=thumbKey(config,rows);
+      const engine=window.SetkaDayPlanet.mount(canvas,rows,prefs.world,prefs.girl,config);
       const watch=new MutationObserver(()=>{if(!orbit.isConnected&&planetMount?.orbit===orbit){dayZoom?.cleanup(false);stopPlanet()}});
       watch.observe(document.getElementById('st34Layer')?.parentNode||document.body,{subtree:true,childList:true});
-      planetMount={engine,canvas,orbit,watch};return planetMount
+      planetMount={engine,canvas,orbit,watch,key};return planetMount
     }).catch(()=>{if(planetPending===req){planetSurface?.remove();planetSurface=null}});
   }
   async function openPlanet(btn){
@@ -2184,7 +2203,7 @@
       const names=["настроение","состояния","события","заметки","биосквиш","сессии"],summary=names.filter((_,i)=>mark.flags[i]);
       if(all.get(k)?.ms>0)summary.push("сквиши: "+(mark.minutes?mark.minutes+" мин":"менее минуты"));
       btn.setAttribute("aria-label",k+(k===today?", сегодня":"")+(summary.length?", "+summary.join(", "):", нет отметок"));btn.setAttribute("aria-pressed",String(k===daySelected));if(k===today)btn.setAttribute("aria-current","date");
-      btn.innerHTML=(withWeekday?'<span class="st-day-weekday">'+["Вс","Пн","Вт","Ср","Чт","Пт","Сб"][date.getDay()]+'</span>':"")+'<span class="st-day-orbit-slot"><span class="st-day-orbit">'+mark.svg+'</span></span><span class="st-day-date-number">'+date.getDate()+'</span>';if(dayAppearance.active)planetDate(btn,dayAppearance,k,mark,d,all.get(k),withWeekday&&k===daySelected);return btn
+      btn.innerHTML=(withWeekday?'<span class="st-day-weekday">'+["Вс","Пн","Вт","Ср","Чт","Пт","Сб"][date.getDay()]+'</span>':"")+'<span class="st-day-orbit-slot"><span class="st-day-orbit">'+mark.svg+'</span></span><span class="st-day-date-number">'+date.getDate()+'</span>';if(dayAppearance.active)planetDate(btn,dayAppearance,k,mark,d,all.get(k),k===daySelected);return btn
     }
     dayClockTimer=setInterval(()=>{
       if(!calendar.isConnected){clearInterval(dayClockTimer);dayClockTimer=0;return}
@@ -2221,7 +2240,7 @@
       viewport.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.mode&&Math.max(Math.abs(dx),Math.abs(dy))>7){drag.mode=Math.abs(dx)>Math.abs(dy)*1.15?"h":"v";if(drag.mode==="h"){suppress=true;try{viewport.setPointerCapture(e.pointerId)}catch(_){}}}if(drag.mode!=="h")return;if(e.cancelable)e.preventDefault();const dt=Math.max(1,e.timeStamp-drag.lastT);drag.v=.28*drag.v+.72*(e.clientX-drag.lastX)/dt;drag.lastX=e.clientX;drag.lastT=e.timeStamp;drag.pos=Math.max(-1,Math.min(1,-dx/Math.max(1,viewport.clientWidth)));paintMonth(drag.pos)});
       viewport.addEventListener("pointerup",e=>{if(!drag||drag.id!==e.pointerId)return;const g=drag;drag=null;if(g.mode!=="h")return;const v=e.timeStamp-g.lastT<100?g.v:0;moveMonth(Math.abs(g.pos)>.24?Math.sign(g.pos):Math.abs(v)>.35?-Math.sign(v):0)});
       viewport.addEventListener("pointercancel",()=>{const g=drag;drag=null;if(g?.mode==="h")moveMonth(0)});
-      viewport.addEventListener("click",e=>{if(suppress||busy){e.preventDefault();return}const btn=e.target.closest?.("button[data-day]");if(btn)selectDate(btn.dataset.day)});
+      viewport.addEventListener("click",e=>{if(suppress||busy){e.preventDefault();return}const btn=e.target.closest?.("button[data-day]");if(btn){if(dayAppearance.active&&btn.dataset.day===daySelected)openPlanet(btn);else selectDate(btn.dataset.day)}});
       viewport.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();moveMonth(e.key==="ArrowLeft"?-1:1)}});
     }else{
       const track=document.createElement("div");track.className="st-day-calendar-track st-day-carousel";track.innerHTML='<span class="st-day-side-hint left" aria-hidden="true">‹</span><div class="st-day-carousel-viewport" role="group" tabindex="0" aria-label="Даты. Листай влево и вправо"></div><span class="st-day-side-hint right" aria-hidden="true">›</span>';calendar.append(track);
@@ -2243,7 +2262,7 @@
           const dist=i-position,g=geometry(w,dist);
           btn.style.setProperty("--day-x",g.x+"px");btn.style.setProperty("--day-hit-width",Math.max(22,g.diameter)+"px");// Keep both edge dates mounted and let the symmetric viewport clip their actual geometry.
           btn.style.setProperty("--day-visible","visible");
-          btn.style.setProperty("--day-scale",String(g.diameter/34));
+          btn.style.setProperty("--day-scale",String((g.diameter+(dayAppearance.active?g.emphasis*Math.max(0,centerShape.ring-centerShape.diameter-3):0))/34));
           btn.style.setProperty("--day-number-scale",String(g.dateScale));
           btn.style.setProperty("--day-emphasis",String(g.emphasis));btn.style.setProperty("--day-z",String(Math.round(g.emphasis*10)));
         }
@@ -2490,7 +2509,7 @@
       for(const btn of calendar.querySelectorAll("button[data-day]"))if(btn.dataset.day===previewDay){
         if(dayAppearance.active){
           if(btn===planetPending?.btn)stopPlanet();
-          planetDate(btn,dayAppearance,previewDay,mark,C.getData(),fresh,btn.classList.contains("center-focus"))
+          planetDate(btn,dayAppearance,previewDay,mark,C.getData(),fresh,btn.dataset.day===daySelected)
         }else btn.querySelector(".st-day-orbit").innerHTML=mark.svg;
         btn.classList.toggle("has-footprint",mark.active);btn.classList.toggle("has-date-mood",mark.mood!==null);btn.style.setProperty("--date-accent",dayMoodColor(mark.mood));
       }

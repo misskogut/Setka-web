@@ -2185,6 +2185,22 @@ function software(canvas){
    gradient.addColorStop(0,o.material.color.getStyle());gradient.addColorStop(1,'rgba(0,0,0,0)');
    ctx.fillStyle=gradient;ctx.fillRect(x-w/2,y-w/2,w,w);return
   }
+  if(o.userData.dial){
+   const until=o.material.uniforms.until.value;
+   ctx.globalAlpha=1;ctx.lineWidth=Math.max(1.4,Math.min(size,height)*cameraZoom*.012);
+   for(const seg of o.userData.dial){
+    const end=Math.min(until,seg.end);if(end<=seg.start)break;
+    ctx.beginPath();let first=true;ctx.strokeStyle=seg.color;
+    const steps=Math.ceil((end-seg.start)/6);
+    for(let i=0;i<=steps;i++){
+     const v=project(dir(seg.start+(end-seg.start)*i/steps).multiplyScalar(1.407).applyMatrix4(o.matrixWorld)),[x,y]=dot(v);
+     if(depth[Math.round(y)*size+Math.round(x)]<v.z-.0001){first=true;continue}
+     if(first)ctx.moveTo(x,y);else ctx.lineTo(x,y);first=false
+    }
+    ctx.stroke()
+   }
+   return
+  }
   if(!o.isLine)return;
   ctx.beginPath();const a=o.geometry.attributes.position;let move=true;
   for(let i=0;i<a.count;i++){
@@ -2214,6 +2230,11 @@ function software(canvas){
 function mount(canvas,rows,index,girl,config={},snapshot=null){
 const radius=config.radius??1,markerScale=config.marks??1,today=!!config.today;
 const nowMinute=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60+d.getMilliseconds()/60000};
+const past=!today&&!config.future;
+const moodRows=rows.filter(r=>r.kind==='mood');
+const timeline=rows.dialTimeline??{uniformMood:moodRows.some(r=>!r.all)?null:moodRows.at(-1)?.value,moods:moodRows.filter(r=>!r.all)};
+const palette=Object.fromEntries(colors.map((c,i)=>[i+1,'#'+c.toString(16).padStart(6,'0')]));
+const dial=config.future?[]:window.SetkaObservationsV1?.dayClockSegments(timeline,1440,true,palette)??[{start:0,end:1440,color:'#ffffff',colorEnd:'#ffffff'}];
 const previousHalo=halo;
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.1,20),root=new T.Group(),layers={},targets=[],actions=[];
 for(let k of ['ring','mood','event','state','note','squish','bio']){layers[k]=new T.Group();root.add(layers[k])}
@@ -2234,33 +2255,38 @@ let s=new T.Sprite(new T.SpriteMaterial({map:halo,color,transparent:true,opacity
 function arc(a,b,r,z=0,n=84){return Array.from({length:n+1},(_,i)=>dir(a+(b-a)*i/n,z).multiplyScalar(r))}
 function clockRing(){
 let p=layers.ring;
-for(let [r,o] of [[1.4,.95],[1.44,.3],[1.32,.23]])line(p,arc(0,1440,r,0,240),0xdadfff,o);
+for(let [r,o] of [[1.4,.26],[1.44,.15],[1.32,.13]])line(p,arc(0,1440,r,0,240),0xdadfff,o);
 let ticks=[];for(let i=0;i<144;i++){let m=i*10;ticks.push(dir(m).multiplyScalar(1.4),dir(m).multiplyScalar(i%6?1.378:1.325))}
-line(p,ticks,0xe4e6ff,.88,true);
+line(p,ticks,0xe4e6ff,.58,true);
 for(let i=0;i<24;i+=3){
 let major=i%6===0,t=texture((c,n)=>{c.fillStyle=major?'white':'#bfc2dc';c.textAlign='center';c.textBaseline='middle';c.font='500 70px Arial';c.fillText(String(i).padStart(2,'0'),64,67)}),s=new T.Sprite(new T.SpriteMaterial({map:t,transparent:true,depthWrite:false}));s.scale.setScalar(major?.245:.177);s.position.copy(dir(i*60).multiplyScalar(1.546));p.add(s)}
 }
 function moods(rows){
 const p=layers.mood,positions=[],tints=[],alphas=[],minutes=[];
-function strip(a,b,inner,outer,z,c,alpha){
+function strip(a,b,inner,outer,z,c,alpha,last=c){
 let steps=Math.max(2,Math.ceil((b-a)/6));
 for(let i=0;i<steps;i++){
 for(let [j,r,v] of [[0,inner,0],[1,inner,0],[0,outer,1],[1,inner,0],[1,outer,1],[0,outer,1]]){
 let x=dir(a+(b-a)*(i+j)/steps,z).multiplyScalar(r);
-minutes.push(a+(b-a)*(i+j)/steps);positions.push(...x.toArray());tints.push(...c.toArray());alphas.push(alpha[v])
+minutes.push(a+(b-a)*(i+j)/steps);positions.push(...x.toArray());tints.push(...c.clone().lerp(last,(i+j)/steps).toArray());alphas.push(alpha[v])
 }}}
 rows.forEach((r,i)=>{
 let b=rows[i+1]?.minute??Math.min(1440,r.minute+240),c=C(colors[r.value-1]),a=r.minute;
 
-strip(a,b,1.392,1.416,0,c,[1,1]);strip(a,b,1.31,1.394,0,c,[0,.39]);strip(a,b,1.416,1.48,0,c,[.4,0]);
 strip(a,b,.88,1.04,.31,c,[0,.27]);strip(a,b,1.04,1.27,.31,c,[.27,0]);
 let marker=new T.Group();marker.position.copy(dir(a).multiplyScalar(1.405));p.add(marker);targets.push({p:marker,r});glow(marker,vec(0,0,0),.15,c,1)
 });
+for(const seg of dial){
+ const a=seg.start,b=seg.end,c=C(seg.color),d=C(seg.colorEnd);
+ strip(a,b,1.387,1.427,0,c,[1,1],d);
+ strip(a,b,1.313,1.387,0,c,[0,.31],d);
+ strip(a,b,1.427,1.49,0,c,[.29,0],d)
+}
 if(!positions.length)return;
 let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('stamp',new T.Float32BufferAttribute(minutes,1));g.setAttribute('tint',new T.Float32BufferAttribute(tints,3));g.setAttribute('opacity',new T.Float32BufferAttribute(alphas,1));
 p.add(new T.Mesh(g,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{until:{value:1440}},forceSinglePass:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
 vertexShader:'attribute float stamp; varying float mark; attribute vec3 tint; attribute float opacity; varying vec4 hue; void main(){mark=stamp;hue=vec4(tint,opacity);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-fragmentShader:'uniform float until; varying float mark; varying vec4 hue; void main(){if(mark>until)discard; gl_FragColor=vec4(pow(hue.rgb,vec3(.4545)),hue.a); }'})))}
+fragmentShader:'uniform float until; varying float mark; varying vec4 hue; void main(){if(mark>until)discard; gl_FragColor=vec4(pow(hue.rgb,vec3(.4545)),hue.a); }'})));p.children.at(-1).userData.dial=dial}
 function star(p,c){
 let pts=[];for(let i=0;i<8;i++){let a=i*tau/8,r=i%2?.012:.056;pts.push(vec(Math.cos(a)*r,Math.sin(a)*r,0))}
 let faces=[];pts.forEach((v,i)=>{for(let z of [-.021,.021])faces.push(v,pts[(i+1)%8],vec(0,0,z))});
@@ -2346,7 +2372,7 @@ if(!sharedRenderer){
  catch(error){sharedRenderer=software(canvas)}
 }
 const renderer=sharedRenderer;
-let big=false,playing=false,replay=false,minute=today?nowMinute():0,cycles=0,panX=0,panY=0,zoom=1,raf=0,last=0,elapsed=0,visible=true,lost=false,dead=false,selected=null,close,controls,card,restorePlay=false;
+let big=false,playing=false,replay=false,minute=today?nowMinute():past?(performance.now()*.04)%1440:0,cycles=0,panX=0,panY=0,zoom=1,raf=0,last=0,elapsed=0,visible=true,lost=false,dead=false,selected=null,close,controls,card,restorePlay=false;
 const ptr=new Map();
 function clock(){
  if(!controls||today)return;
@@ -2377,16 +2403,17 @@ function show(item){
 function render(dt){
  if(today)minute=nowMinute();
  else if(replay&&playing){minute+=dt*40;if(minute>=1440){minute=0;replay=playing=false;clock()}}
+ else if(past&&!replay)minute=(minute+dt*40)%1440;
  elapsed+=dt;cycles=(cycles+dt*.96)%1;
  const normal=dir(minute);
- walker.visible=cursor.visible=today||replay;
+ walker.visible=cursor.visible=today||past;
  clearPath();align(walker,normal);walker.position.copy(normal).multiplyScalar(radius*surface.radiusAt(normal));
  cursor.position.copy(normal).multiplyScalar(1.407);
  cursor.rotation.z=-minute*tau/1440;
  actor.pose(cycles,1,1/.255);
  pin.scale.setScalar((big?1:1.52)+.1*Math.sin(elapsed*3));
  for(const item of targets){item.p.visible=!replay||item.r.all||item.r.minute<=minute;if(item.guide)item.guide.visible=item.p.visible}
- for(const o of layers.mood.children)if(o.material?.uniforms?.until)o.material.uniforms.until.value=replay?minute:1440;
+ for(const o of layers.mood.children)if(o.material?.uniforms?.until)o.material.uniforms.until.value=today?minute:past?1440:0;
  for(const f of actions)f(elapsed);
  const width=big?Math.max(1,canvas.clientWidth):196,height=big?Math.max(1,canvas.clientHeight):196;
  const dpi=big?Math.min(devicePixelRatio||1,2.5,Math.sqrt((renderer.cpu?530000:2200000)/(width*height))):1;
