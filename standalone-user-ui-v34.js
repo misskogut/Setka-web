@@ -1518,7 +1518,7 @@
   function planetPrefs(){
     const key=planetKey();let p=planetTemp.get(key);
     if(!p)try{p=JSON.parse(localStorage.getItem(key))}catch{}
-    return {active:p?.active===true,world:planetThemes.some(t=>t[0]===p?.world)?p.world:7,girl:p?.girl!==false,radius:Number.isFinite(p?.radius)?Math.min(1.12,Math.max(.65,p.radius)):1,marks:Number.isFinite(p?.marks)?Math.min(1.65,Math.max(.45,p.marks)):1}
+    return {active:p?.active===true,world:planetThemes.some(t=>t[0]===p?.world)?p.world:7,girl:p?.girl!==false,traveller:Number.isFinite(p?.traveller)?Math.min(1.6,Math.max(.6,p.traveller)):1,radius:Number.isFinite(p?.radius)?Math.min(1.12,Math.max(.65,p.radius)):1,marks:Number.isFinite(p?.marks)?Math.min(1.65,Math.max(.45,p.marks)):1}
   }
   function planetRows(d,r){
     const rows=[],O=window.SetkaObservationsV1;
@@ -1592,7 +1592,7 @@
   document.head.append(planetCSS);
   function planetSettings(body,changed){
     const prefs=planetPrefs(),box=document.createElement('section');box.className='p117-options';
-    box.innerHTML='<h3>В календаре</h3><div class="p117-switch"><button>Сквиш дня</button><button>Планета дня</button></div><div class="p117-more"><canvas class="p119-preview" width="196" height="196" hidden></canvas><label>Размер планеты<output></output><input type="range" aria-label="Размер планеты" min="65" max="112"></label><label>Размер отметок<output></output><input type="range" aria-label="Размер отметок" min="45" max="165"></label><h3>Вид планеты</h3><div class="p117-list"></div><p></p><h3>Путешественник</h3><div class="p117-switch"><button>Девочка</button><button>Мальчик</button></div><p>Коснись центральной планеты или повторно нажми выбранное число в календаре месяца. Вращай пальцем, коснись предмета или звезды, чтобы открыть запись.</p></div>';
+    box.innerHTML='<h3>В календаре</h3><div class="p117-switch"><button>Сквиш дня</button><button>Планета дня</button></div><div class="p117-more"><canvas class="p119-preview" width="196" height="196" hidden></canvas><label>Размер планеты<output></output><input type="range" aria-label="Размер планеты" min="65" max="112"></label><label>Размер отметок<output></output><input type="range" aria-label="Размер отметок" min="45" max="165"></label><label>Размер путешественника<output></output><input type="range" aria-label="Размер путешественника" min="60" max="160"></label><h3>Вид планеты</h3><div class="p117-list"></div><p></p><h3>Путешественник</h3><div class="p117-switch"><button>Девочка</button><button>Мальчик</button></div><p>Коснись центральной планеты или повторно нажми выбранное число в календаре месяца. Вращай пальцем, коснись предмета или звезды, чтобы открыть запись.</p></div>';
     body.prepend(box);
     const [modes,people]=box.querySelectorAll('.p117-switch'),list=box.querySelector('.p117-list');
     let timer;
@@ -1602,7 +1602,7 @@
       const data=C.getData(),day=daySelected||dayKey(new Date()),r=dayRows(data).get(day);
       planetLibrary().then(()=>{if(box.isConnected&&prefs.active&&!dayZoom){snapshotPlanet(preview,prefs,day,planetRows(data,r));preview.hidden=false}}).catch(()=>{preview.hidden=true})
     }
-    for(const [i,k] of ['radius','marks'].entries()){
+    for(const [i,k] of ['radius','marks','traveller'].entries()){
       const input=box.querySelectorAll('input')[i],out=box.querySelectorAll('output')[i];input.value=Math.round(prefs[k]*100);out.textContent=input.value+'%';
       input.oninput=()=>{prefs[k]=+input.value/100;out.textContent=input.value+'%';update(true)}
     }
@@ -1626,7 +1626,7 @@
       s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);reject(Error(src))};document.head.append(s)})}
     if(!planetLoad)planetLoad=(async()=>{
       if(!window.SetkaPlanetThree)await load('standalone-planet-three-v1.js?v=117');
-      if(!window.SetkaDayPlanet)await load('standalone-planet-v1.js?v=121');
+      if(!window.SetkaDayPlanet)await load('standalone-planet-v1.js?v=123');
       if(!window.SetkaDayPlanet)throw Error('planet')
     })().catch(e=>{planetLoad=null;throw e});
     return planetLoad
@@ -1639,7 +1639,7 @@
     thumbCache.set(key,c)
   }
   function thumbKey(config,rows){
-    return JSON.stringify([config.world,config.girl,config.radius,config.marks,config.today,config.future,rows.dialTimeline,rows.map(r=>[r.kind,r.minute,r.all,r.value,r.metric,r.kind==='event'||r.kind==='state'?r.text:null,r.samples])])
+    return JSON.stringify([config.world,config.girl,config.radius,config.marks,config.traveller,config.today,config.future,rows.dialTimeline,rows.map(r=>[r.kind,r.minute,r.all,r.value,r.metric,r.kind==='event'||r.kind==='state'?r.text:null,r.samples])])
   }
   function planetConfig(prefs,k){
     const today=dayKey(new Date());
@@ -1713,6 +1713,9 @@
     overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Планета дня');
     overlay.innerHTML='<div class="p117-shade"></div><div class="p119-stage"></div><button hidden class="p119-replay" aria-label="Показать ход дня">▷</button><div role="status" hidden class="p117-pop"><small></small><strong></strong><p></p><button aria-label="Закрыть карточку">×</button></div>';
     const q=s=>overlay.querySelector(s),visual=q('.p119-stage'),shade=q('.p117-shade'),card=q('.p117-pop'),tour=q('.p119-replay');
+    const backdrop=document.getElementById('st34SheetBackdrop'),priorBackdrop=backdrop?.inert;
+    if(backdrop)backdrop.inert=true;
+    overlay.addEventListener('click',e=>e.stopPropagation());
     const from=orbit.getBoundingClientRect();document.body.append(overlay);visual.append(canvas);orbit.style.visibility='hidden';if(layer)layer.inert=true;
     const to=visual.getBoundingClientRect(),small='translate('+(from.left+from.width/2-to.left-to.width/2)+'px,'+(from.top+from.height/2-to.top-to.height/2)+'px) scale('+(from.width/Math.max(Math.min(to.width,to.height),1))+')',full='none';
     const duration=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?0:280;
@@ -1722,10 +1725,12 @@
     const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(card.hidden)cleanup();else card.querySelector('button').click()}};
     function finish(){if(done)return;done=true;document.removeEventListener('keydown',key,true);
       if(planetMount===mounted){orbit.append(canvas);orbit.style.visibility='';engine.shrink()}
-      overlay.remove();if(layer)layer.inert=prior;if(was?.isConnected)was.focus({preventScroll:true});dayZoom=null;pumpThumbs()}
+      overlay.remove();if(layer)layer.inert=prior;if(backdrop)backdrop.inert=priorBackdrop;
+      const focus=was?.isConnected&&layer?.contains(was)?was:btn;
+      if(focus.isConnected)focus.focus({preventScroll:true});dayZoom=null;pumpThumbs()}
     function cleanup(animate=true){
       if(!animate||!duration||!visual.animate){finish();return}
-      if(closing)return;closing=true;overlay.style.pointerEvents='none';tour.hidden=card.hidden=true;
+      if(closing)return;closing=true;visual.style.pointerEvents='none';tour.hidden=card.hidden=true;
       visual.animate([{transform:full},{transform:small}],{duration,fill:'forwards'});shade.animate([{opacity:1},{opacity:0}],{duration,fill:'forwards'});setTimeout(finish,duration)
     }
     dayZoom={overlay,cleanup,day:btn.dataset.day,svg:orbit};

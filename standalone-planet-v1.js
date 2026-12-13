@@ -2058,7 +2058,7 @@ lib.makeTraveller = function(girl,refined=false) {
 const {objectArt,placeArt,emblemArt,orbitalArt,botanyArt,glassArt,makeWorld,makeTraveller}=lib;
 const stateNames=["Внутреннее спокойствие","Радость","Вдохновение","Ясность мышления","Концентрация","Энергия","Расслабление","Качество сна","Внутреннее напряжение","Стресс","Усталость","Трудно заснуть","Головная боль","Туман в голове","Усталость глаз","Раздражительность"];
 const timeText=m=>[Math.floor(m/60)%24,Math.floor(m%60)].map(n=>String(n).padStart(2,'0')).join(':');
-function dir(m,z=0){let a=m*tau/1440,s=Math.sqrt(1-z*z);return vec(-Math.sin(a)*s,-Math.cos(a)*s,z)}
+function dir(m,z=0){let a=m*tau/1440,s=Math.sqrt(1-z*z);return vec(Math.sin(a)*s,Math.cos(a)*s,z)}
 function align(o,n){let x=vec(n.y,-n.x,0).normalize();o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,n,vec().crossVectors(x,n)));return o}
 function dispose(o){let all=new Set();o.traverse(b=>{if(b.isInstancedMesh)b.dispose();if(b.geometry)all.add(b.geometry);for(let m of [].concat(b.material||[])){all.add(m);if(m.map)all.add(m.map)}});all.forEach(x=>x.dispose());o.removeFromParent()}
 function line(parent,points,color,opacity=1,segments=false){let o=new (segments?T.LineSegments:T.Line)(new T.BufferGeometry().setFromPoints(points),new T.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));parent.add(o);return o}
@@ -2365,7 +2365,7 @@ const cursor=new T.Group();root.add(cursor);
 const pin=new T.Mesh(new T.SphereGeometry(.034,12,8),new T.MeshBasicMaterial({color:0xffffff}));
 cursor.add(pin);glow(cursor,vec(0,0,0),.27,0xffe3a8,.93);
 line(cursor,arc(-11,11,1.409,0,16).map(v=>v.sub(dir(0).multiplyScalar(1.409))),0xffefbc,1);
-const walker=new T.Group(),actor=makeTraveller(girl,true);walker.add(actor);actor.scale.setScalar(.255*radius);root.add(walker);
+const walker=new T.Group(),actor=makeTraveller(girl,true);walker.add(actor);const strideScale=.255*(config.traveller??1);actor.scale.setScalar(strideScale*radius);root.add(walker);
 clearTimeout(idle);if(sharedRenderer&&sharedRenderer.domElement!==canvas){sharedRenderer.dispose();sharedRenderer=null}
 if(!sharedRenderer){
  try{sharedRenderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})}
@@ -2410,7 +2410,7 @@ function render(dt){
  clearPath();align(walker,normal);walker.position.copy(normal).multiplyScalar(radius*surface.radiusAt(normal));
  cursor.position.copy(normal).multiplyScalar(1.407);
  cursor.rotation.z=-minute*tau/1440;
- actor.pose(cycles,1,1/.255);
+ actor.pose(cycles,1,1/strideScale);
  pin.scale.setScalar((big?1:1.52)+.1*Math.sin(elapsed*3));
  for(const item of targets){item.p.visible=!replay||item.r.all||item.r.minute<=minute;if(item.guide)item.guide.visible=item.p.visible}
  for(const o of layers.mood.children)if(o.material?.uniforms?.until)o.material.uniforms.until.value=today?minute:past?1440:0;
@@ -2456,7 +2456,8 @@ function magnify(r,x,y,dx=0,dy=0){
  panX=shift((panX-u)*zoom/old+u+dx);panY=shift((panY-v)*zoom/old+v+dy)
 }
 const gap=()=>{let [a,b]=ptr.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};
-canvas.onpointerdown=e=>{if(!big)return;canvas.setPointerCapture?.(e.pointerId);ptr.set(e.pointerId,e);origin=e;moved=ptr.size>1};
+let tapReady=false;
+canvas.onpointerdown=e=>{tapReady=false;if(!big)return;canvas.setPointerCapture?.(e.pointerId);ptr.set(e.pointerId,e);origin=e;moved=ptr.size>1};
 canvas.onpointermove=e=>{
  const old=ptr.get(e.pointerId);if(!big||!old)return;
  if(ptr.size===2){dismiss();const g=gap(),[a,b]=ptr.values();ptr.set(e.pointerId,e);
@@ -2469,7 +2470,15 @@ canvas.onpointermove=e=>{
 canvas.onwheel=e=>{if(!big)return;e.preventDefault();dismiss();magnify(Math.exp(-e.deltaY*.002),e.clientX,e.clientY)};
 canvas.onpointercancel=e=>{moved=true;ptr.delete(e.pointerId)};
 canvas.onpointerup=e=>{
- if(!big||!ptr.delete(e.pointerId)||moved)return;
+ tapReady=big&&ptr.delete(e.pointerId)&&!moved&&!ptr.size&&Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY)<=6;
+};
+// Consume the browser click before returning the canvas to the calendar.
+// Otherwise iOS can deliver the end of a tap to the sheet backdrop.
+canvas.onclick=e=>{
+ if(!big)return;
+ e.preventDefault();e.stopPropagation();
+ if(!tapReady)return;
+ tapReady=false;
  let hit=null,best=24;
  for(const item of targets){if(!item.p.visible)continue;let v=project(item);if(!v)continue;
   let d=Math.hypot(v.x-e.clientX,v.y-e.clientY);if(d<best){hit=item;best=d}}
@@ -2485,9 +2494,9 @@ return {
   card.querySelector('button').onclick=dismiss;
   render(0);wake()
  },
- shrink(){dismiss();ptr.clear();controls=card=close=null;big=replay=playing=false;root.quaternion.identity();panX=panY=0;zoom=1;render(0);wake()},
+ shrink(){dismiss();tapReady=false;ptr.clear();controls=card=close=null;big=replay=playing=false;root.quaternion.identity();panX=panY=0;zoom=1;render(0);wake()},
  repaint(){if(!dead&&!big)render(0)},
- destroy(){window.removeEventListener('resize',resize);canvas.onwheel=null;dead=true;cancelAnimationFrame(raf);observer?.disconnect();document.removeEventListener('visibilitychange',wake);canvas.onpointerdown=canvas.onpointerup=canvas.onpointercancel=canvas.onpointermove=null;canvas.removeEventListener('webglcontextlost',onLost);canvas.removeEventListener('webglcontextrestored',onRestored);dispose(root);halo?.dispose();renderer.renderLists.dispose();idle=setTimeout(()=>{renderer.dispose();sharedRenderer=null},12000)}
+ destroy(){window.removeEventListener('resize',resize);canvas.onclick=canvas.onwheel=null;dead=true;cancelAnimationFrame(raf);observer?.disconnect();document.removeEventListener('visibilitychange',wake);canvas.onpointerdown=canvas.onpointerup=canvas.onpointercancel=canvas.onpointermove=null;canvas.removeEventListener('webglcontextlost',onLost);canvas.removeEventListener('webglcontextrestored',onRestored);dispose(root);halo?.dispose();renderer.renderLists.dispose();idle=setTimeout(()=>{renderer.dispose();sharedRenderer=null},12000)}
 }
 }
 window.SetkaDayPlanet={mount};
