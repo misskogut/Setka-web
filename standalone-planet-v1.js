@@ -2107,6 +2107,110 @@ const palettes={
 };
 const colors=[0xff435f,0xff9655,0xf4d45d,0x4fd39a,0xc45cff];
 let halo,sharedRenderer,idle;
+// A CPU z-buffer for browsers with GPU contexts disabled. Shares the exact
+// scene graph, camera, bones and pointer projection with the WebGL path.
+function software(canvas){
+ const ctx=canvas.getContext('2d',{alpha:true});
+ if(!ctx)throw Error('canvas unavailable');
+ let size,image,pixels,depth,back,backZ,key='',points=new Float32Array(0),staticMesh=null;
+ const local=new T.Matrix4(),normal=new T.Matrix3(),inst=new T.Matrix4(),matrix=new T.Matrix4(),view=new T.Matrix4();
+ const p=vec(),n=vec(),color=C(0),ic=C(0),one=C(0xffffff);
+ function triangle(a,b,c){
+  const v=points,x=v[a],y=v[a+1],u=v[b]-x,w=v[b+1]-y,s=v[c]-x,t=v[c+1]-y,det=u*t-w*s;
+  if(Math.abs(det)<.0001)return;
+  const x0=Math.max(0,Math.ceil(Math.min(x,v[b],v[c]))),x1=Math.min(size-1,Math.floor(Math.max(x,v[b],v[c])));
+  const y0=Math.max(0,Math.ceil(Math.min(y,v[b+1],v[c+1]))),y1=Math.min(size-1,Math.floor(Math.max(y,v[b+1],v[c+1])));
+  for(let j=y0;j<=y1;j++){
+   let i=j*size+x0;
+   for(let h=x0;h<=x1;h++,i++){
+    let l=((h-x)*t-(j-y)*s)/det,m=((j-y)*u-(h-x)*w)/det,k=1-l-m;
+    if(k<-.00001||l<-.00001||m<-.00001)continue;
+    let z=v[a+2]*k+v[b+2]*l+v[c+2]*m;
+    if(z>=depth[i])continue;
+    depth[i]=z;
+    const j4=i*4;
+    pixels[j4]=k*v[a+3]+l*v[b+3]+m*v[c+3];
+    pixels[j4+1]=k*v[a+4]+l*v[b+4]+m*v[c+4];
+    pixels[j4+2]=k*v[a+5]+l*v[b+5]+m*v[c+5];pixels[j4+3]=255
+   }
+  }
+ }
+ function mesh(o){
+  if(!o.isMesh||o.renderOrder===-2)return;
+  const mat=o.material,g=o.geometry,attr=g.attributes,pos=attr.position,land=attr.terrain,kind=mat.uniforms?.kind?.value;
+  if(attr.stamp||!pos||mat.opacity===0)return;
+  const count=pos.count;
+  if(points.length<count*6)points=new Float32Array(count*6);
+  for(let j=0;j<(o.isInstancedMesh?o.count:1);j++){
+   local.copy(o.matrixWorld);
+   if(o.isInstancedMesh){o.getMatrixAt(j,inst);local.multiply(inst)}
+   ic.copy(one);if(o.instanceColor)o.getColorAt(j,ic);
+   matrix.multiplyMatrices(view,local);normal.getNormalMatrix(local);
+   for(let i=0;i<count;i++){
+    p.fromBufferAttribute(pos,i).applyMatrix4(matrix);
+    if(attr.normal)n.fromBufferAttribute(attr.normal,i).applyMatrix3(normal).normalize();else n.set(0,0,1);
+    let l=.45+.68*Math.max(0,-.44*n.x+.69*n.y+.57*n.z);
+    if(land){
+     const a=land.getY(i),v=land.getX(i),f=Math.pow(Math.max(0,1-n.z),3);
+     if(kind===0){
+      const gold=Math.max(0,(v-.83)*5)*a;
+      color.setRGB(.024+.44*gold+.12*f,.05+.28*gold+.24*f,.115+.09*gold+.41*f)
+     }else if(kind===1)color.setRGB(.8-.41*a*(1-v),.78-.24*a*(1-v),.9-.21*a*v);
+     else{
+      let coast=a*Math.max(0,1-Math.abs(v-.47)*14),h=a*Math.min(1,Math.max(0,(v-.46)*16));
+      color.setRGB(.014+.106*h+.56*coast,.14+.12*h+.35*coast+.17*f,.12+.12*a-.16*h+.26*coast+.16*f)
+     }
+    }else{
+     color.copy(mat.color||mat.uniforms?.dye?.value||mat.uniforms?.a?.value||one);
+     if(attr.color)color.multiply(tmp.fromBufferAttribute(attr.color,i));
+     color.multiply(ic);if(mat.emissive)color.add(mat.emissive);
+     if(mat.isMeshBasicMaterial)l=1
+    }
+    const k=i*6;points[k]=(1+p.x)*size/2;points[k+1]=(1-p.y)*size/2;points[k+2]=p.z;
+    points[k+3]=255*Math.sqrt(color.r*l);points[k+4]=255*Math.sqrt(color.g*l);points[k+5]=255*Math.sqrt(color.b*l)
+   }
+   const idx=g.index?.array;
+   if(idx){for(let i=0;i<idx.length;i+=3)triangle(idx[i]*6,idx[i+1]*6,idx[i+2]*6)}
+   else for(let i=0;i<count-2;i+=3)triangle(i*6,i*6+6,i*6+12)
+  }
+ }
+ const tmp=C(0),project=x=>x.applyMatrix4(view),dot=v=>[size*.5*(1+v.x),size*.5*(1-v.y)];
+ function accent(o){
+  if(o.isSprite){
+   const v=project(p.setFromMatrixPosition(o.matrixWorld)),[x,y]=dot(v);
+   if(depth[Math.round(y)*size+Math.round(x)]<v.z-.0004)return;
+   const w=p.setFromMatrixScale(o.matrixWorld).x*size*.31;
+   if(o.material.map!==halo&&o.material.map?.image){ctx.drawImage(o.material.map.image,x-w/2,y-w/2,w,w);return}
+   const gradient=ctx.createRadialGradient(x,y,0,x,y,w*.5);
+   gradient.addColorStop(0,o.material.color.getStyle());gradient.addColorStop(1,'rgba(0,0,0,0)');
+   ctx.fillStyle=gradient;ctx.fillRect(x-w/2,y-w/2,w,w);return
+  }
+  if(!o.isLine)return;
+  ctx.beginPath();const a=o.geometry.attributes.position;let move=true;
+  for(let i=0;i<a.count;i++){
+   const v=project(p.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld)),[x,y]=dot(v);
+   if(depth[Math.round(y)*size+Math.round(x)]<v.z-.0001){move=true;continue}
+   if(move||o.isLineSegments&&i%2===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);move=false
+  }
+  ctx.lineWidth=.95;ctx.strokeStyle=o.material.color.getStyle();ctx.globalAlpha=o.material.opacity;ctx.stroke();ctx.globalAlpha=1
+ }
+ return {cpu:true,domElement:canvas,setSize(w){
+  canvas.height=canvas.width=size=w;image=ctx.createImageData(w,w);pixels=image.data;
+  depth=new Float32Array(w*w);backZ=new Float32Array(w*w);back=new Uint8ClampedArray(w*w*4);key=''
+ },render(scene,cam,surface){
+  if(!image)this.setSize(196);
+  scene.updateMatrixWorld(true);cam.updateMatrixWorld(true);view.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+  const id=surface.matrixWorld.elements.join(',')+':'+cam.position.z;
+  if(staticMesh!==surface||key!==id){
+   depth.fill(1);pixels.fill(0);surface.traverseVisible(mesh);back.set(pixels);backZ.set(depth);key=id;staticMesh=surface
+  }else{pixels.set(back);depth.set(backZ)}
+  const root=surface.parent;
+  for(const o of root.children)if(o!==surface)o.traverseVisible(mesh);
+  ctx.putImageData(image,0,0);
+  for(const o of root.children)if(o!==surface)o.traverseVisible(accent)
+ },renderLists:{dispose(){staticMesh=null}},dispose(){staticMesh=back=backZ=pixels=image=depth=null}}
+}
+
 function mount(canvas,rows,index,girl,start){
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.1,20),root=new T.Group(),layers={},targets=[],actions=[];
 for(let k of ['ring','mood','event','state','note','squish','bio']){layers[k]=new T.Group();root.add(layers[k])}
@@ -2201,7 +2305,11 @@ for(let {r,d,size,fit=1,stamp} of marks){
 }
 const walker=new T.Group(),actor=makeTraveller(girl,true);walker.add(actor);actor.scale.setScalar(1/3.8);root.add(walker);
 clearTimeout(idle);if(sharedRenderer&&sharedRenderer.domElement!==canvas){sharedRenderer.dispose();sharedRenderer=null}
-const renderer=sharedRenderer??=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
+if(!sharedRenderer){
+ try{sharedRenderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})}
+ catch(error){sharedRenderer=software(canvas)}
+}
+const renderer=sharedRenderer;
 let big=false,playing=true,replay=false,follow=false,minute=start,cycles=0,zoom=1,raf=0,last=0,elapsed=0,visible=true,lost=false,dead=false,selected=null,close,controls,card,restorePlay=false,autoCenter=false;
 const ptr=new Map(),flat=new T.Quaternion(),axis=vec(0,0,1);
 function clock(){if(!controls)return;
@@ -2242,15 +2350,15 @@ function render(dt){
  for(const o of layers.mood.children)if(o.material?.uniforms?.until)o.material.uniforms.until.value=replay?minute:1440;
  for(const f of actions)f(elapsed);
  layers.ring.visible=big;layers.mood.visible=big;
- const size=big?Math.min(1100,Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,2))):196;
+ const size=big?Math.min(renderer.cpu?540:1100,Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,2))):196;
  if(size&&canvas.width!==size)renderer.setSize(size,size,false);
- cam.position.z=(big?5.46:4.88)/zoom;renderer.render(scene,cam);
+ cam.position.z=(big?5.46:4.88)/zoom;if(renderer.cpu)renderer.render(scene,cam,surface);else renderer.render(scene,cam);
  if(selected)positionCard();if(big)clock()
 }
 function frame(now){
  if(dead||lost||!visible||document.hidden){raf=0;return}
  raf=requestAnimationFrame(frame);
- if(now-last<(big?31:49))return;
+ if(now-last<(renderer.cpu?(big?49:65):(big?31:49)))return;
  const dt=last?Math.min(.1,(now-last)/1000):0;last=now;render(dt)
 }
 function wake(){if(!raf&&!dead&&!lost&&visible&&!document.hidden){last=0;raf=requestAnimationFrame(frame)}}

@@ -1608,7 +1608,7 @@
       s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);reject(Error(src))};document.head.append(s)})}
     if(!planetLoad)planetLoad=(async()=>{
       if(!window.SetkaPlanetThree)await load('standalone-planet-three-v1.js?v=117');
-      if(!window.SetkaDayPlanet)await load('standalone-planet-v1.js?v=117');
+      if(!window.SetkaDayPlanet)await load('standalone-planet-v1.js?v=118');
       if(!window.SetkaDayPlanet)throw Error('planet')
     })().catch(e=>{planetLoad=null;throw e});
     return planetLoad
