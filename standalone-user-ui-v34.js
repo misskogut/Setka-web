@@ -1517,7 +1517,7 @@
   function planetPrefs(){
     const key=planetKey();let p=planetTemp.get(key);
     if(!p)try{p=JSON.parse(localStorage.getItem(key))}catch{}
-    return {active:p?.active===true,world:planetThemes.some(t=>t[0]===p?.world)?p.world:7,girl:p?.girl!==false}
+    return {active:p?.active===true,world:planetThemes.some(t=>t[0]===p?.world)?p.world:7,girl:p?.girl!==false,radius:Number.isFinite(p?.radius)?Math.min(1.12,Math.max(.65,p.radius)):1,marks:Number.isFinite(p?.marks)?Math.min(1.65,Math.max(.45,p.marks)):1}
   }
   function planetRows(d,r){
     const rows=[],O=window.SetkaObservationsV1;
@@ -1549,30 +1549,31 @@
   const planetCSS=document.createElement('style');
   planetCSS.textContent=`
   .st-day-orbit.p117{position:relative;isolation:isolate}
-  .p117>svg{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:2;pointer-events:none;transform:rotate(180deg)}
-  .p117>img,.p117>canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
-  .p117>img{inset:9%;width:82%;height:82%;object-fit:contain}
-  .p117.loaded>img{display:none}
-  .p117-switch,.p117-list,.p117-actions{display:flex;gap:6px}
+  .p117>canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
+  .p117-options,.p117-more{min-width:0;max-width:100%;box-sizing:border-box}
+  .p117-options h3{margin:14px 0 8px}
+  .p117-options label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:14px;margin:16px 0}
+  .p117-options output{color:#b9c8d4;font-variant-numeric:tabular-nums}
+  .p117-options input{grid-column:1/-1;width:100%;min-width:0;margin:0;accent-color:#e1e5f5}
+  .p117-options .p119-preview{display:block;width:132px;height:132px;margin:12px auto 0}
+  .p117-options .p119-preview[hidden]{display:none}
+  .p117-enabled{overflow-x:hidden;grid-template-columns:minmax(0,1fr);touch-action:pan-y}
+  .p117-switch{display:flex;gap:6px}
   .p117-options{margin:0 0 18px;color:#eee}
-  .p117-options button,.p117-tools button,.p117-close,.p117-pop button{font:500 13px -apple-system,BlinkMacSystemFont,Arial,sans-serif;border:1px solid #ffffff24;color:#ededf3;background:#222226;cursor:pointer;min-height:38px;border-radius:14px;padding:6px 9px}
-  .p117-switch button,.p117-actions button{flex:1}
-  .p117-options button[aria-pressed=true],.p117-tools button[aria-pressed=true]{background:#e9ebf1;color:#17171b;border-color:white}
-  .p117-list{overflow-x:auto;scroll-snap-type:x proximity;padding:10px 0 5px;scrollbar-width:thin}
-  .p117-list button{flex:none;width:92px;padding:9px 1px;font-size:12px;scroll-snap-align:start}
-  .p117-list img{display:block;width:60px;height:60px;margin:0 auto 6px}
+  .p117-options button,.p117-pop button{font:500 13px -apple-system,BlinkMacSystemFont,Arial,sans-serif;border:1px solid #ffffff24;color:#ededf3;background:#222226;cursor:pointer;min-height:38px;border-radius:14px;padding:6px 9px}
+  .p117-switch button{flex:1}
+  .p117-options button[aria-pressed=true]{background:#e9ebf1;color:#17171b;border-color:white}
+  .p117-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:100%}
+  .p117-list button{min-width:0;width:100%;padding:7px 0;font-size:clamp(10px,2.95vw,13px)}
+  .p117-list img{display:block;width:48px;max-width:95%;aspect-ratio:1;object-fit:contain;margin:0 auto 4px}
   .p117-options p{font-size:13px;color:#bbb;line-height:1.5;margin:9px 0 14px}
   .st-day-guide.p117-enabled>:not(.p117-options){display:none!important}
-  .p117-zoom{cursor:default}
-  .p117-zoom .st-day-zoom-visual{background:transparent;pointer-events:auto;width:min(98vw,68dvh,660px);top:46%;cursor:grab}
-  .p117-zoom canvas{width:100%;height:100%;touch-action:none;display:block}
-  .p117-shade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 44%,#172039f9,#06070bf9 72%);backdrop-filter:blur(13px)}
-  .p117-close{position:absolute;top:max(17px,env(safe-area-inset-top));right:18px;width:40px;height:40px;border-radius:50%;font-size:24px}
-  .p117-date{position:absolute;top:max(25px,calc(env(safe-area-inset-top) + 8px));left:20px;color:#eee;font-size:15px}
-  .p117-tools{position:absolute;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));width:min(95vw,440px);padding:12px;box-sizing:border-box;border-radius:23px;border:1px solid #ffffff1c;background:#191a20dd;color:#fff}
-  .p117-track{display:flex;align-items:center;gap:13px;margin:0 4px 11px;font-size:14px;font-variant-numeric:tabular-nums}
-  .p117-track input{width:100%;min-width:0;accent-color:#e3e6f6;touch-action:pan-x}
-  .p117-actions button{font-size:12px;padding:6px 1px;white-space:nowrap}
+  .p117-zoom{cursor:default;display:block;width:100%;height:100%;touch-action:auto}
+  .p117-shade{position:absolute;inset:0;background:rgba(0,0,0,.89)}
+  .p119-stage{position:absolute;inset:0;touch-action:none;cursor:grab;transform-origin:50% 50%}
+  .p119-stage canvas{display:block;width:100%;height:100%;max-width:none;max-height:none;touch-action:none}
+  .p119-replay{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);font:22px system-ui;background:#10101499;color:white;width:43px;height:43px;padding:0;border-radius:50%;border:1px solid #ffffff40}
+  .p119-replay[hidden]{display:none}
   .p117-pop{position:fixed;z-index:5;box-sizing:border-box;width:max-content;min-width:144px;max-width:min(280px,83vw);background:#252731f5;border:1px solid #ffffff29;color:#fff;box-shadow:0 9px 38px #0006;padding:12px 16px;border-radius:19px;text-align:left;cursor:auto;animation:p117-in .16s ease-out}
   .p117-pop:after{position:absolute;content:'';width:12px;height:12px;background:#252731;transform:rotate(45deg);left:calc(var(--tip) - 6px);bottom:-6px}
   .p117-pop.below:after{bottom:auto;top:-6px}
@@ -1582,15 +1583,27 @@
   .p117-pop p:empty,.p117-pop[hidden]{display:none}
   .p117-pop button{position:absolute;right:3px;top:2px;padding:0;width:34px;min-height:32px;font-size:20px;border:none;background:none;color:#bbb}
   @keyframes p117-in{from{opacity:0;transform:translateY(5px)}}
-  @media(orientation:landscape) and (max-height:570px){.p117-zoom .st-day-zoom-visual{width:76vh;top:41%}.p117-tools{display:flex;gap:10px;width:min(94vw,620px);padding:5px;bottom:6px}.p117-track{margin:0;flex:1}.p117-actions{width:56%}}
   `;
   document.head.append(planetCSS);
   function planetSettings(body,changed){
     const prefs=planetPrefs(),box=document.createElement('section');box.className='p117-options';
-    box.innerHTML='<h3>В календаре</h3><div class="p117-switch"><button>Сквиш дня</button><button>Планета дня</button></div><div class="p117-more"><h3>Вид планеты</h3><div class="p117-list"></div><p></p><h3>Путешественник</h3><div class="p117-switch"><button>Девочка</button><button>Мальчик</button></div><p>Коснись планеты в центре календаря, чтобы её увеличить. Вращай пальцем, коснись предмета или звезды, чтобы открыть запись.</p></div>';
+    box.innerHTML='<h3>В календаре</h3><div class="p117-switch"><button>Сквиш дня</button><button>Планета дня</button></div><div class="p117-more"><canvas class="p119-preview" width="196" height="196" hidden></canvas><label>Размер планеты<output></output><input type="range" aria-label="Размер планеты" min="65" max="112"></label><label>Размер отметок<output></output><input type="range" aria-label="Размер отметок" min="45" max="165"></label><h3>Вид планеты</h3><div class="p117-list"></div><p></p><h3>Путешественник</h3><div class="p117-switch"><button>Девочка</button><button>Мальчик</button></div><p>Коснись планеты в центре календаря, чтобы её увеличить. Вращай пальцем, коснись предмета или звезды, чтобы открыть запись.</p></div>';
     body.prepend(box);
     const [modes,people]=box.querySelectorAll('.p117-switch'),list=box.querySelector('.p117-list');
+    let timer;
+    const preview=box.querySelector('.p119-preview');
+    function showPreview(){
+      if(!prefs.active||!box.isConnected)return;
+      const data=C.getData(),day=daySelected||dayKey(new Date()),r=dayRows(data).get(day);
+      planetLibrary().then(()=>{if(box.isConnected&&prefs.active&&!dayZoom){snapshotPlanet(preview,prefs,day,planetRows(data,r));preview.hidden=false}}).catch(()=>{preview.hidden=true})
+    }
+    for(const [i,k] of ['radius','marks'].entries()){
+      const input=box.querySelectorAll('input')[i],out=box.querySelectorAll('output')[i];input.value=Math.round(prefs[k]*100);out.textContent=input.value+'%';
+      input.oninput=()=>{prefs[k]=+input.value/100;out.textContent=input.value+'%';update(true)}
+    }
     function update(save){
+      clearTimeout(timer);if(prefs.active)timer=setTimeout(showPreview,110);
+
       if(save){const key=planetKey();planetTemp.set(key,{...prefs});try{localStorage.setItem(key,JSON.stringify(prefs))}catch{}changed()}
       body.classList.toggle('p117-enabled',prefs.active);box.querySelector('.p117-more').hidden=!prefs.active;
       for(const [set,n] of [[modes,+prefs.active],[people,+!prefs.girl],[list,planetThemes.findIndex(t=>t[0]===prefs.world)]])
@@ -1600,7 +1613,7 @@
     planetThemes.forEach(([id,name])=>{const b=document.createElement('button'),img=new Image();img.src=planetImages[id];img.alt='';b.append(img,name);b.onclick=()=>{prefs.world=id;update(true)};list.append(b)});
     for(let i=0;i<2;i++){modes.children[i].onclick=()=>{prefs.active=!!i;update(true)};people.children[i].onclick=()=>{prefs.girl=!i;update(true)}}
     for(const b of box.querySelectorAll('button'))b.type='button';update(false);
-    requestAnimationFrame(()=>{const on=list.querySelector('[aria-pressed=true]');if(on)list.scrollLeft=on.offsetLeft-list.offsetLeft-12})
+
   }
   function planetLibrary(){
     function load(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;
@@ -1608,31 +1621,66 @@
       s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);reject(Error(src))};document.head.append(s)})}
     if(!planetLoad)planetLoad=(async()=>{
       if(!window.SetkaPlanetThree)await load('standalone-planet-three-v1.js?v=117');
-      if(!window.SetkaDayPlanet)await load('standalone-planet-v1.js?v=118');
+      if(!window.SetkaDayPlanet)await load('standalone-planet-v1.js?v=119');
       if(!window.SetkaDayPlanet)throw Error('planet')
     })().catch(e=>{planetLoad=null;throw e});
     return planetLoad
   }
+  const thumbCache=new Map(),thumbQueue=new Map();
+  let thumbFrame=0;
+  function planetConfig(prefs,k){
+    const today=dayKey(new Date());
+    return {...prefs,today:k===today,future:k>today}
+  }
+  function snapshotPlanet(view,prefs,k,rows){
+    const canvas=planetSurface??=document.createElement('canvas');
+    try{window.SetkaDayPlanet.mount(canvas,rows,prefs.world,prefs.girl,planetConfig(prefs,k),view)}
+    finally{planetMount?.engine.repaint()}
+  }
+  function queueThumb(orbit,prefs,k,rows){
+    const config=planetConfig(prefs,k);
+    // Cache pixels only. No note bodies or personal records in the cache key.
+    const key=JSON.stringify([config.world,config.girl,config.radius,config.marks,config.today,rows.map(r=>[r.kind,r.minute,r.all,r.value,r.kind==='event'||r.kind==='state'?r.text:null,r.samples])]);
+    const draw=view=>{if(!orbit.isConnected||!orbit.classList.contains('p117'))return;
+      const c=document.createElement('canvas');c.width=c.height=196;c.getContext('2d').drawImage(view,0,0);orbit.replaceChildren(c)};
+    if(thumbCache.has(key)&&!config.today){draw(thumbCache.get(key));return}
+    if(!thumbQueue.has(key))thumbQueue.set(key,{prefs,k,rows,targets:[]});
+    thumbQueue.get(key).targets.push({draw,orbit});
+    pumpThumbs()
+  }
+  function pumpThumbs(){
+    if(thumbFrame||!thumbQueue.size||dayZoom)return;
+    thumbFrame=requestAnimationFrame(()=>{
+      thumbFrame=0;if(dayZoom)return;
+      const next=thumbQueue.entries().next().value;if(!next)return;
+      const [key,task]=next;thumbQueue.delete(key);
+      try{if(task.targets.some(t=>t.orbit.isConnected)){
+        const c=document.createElement('canvas');snapshotPlanet(c,task.prefs,task.k,task.rows);
+        if(thumbCache.size>=36)thumbCache.delete(thumbCache.keys().next().value);
+        thumbCache.set(key,c);for(const {draw} of task.targets)draw(c)
+      }}finally{pumpThumbs()}
+    })
+  }
   function stopPlanet(){
-    planetPending=null;
+    planetPending=null;thumbCache.clear();thumbQueue.clear();cancelAnimationFrame(thumbFrame);thumbFrame=0;
     if(planetMount){planetMount.watch.disconnect();planetMount.engine.destroy();planetMount.canvas.remove();planetMount=null}
   }
   function planetDate(btn,prefs,k,mark,d,row,live){
-    const orbit=btn.querySelector('.st-day-orbit');orbit.classList.add('p117');
-    const img=new Image();img.src=planetImages[prefs.world];img.alt='';
-    orbit.innerHTML='<svg viewBox="0 0 220 220" fill="none" aria-hidden="true"><g transform="translate(110 110)" class="st-day-clock-frame">'+dayClockArt(mark,dayElapsed(k))+'</g></svg>';
-    orbit.prepend(img);if(!live)return;
-    btn.setAttribute('aria-label',btn.getAttribute('aria-label')+', увеличить планету дня');
+    const orbit=btn.querySelector('.st-day-orbit');orbit.classList.add('p117');orbit.replaceChildren();
+    if(!live){
+      planetLibrary().then(()=>{if(orbit.isConnected)queueThumb(orbit,prefs,k,planetRows(d,row))}).catch(()=>{});
+      return
+    }
+    if(!btn.getAttribute('aria-label')?.includes('увеличить планету'))btn.setAttribute('aria-label',btn.getAttribute('aria-label')+', увеличить планету дня');
     const req={btn,orbit};planetPending=req;
     req.ready=planetLibrary().then(()=>{
       if(planetPending!==req||!orbit.isConnected)return;
       const canvas=planetSurface??=document.createElement('canvas');orbit.append(canvas);
-      const dt=new Date(),engine=window.SetkaDayPlanet.mount(canvas,planetRows(d,row),prefs.world,prefs.girl,dt.getHours()*60+dt.getMinutes());
-      orbit.classList.add('loaded');
+      const engine=window.SetkaDayPlanet.mount(canvas,planetRows(d,row),prefs.world,prefs.girl,planetConfig(prefs,k));
       const watch=new MutationObserver(()=>{if(!orbit.isConnected&&planetMount?.orbit===orbit){dayZoom?.cleanup(false);stopPlanet()}});
       watch.observe(document.getElementById('st34Layer')?.parentNode||document.body,{subtree:true,childList:true});
       planetMount={engine,canvas,orbit,watch};return planetMount
-    }).catch(()=>{if(planetPending===req){planetSurface?.remove();planetSurface=null;orbit.classList.remove('loaded')}});
+    }).catch(()=>{if(planetPending===req){planetSurface?.remove();planetSurface=null}});
   }
   async function openPlanet(btn){
     if(dayZoom||!btn.isConnected)return;
@@ -1643,12 +1691,10 @@
     const {canvas,orbit,engine}=mounted,layer=document.getElementById('st34Layer'),prior=layer?.inert,was=document.activeElement;
     const overlay=document.createElement('div');overlay.className='st-day-zoom-overlay p117-zoom';overlay.tabIndex=-1;
     overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Планета дня');
-    overlay.innerHTML='<div class="p117-shade"></div><div class="st-day-zoom-visual"></div><div class="p117-date"></div><button class="p117-close" aria-label="Закрыть">×</button><div class="p117-tools"><div class="p117-track"><output></output><input aria-label="Время прогулки" type="range" min="0" max="1439"></div><div class="p117-actions"><button>Пауза</button><button>Ход дня</button><button>Следить</button><button>Сбросить</button></div></div><div role="status" hidden class="p117-pop"><small></small><strong></strong><p></p><button aria-label="Закрыть карточку">×</button></div>';
-    const q=s=>overlay.querySelector(s),visual=q('.st-day-zoom-visual'),shade=q('.p117-shade'),card=q('.p117-pop'),[play,tour,focus,reset]=overlay.querySelectorAll('.p117-actions button');
-    q('.p117-date').textContent=dayDate(btn.dataset.day).toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+    overlay.innerHTML='<div class="p117-shade"></div><div class="p119-stage"></div><button hidden class="p119-replay" aria-label="Показать ход дня">▷</button><div role="status" hidden class="p117-pop"><small></small><strong></strong><p></p><button aria-label="Закрыть карточку">×</button></div>';
+    const q=s=>overlay.querySelector(s),visual=q('.p119-stage'),shade=q('.p117-shade'),card=q('.p117-pop'),tour=q('.p119-replay');
     const from=orbit.getBoundingClientRect();document.body.append(overlay);visual.append(canvas);orbit.style.visibility='hidden';if(layer)layer.inert=true;
-    visual.style.transform='translate(-50%,-50%)';
-    const to=visual.getBoundingClientRect(),small='translate(calc(-50% + '+(from.left+from.width/2-to.left-to.width/2)+'px),calc(-50% + '+(from.top+from.height/2-to.top-to.height/2)+'px)) scale('+(from.width/Math.max(to.width,1))+')',full='translate(-50%,-50%)';
+    const to=visual.getBoundingClientRect(),small='translate('+(from.left+from.width/2-to.left-to.width/2)+'px,'+(from.top+from.height/2-to.top-to.height/2)+'px) scale('+(from.width/Math.max(Math.min(to.width,to.height),1))+')',full='none';
     const duration=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?0:280;
     visual.style.transform=full;visual.animate?.([{transform:small},{transform:full}],{duration,easing:'cubic-bezier(.2,.72,.2,1)'});
     shade.animate?.([{opacity:0},{opacity:1}],{duration});
@@ -1656,17 +1702,16 @@
     const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(card.hidden)cleanup();else card.querySelector('button').click()}};
     function finish(){if(done)return;done=true;document.removeEventListener('keydown',key,true);
       if(planetMount===mounted){orbit.append(canvas);orbit.style.visibility='';engine.shrink()}
-      overlay.remove();if(layer)layer.inert=prior;if(was?.isConnected)was.focus({preventScroll:true});dayZoom=null}
+      overlay.remove();if(layer)layer.inert=prior;if(was?.isConnected)was.focus({preventScroll:true});dayZoom=null;pumpThumbs()}
     function cleanup(animate=true){
       if(!animate||!duration||!visual.animate){finish();return}
-      if(closing)return;closing=true;overlay.style.pointerEvents='none';q('.p117-tools').hidden=card.hidden=true;
+      if(closing)return;closing=true;overlay.style.pointerEvents='none';tour.hidden=card.hidden=true;
       visual.animate([{transform:full},{transform:small}],{duration,fill:'forwards'});shade.animate([{opacity:1},{opacity:0}],{duration,fill:'forwards'});setTimeout(finish,duration)
     }
     dayZoom={overlay,cleanup,day:btn.dataset.day,svg:orbit};
-    engine.expand({play,tour,focus,reset,card,time:q('output'),range:q('input')},cleanup);
-    shade.onclick=q('.p117-close').onclick=()=>cleanup();document.addEventListener('keydown',key,true);overlay.focus({preventScroll:true})
+    engine.expand({tour,card},cleanup);
+    shade.onclick=()=>cleanup();document.addEventListener('keydown',key,true);overlay.focus({preventScroll:true})
   }
-
   // The selected calendar SVG is temporarily reparented, rather than
   // redrawn. Its gradients, paths, data and live rotation remain identical.
   // One actual play start per recorded session on this date. Multiple
@@ -2131,7 +2176,7 @@
     const toggle=calendar.querySelector(".st-day-toggle");toggle.onclick=()=>{dayFull=!dayFull;const date=dayDate(daySelected);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);dayRefresh()};
     function selectDate(k,closeMonth=false){if(k!==daySelected)dayEditDate=null;daySelected=k;const date=dayDate(k);dayMonth=new Date(date.getFullYear(),date.getMonth(),1);if(closeMonth)dayFull=false;dayStateEdit=null;dayScopePrompt?.resolve(null);dayMoodDraft=null;dayMoodFocus=null;dayPeriodView=null;dayStatePicker=false;dayTagPicker=false;dayRefresh()}
     const footprintCache=new Map();
-    function footprint(k){if(!footprintCache.has(k)){const mark=dayFootprint(all.get(k),k<today);footprintCache.set(k,{...mark,svg:dayFootprintSvg(mark,footprintStyle,dayElapsed(k))})}return footprintCache.get(k)}
+    function footprint(k){if(!footprintCache.has(k)){const mark=dayFootprint(all.get(k),k<today);footprintCache.set(k,{...mark,svg:dayAppearance.active?"":dayFootprintSvg(mark,footprintStyle,dayElapsed(k))})}return footprintCache.get(k)}
     function dateButton(k,withWeekday=false){
       const date=dayDate(k),mark=footprint(k),btn=document.createElement("button");btn.type="button";btn.dataset.day=k;
       btn.style.setProperty("--date-accent",dayMoodColor(mark.mood));
@@ -2146,10 +2191,11 @@
       const now=new Date(),actual=dayKey(now);
       if(actual!==today){if(daySelected===today){daySelected=actual;dayMonth=new Date(now.getFullYear(),now.getMonth(),1)}dayRefresh();return}
       for(const btn of calendar.querySelectorAll("button[data-day='"+actual+"']")){
+        if(dayAppearance.active){if(btn!==planetPending?.btn)queueThumb(btn.querySelector('.st-day-orbit'),dayAppearance,actual,planetRows(d,all.get(actual)));continue}
         const frame=btn.querySelector(".st-day-clock-frame");if(!frame)continue;
         const elapsed=dayElapsed(actual,now);frame.innerHTML=dayClockArt(footprint(actual),elapsed);frame.dataset.elapsed=String(elapsed);
       }
-      if(dayZoom?.day===actual){const frame=dayZoom.svg.querySelector(".st-day-clock-frame");if(frame){const elapsed=dayElapsed(actual,now);frame.innerHTML=dayClockArt(footprint(actual),elapsed);frame.dataset.elapsed=String(elapsed)}}
+      if(!dayAppearance.active&&dayZoom?.day===actual){const frame=dayZoom.svg.querySelector(".st-day-clock-frame");if(frame){const elapsed=dayElapsed(actual,now);frame.innerHTML=dayClockArt(footprint(actual),elapsed);frame.dataset.elapsed=String(elapsed)}}
       // Newly mounted carousel dates should start with the latest clock on their next paint.
       footprintCache.delete(actual);
     },15000);
@@ -2442,7 +2488,11 @@
       all.set(previewDay,fresh);footprintCache.delete(previewDay);
       const mark=footprint(previewDay);
       for(const btn of calendar.querySelectorAll("button[data-day]"))if(btn.dataset.day===previewDay){
-        btn.querySelector(".st-day-orbit").innerHTML=mark.svg;btn.classList.toggle("has-footprint",mark.active);btn.classList.toggle("has-date-mood",mark.mood!==null);btn.style.setProperty("--date-accent",dayMoodColor(mark.mood));
+        if(dayAppearance.active){
+          if(btn===planetPending?.btn)stopPlanet();
+          planetDate(btn,dayAppearance,previewDay,mark,C.getData(),fresh,btn.classList.contains("center-focus"))
+        }else btn.querySelector(".st-day-orbit").innerHTML=mark.svg;
+        btn.classList.toggle("has-footprint",mark.active);btn.classList.toggle("has-date-mood",mark.mood!==null);btn.style.setProperty("--date-accent",dayMoodColor(mark.mood));
       }
       applyDayMoodTheme(b,dayMoodScore(fresh,previewDay<today));
       const freshItems=journalItems(C.getData(),fresh),currentItems=viewId?freshItems.filter(x=>x.periodId===viewId):freshItems;

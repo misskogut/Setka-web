@@ -2112,14 +2112,14 @@ let halo,sharedRenderer,idle;
 function software(canvas){
  const ctx=canvas.getContext('2d',{alpha:true});
  if(!ctx)throw Error('canvas unavailable');
- let size,image,pixels,depth,back,backZ,key='',points=new Float32Array(0),staticMesh=null;
+ let size,height,cameraZoom=1,image,pixels,depth,back,backZ,key='',points=new Float32Array(0),staticMesh=null;
  const local=new T.Matrix4(),normal=new T.Matrix3(),inst=new T.Matrix4(),matrix=new T.Matrix4(),view=new T.Matrix4();
  const p=vec(),n=vec(),color=C(0),ic=C(0),one=C(0xffffff);
  function triangle(a,b,c){
   const v=points,x=v[a],y=v[a+1],u=v[b]-x,w=v[b+1]-y,s=v[c]-x,t=v[c+1]-y,det=u*t-w*s;
   if(Math.abs(det)<.0001)return;
   const x0=Math.max(0,Math.ceil(Math.min(x,v[b],v[c]))),x1=Math.min(size-1,Math.floor(Math.max(x,v[b],v[c])));
-  const y0=Math.max(0,Math.ceil(Math.min(y,v[b+1],v[c+1]))),y1=Math.min(size-1,Math.floor(Math.max(y,v[b+1],v[c+1])));
+  const y0=Math.max(0,Math.ceil(Math.min(y,v[b+1],v[c+1]))),y1=Math.min(height-1,Math.floor(Math.max(y,v[b+1],v[c+1])));
   for(let j=y0;j<=y1;j++){
    let i=j*size+x0;
    for(let h=x0;h<=x1;h++,i++){
@@ -2166,7 +2166,7 @@ function software(canvas){
      color.multiply(ic);if(mat.emissive)color.add(mat.emissive);
      if(mat.isMeshBasicMaterial)l=1
     }
-    const k=i*6;points[k]=(1+p.x)*size/2;points[k+1]=(1-p.y)*size/2;points[k+2]=p.z;
+    const k=i*6;points[k]=(1+p.x)*size/2;points[k+1]=(1-p.y)*height/2;points[k+2]=p.z;
     points[k+3]=255*Math.sqrt(color.r*l);points[k+4]=255*Math.sqrt(color.g*l);points[k+5]=255*Math.sqrt(color.b*l)
    }
    const idx=g.index?.array;
@@ -2174,12 +2174,12 @@ function software(canvas){
    else for(let i=0;i<count-2;i+=3)triangle(i*6,i*6+6,i*6+12)
   }
  }
- const tmp=C(0),project=x=>x.applyMatrix4(view),dot=v=>[size*.5*(1+v.x),size*.5*(1-v.y)];
+ const tmp=C(0),project=x=>x.applyMatrix4(view),dot=v=>[size*.5*(1+v.x),height*.5*(1-v.y)];
  function accent(o){
   if(o.isSprite){
    const v=project(p.setFromMatrixPosition(o.matrixWorld)),[x,y]=dot(v);
    if(depth[Math.round(y)*size+Math.round(x)]<v.z-.0004)return;
-   const w=p.setFromMatrixScale(o.matrixWorld).x*size*.31;
+   const w=p.setFromMatrixScale(o.matrixWorld).x*Math.min(size,height)*.31*cameraZoom;
    if(o.material.map!==halo&&o.material.map?.image){ctx.drawImage(o.material.map.image,x-w/2,y-w/2,w,w);return}
    const gradient=ctx.createRadialGradient(x,y,0,x,y,w*.5);
    gradient.addColorStop(0,o.material.color.getStyle());gradient.addColorStop(1,'rgba(0,0,0,0)');
@@ -2194,13 +2194,13 @@ function software(canvas){
   }
   ctx.lineWidth=.95;ctx.strokeStyle=o.material.color.getStyle();ctx.globalAlpha=o.material.opacity;ctx.stroke();ctx.globalAlpha=1
  }
- return {cpu:true,domElement:canvas,setSize(w){
-  canvas.height=canvas.width=size=w;image=ctx.createImageData(w,w);pixels=image.data;
-  depth=new Float32Array(w*w);backZ=new Float32Array(w*w);back=new Uint8ClampedArray(w*w*4);key=''
+ return {cpu:true,domElement:canvas,setSize(w,h=w){
+  canvas.height=height=h;canvas.width=size=w;image=ctx.createImageData(w,h);pixels=image.data;
+  depth=new Float32Array(w*h);backZ=new Float32Array(w*h);back=new Uint8ClampedArray(w*h*4);key=''
  },render(scene,cam,surface){
   if(!image)this.setSize(196);
   scene.updateMatrixWorld(true);cam.updateMatrixWorld(true);view.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
-  const id=surface.matrixWorld.elements.join(',')+':'+cam.position.z;
+  cameraZoom=cam.zoom/Math.max(1,cam.aspect);const id=surface.matrixWorld.elements.join(',')+':'+cam.zoom+':'+cam.aspect+':'+cam.projectionMatrix.elements.slice(8,10);
   if(staticMesh!==surface||key!==id){
    depth.fill(1);pixels.fill(0);surface.traverseVisible(mesh);back.set(pixels);backZ.set(depth);key=id;staticMesh=surface
   }else{pixels.set(back);depth.set(backZ)}
@@ -2211,7 +2211,10 @@ function software(canvas){
  },renderLists:{dispose(){staticMesh=null}},dispose(){staticMesh=back=backZ=pixels=image=depth=null}}
 }
 
-function mount(canvas,rows,index,girl,start){
+function mount(canvas,rows,index,girl,config={},snapshot=null){
+const radius=config.radius??1,markerScale=config.marks??1,today=!!config.today;
+const nowMinute=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60+d.getMilliseconds()/60000};
+const previousHalo=halo;
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.1,20),root=new T.Group(),layers={},targets=[],actions=[];
 for(let k of ['ring','mood','event','state','note','squish','bio']){layers[k]=new T.Group();root.add(layers[k])}
 const sun=new T.DirectionalLight(0xfff2d9,2.45),rim=new T.DirectionalLight(0x91caff,1.45);
@@ -2303,24 +2306,37 @@ for(let {r,d,size,fit=1,stamp} of marks){
  else if(k==='mood'){glow(p,vec(0,.05,0),.2,colors[r.value-1]);p.add(new T.Mesh(new T.SphereGeometry(.055,16,12),new T.MeshBasicMaterial({color:colors[r.value-1]})))}
  if(index>=7&&(k==='event'||k==='state')){const o=contactMark(p,.26*fit,index===8);o.scale.setScalar(1/p.scale.x);o.position.y=-1/p.scale.x}
 }
-const walker=new T.Group(),actor=makeTraveller(girl,true);walker.add(actor);actor.scale.setScalar(1/3.8);root.add(walker);
+surface.scale.setScalar(radius);
+for(const {p,r} of targets){
+ if(r.kind==='mood'&&!r.all)continue;
+ if(r.kind!=='note'||r.all)p.position.multiplyScalar(radius);
+ const factor=markerScale;
+ p.scale.multiplyScalar(factor);
+ for(const child of p.children)if(child.renderOrder===-2){child.position.y*=radius/factor;child.scale.multiplyScalar(radius/factor)}
+}
+// The marker and actor use the exact same local direction as hour ticks.
+const cursor=new T.Group();root.add(cursor);
+const pin=new T.Mesh(new T.SphereGeometry(.034,12,8),new T.MeshBasicMaterial({color:0xffffff}));
+cursor.add(pin);glow(cursor,vec(0,0,0),.27,0xffe3a8,.93);
+line(cursor,arc(-11,11,1.409,0,16).map(v=>v.sub(dir(0).multiplyScalar(1.409))),0xffefbc,1);
+const walker=new T.Group(),actor=makeTraveller(girl,true);walker.add(actor);actor.scale.setScalar(.255*radius);root.add(walker);
 clearTimeout(idle);if(sharedRenderer&&sharedRenderer.domElement!==canvas){sharedRenderer.dispose();sharedRenderer=null}
 if(!sharedRenderer){
  try{sharedRenderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})}
  catch(error){sharedRenderer=software(canvas)}
 }
 const renderer=sharedRenderer;
-let big=false,playing=true,replay=false,follow=false,minute=start,cycles=0,zoom=1,raf=0,last=0,elapsed=0,visible=true,lost=false,dead=false,selected=null,close,controls,card,restorePlay=false,autoCenter=false;
-const ptr=new Map(),flat=new T.Quaternion(),axis=vec(0,0,1);
-function clock(){if(!controls)return;
- controls.play.textContent=playing?'Пауза':'Идти';controls.tour.setAttribute('aria-pressed',replay);
- controls.tour.textContent=replay?'Весь день':'Ход дня';controls.focus.setAttribute('aria-pressed',follow);
- controls.range.value=Math.floor(minute);const next=timeText(minute);if(controls.time.textContent!==next)controls.time.textContent=next
+let big=false,playing=false,replay=false,minute=today?nowMinute():0,cycles=0,panX=0,panY=0,zoom=1,raf=0,last=0,elapsed=0,visible=true,lost=false,dead=false,selected=null,close,controls,card,restorePlay=false;
+const ptr=new Map();
+function clock(){
+ if(!controls||today)return;
+ controls.tour.textContent=replay?'Ⅱ':'▷';
+ controls.tour.setAttribute('aria-label',replay?'Остановить ход дня':'Показать ход дня')
 }
 function project(item){
  let h={event:.115,state:.14,bio:.055}[item.r.kind]||0;
  let v=item.p.localToWorld(vec(0,h,0));
- if(v.z<0&&Math.hypot(v.x,v.y)<1.02)return null;
+ if(v.z<0&&Math.hypot(v.x,v.y)<radius*1.02)return null;
  v.project(cam);const rect=canvas.getBoundingClientRect();
  return {x:rect.left+(v.x+1)*rect.width/2,y:rect.top+(1-v.y)*rect.height/2}
 }
@@ -2339,21 +2355,31 @@ function show(item){
  card.querySelector('p').scrollTop=0;positionCard();clock()
 }
 function render(dt){
- if(playing){const step=dt/35;minute=(minute+step*1440)%1440;cycles+=step*tau*3.8/.69}
- elapsed+=dt;
- if(follow){
-  let q=new T.Quaternion().setFromAxisAngle(axis,minute*tau/1440-Math.PI);
-  q.premultiply(new T.Quaternion().setFromAxisAngle(vec(1,0,0),.39));root.quaternion.slerp(q,1-Math.exp(-dt*10))
- }else if(autoCenter){root.quaternion.slerp(flat,1-Math.exp(-dt*10));if(root.quaternion.angleTo(flat)<.001)autoCenter=false}
- const normal=dir(minute);align(walker,normal);walker.position.copy(normal);actor.pose(cycles,1,3.8);
+ if(today)minute=nowMinute();
+ else if(replay&&playing){minute+=dt*40;if(minute>=1440){minute=0;replay=playing=false;clock()}}
+ elapsed+=dt;cycles=(cycles+dt*.96)%1;
+ const normal=dir(minute);
+ walker.visible=cursor.visible=today||replay;
+ align(walker,normal);walker.position.copy(normal).multiplyScalar(radius);
+ cursor.position.copy(normal).multiplyScalar(1.407);
+ cursor.rotation.z=-minute*tau/1440;
+ actor.pose(cycles,1,1/.255);
+ pin.scale.setScalar((big?1:1.52)+.1*Math.sin(elapsed*3));
  for(const item of targets){item.p.visible=!replay||item.r.all||item.r.minute<=minute;if(item.guide)item.guide.visible=item.p.visible}
  for(const o of layers.mood.children)if(o.material?.uniforms?.until)o.material.uniforms.until.value=replay?minute:1440;
  for(const f of actions)f(elapsed);
- layers.ring.visible=big;layers.mood.visible=big;
- const size=big?Math.min(renderer.cpu?540:1100,Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,2))):196;
- if(size&&canvas.width!==size)renderer.setSize(size,size,false);
- cam.position.z=(big?5.46:4.88)/zoom;if(renderer.cpu)renderer.render(scene,cam,surface);else renderer.render(scene,cam);
- if(selected)positionCard();if(big)clock()
+ const width=big?Math.max(1,canvas.clientWidth):196,height=big?Math.max(1,canvas.clientHeight):196;
+ const dpi=big?Math.min(devicePixelRatio||1,2.5,Math.sqrt((renderer.cpu?530000:2200000)/(width*height))):1;
+ const w=Math.round(width*dpi),h=Math.round(height*dpi);
+ if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+ cam.position.z=5.44;cam.aspect=width/height;cam.zoom=zoom*Math.min(1,cam.aspect);cam.updateProjectionMatrix();
+ if(big){
+  cam.projectionMatrix.elements[8]-=2*panX/width;
+  cam.projectionMatrix.elements[9]+=2*panY/height;
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+ }
+ if(renderer.cpu)renderer.render(scene,cam,surface);else renderer.render(scene,cam);
+ if(selected)positionCard();
 }
 function frame(now){
  if(dead||lost||!visible||document.hidden){raf=0;return}
@@ -2362,21 +2388,38 @@ function frame(now){
  const dt=last?Math.min(.1,(now-last)/1000):0;last=now;render(dt)
 }
 function wake(){if(!raf&&!dead&&!lost&&visible&&!document.hidden){last=0;raf=requestAnimationFrame(frame)}}
+if(snapshot){
+ try{render(0);snapshot.width=snapshot.height=196;snapshot.getContext('2d').drawImage(canvas,0,0)}
+ finally{dispose(root);halo?.dispose();halo=previousHalo;renderer.renderLists.dispose()}
+ return
+}
 const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(e=>{visible=e.at(-1).isIntersecting;wake()});observer?.observe(canvas);
 const onLost=e=>{e.preventDefault();lost=true},onRestored=()=>{lost=false;wake()};
 canvas.addEventListener('webglcontextlost',onLost);canvas.addEventListener('webglcontextrestored',onRestored);
 document.addEventListener('visibilitychange',wake);
+function resize(){if(big&&!dead&&!lost){render(0);wake()}}
+window.addEventListener('resize',resize);
 let moved,origin;
+function magnify(r,x,y,dx=0,dy=0){
+ const rect=canvas.getBoundingClientRect(),old=zoom;
+ const u=Number.isFinite(x)?x-rect.left-rect.width/2:0,v=Number.isFinite(y)?y-rect.top-rect.height/2:0;
+ zoom=Math.max(.18,Math.min(32,zoom*r));
+ const lim=Math.max(0,zoom-1)*Math.min(rect.width,rect.height)*.49;
+ const shift=n=>Math.max(-lim,Math.min(lim,n));
+ panX=shift((panX-u)*zoom/old+u+dx);panY=shift((panY-v)*zoom/old+v+dy)
+}
 const gap=()=>{let [a,b]=ptr.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};
 canvas.onpointerdown=e=>{if(!big)return;canvas.setPointerCapture?.(e.pointerId);ptr.set(e.pointerId,e);origin=e;moved=ptr.size>1};
 canvas.onpointermove=e=>{
  const old=ptr.get(e.pointerId);if(!big||!old)return;
- if(ptr.size===2){dismiss();const g=gap();ptr.set(e.pointerId,e);if(g)zoom=Math.max(.8,Math.min(2.35,zoom*gap()/g));return}
+ if(ptr.size===2){dismiss();const g=gap(),[a,b]=ptr.values();ptr.set(e.pointerId,e);
+ if(g)magnify(gap()/g,(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,(e.clientX-old.clientX)/2,(e.clientY-old.clientY)/2);return}
  if(Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY)>6)moved=true;
- if(!moved)return;dismiss();follow=autoCenter=false;
- const k=3.6/canvas.clientWidth/zoom;
+ if(!moved)return;dismiss();
+ const k=3.6/Math.min(canvas.clientWidth,canvas.clientHeight)/zoom;
  root.quaternion.premultiply(new T.Quaternion().setFromEuler(new T.Euler((e.clientY-old.clientY)*k,(e.clientX-old.clientX)*k,0))).normalize();ptr.set(e.pointerId,e)
 };
+canvas.onwheel=e=>{if(!big)return;e.preventDefault();dismiss();magnify(Math.exp(-e.deltaY*.002),e.clientX,e.clientY)};
 canvas.onpointercancel=e=>{moved=true;ptr.delete(e.pointerId)};
 canvas.onpointerup=e=>{
  if(!big||!ptr.delete(e.pointerId)||moved)return;
@@ -2389,16 +2432,15 @@ render(0);wake();
 return {
  expand(ui,exit){
   controls=ui;card=ui.card;close=exit;big=true;visible=true;
-  ui.play.onclick=()=>{dismiss();playing=!playing;clock()};
-  ui.tour.onclick=()=>{dismiss();replay=!replay;if(replay)minute=0;playing=true;clock()};
-  ui.focus.onclick=()=>{dismiss();follow=!follow;autoCenter=!follow;zoom=1;clock()};
-  ui.reset.onclick=()=>{dismiss();follow=false;autoCenter=true;zoom=1;clock()};
-  ui.range.oninput=()=>{dismiss();minute=+ui.range.value;playing=false;clock()};
+  ui.tour.hidden=today||!!config.future;
+  ui.tour.onclick=()=>{dismiss();replay=!replay;playing=replay;minute=0;clock()};
+  clock();
   card.querySelector('button').onclick=dismiss;
   render(0);wake()
  },
- shrink(){dismiss();ptr.clear();controls=card=close=null;big=replay=follow=autoCenter=false;root.quaternion.identity();zoom=1;playing=true;render(0);wake()},
- destroy(){dead=true;cancelAnimationFrame(raf);observer?.disconnect();document.removeEventListener('visibilitychange',wake);canvas.onpointerdown=canvas.onpointerup=canvas.onpointercancel=canvas.onpointermove=null;canvas.removeEventListener('webglcontextlost',onLost);canvas.removeEventListener('webglcontextrestored',onRestored);dispose(root);halo?.dispose();renderer.renderLists.dispose();idle=setTimeout(()=>{renderer.dispose();sharedRenderer=null},12000)}
+ shrink(){dismiss();ptr.clear();controls=card=close=null;big=replay=playing=false;root.quaternion.identity();panX=panY=0;zoom=1;render(0);wake()},
+ repaint(){if(!dead&&!big)render(0)},
+ destroy(){window.removeEventListener('resize',resize);canvas.onwheel=null;dead=true;cancelAnimationFrame(raf);observer?.disconnect();document.removeEventListener('visibilitychange',wake);canvas.onpointerdown=canvas.onpointerup=canvas.onpointercancel=canvas.onpointermove=null;canvas.removeEventListener('webglcontextlost',onLost);canvas.removeEventListener('webglcontextrestored',onRestored);dispose(root);halo?.dispose();renderer.renderLists.dispose();idle=setTimeout(()=>{renderer.dispose();sharedRenderer=null},12000)}
 }
 }
 window.SetkaDayPlanet={mount};
