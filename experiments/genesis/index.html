@@ -1,76 +1,76 @@
 <!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#030306"><title>SETKA · Генезис</title>
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#030306;color:#faf9ff;font:15px system-ui,sans-serif;user-select:none;overflow:hidden}
-main{height:100dvh;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom));background:radial-gradient(ellipse closest-side,#100f1d70,transparent)}
-header,footer,.row{display:flex;align-items:center;justify-content:center;gap:8px}
-header{justify-content:space-between;width:min(100%,700px);margin:auto}
-b{font-size:13px;letter-spacing:.32em;font-weight:600}
-small{color:#aba7bd;letter-spacing:.17em;font-size:10px;display:block;margin-top:4px}
-button{border:none;cursor:pointer;background:transparent;color:inherit;font:inherit;min-height:44px;min-width:44px;border-radius:30px;display:inline-flex;align-items:center;justify-content:center;gap:7px;touch-action:manipulation}
-button:active{transform:scale(.94)}button:disabled{opacity:.2}
-svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.on{background:#302d40;color:#e1d9ff}
-#heart.on{background:none;color:#e0b3ff}#heart.on svg{fill:currentColor}
-section{flex:1;position:relative;min-height:0}
-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-section button{position:absolute;top:46%;color:#b7b4c7}
+<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#000;color:white;font:15px system-ui,sans-serif;user-select:none;overflow:hidden}
+main{position:relative;height:100dvh;--unit:min(1vw,5px,1.38dvh);--safe:max(14px,env(safe-area-inset-bottom));--base:calc(var(--safe) + var(--unit)*9)}
+button{color:inherit;font:inherit;cursor:pointer;background:transparent;border:none;padding:0;display:inline-flex;justify-content:center;align-items:center;touch-action:manipulation}
+button:focus-visible{outline:2px solid white;outline-offset:3px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
+header{display:flex;position:absolute;left:50%;transform:translateX(-50%);top:max(14px,env(safe-area-inset-top));width:min(86%,460px);align-items:center;justify-content:space-between;z-index:3}
+header button,#smile button{border:1px solid #bcbcbc;border-radius:50%;background:#000;aspect-ratio:1;transition:opacity .2s,color .2s,background .2s,box-shadow .2s}
+header button{width:42px;opacity:.47}
+header #heart{opacity:1;width:52px}
+#heart.on svg{fill:white}
+header button.on{opacity:1}
+#grid svg{fill:currentColor}
+section{position:absolute;inset:0;overflow:hidden;touch-action:none}
+section canvas{position:absolute;width:100%;height:100%;inset:0;touch-action:none}
+#ink{pointer-events:none}
+section button{position:absolute;top:46%;width:44px;height:65px;transform:translateY(-50%);opacity:.32}
+section button svg{height:40px;width:35px}
 #next{right:0}
-#msg{text-align:center;color:#bdbaca;font-size:13px;min-height:32px}
-footer button,.round{border:1px solid #ffffff1f;width:48px;height:48px;background:#14141b}
-footer button.on{background:#453b65}
-footer{gap:clamp(8px,3vw,18px);margin-top:14px}
-#go{background:#e2dbff;color:#171225;font-weight:600;padding:0 18px;height:50px;min-width:min(50vw,205px)}
-#color{background:conic-gradient(#ffa8bb,#fedf95,#8bffd2,#82baff,#d497ff,#ffa8bb);border:10px solid #14141b;box-shadow:0 0 0 1px #ffffff21}
-dialog{background:#17171f;color:white;border:1px solid #ffffff20;border-radius:26px;width:min(92vw,400px);padding:22px;max-height:85dvh}
-dialog::backdrop{background:#000a;backdrop-filter:blur(7px)}
-dialog button{background:#292933;padding:0 14px;margin:4px 2px}
-dialog p{line-height:1.5;color:#cac8d8}
-h3{margin:9px 0 21px}
+#view{position:absolute;width:min(28%,170px);right:10px;top:85px;border-radius:16px;transform:scaleX(-1);pointer-events:none}
+#note,#msg{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 60px);left:50%;transform:translateX(-50%);font-size:12px;color:#eee;background:#111d;padding:6px 12px;border-radius:18px;max-width:90vw;white-space:nowrap;pointer-events:none}
+#note{z-index:4}
+#smile{position:absolute;bottom:var(--base);left:50%;width:0;height:0;z-index:5;font-size:var(--unit)}
+#smile button{position:absolute;left:0;top:0;width:var(--dia,11em);height:var(--dia,11em);font-size:inherit;transform:translate(-50%,-50%) translate(var(--x,0em),var(--y,0em));color:#fff}
+#smile svg{width:50%;height:50%}
+#smile #hub{--dia:16em;box-shadow:inset 0 0 0 2px black,inset 0 0 0 3px #aaa;z-index:3}
+#hub svg{width:62%;height:62%;stroke-width:1}
+#smile #hub[aria-expanded=true]{box-shadow:0 0 10px #fff6,inset 0 0 0 2px black,inset 0 0 0 3px white}
+#color,#plus{--dia:13em;--y:-10em}
+#color{--x:-39em}
+#plus{--x:39em}
+#eye{--x:-20em;--y:-2.63em}
+#key{--x:20em;--y:-2.63em}
+#color::before{content:'';position:absolute;top:-2.8em;height:1.1em;width:1.1em;background:white;border-radius:100%;box-shadow:0 0 6px #fff7}
+#smile #color svg{fill:var(--swatch,white);stroke:none}
+#smile #key svg{stroke-width:2}
+#smile .branch,#smile .leaf{--x:0em;--y:0em;--s:.12;opacity:0;pointer-events:none;transform:translate(-50%,-50%) translate(var(--x),var(--y)) scale(var(--s));transition:transform .29s cubic-bezier(.22,.83,.24,1.12),opacity .2s,background .14s}
+#smile .branch{--dia:12em;z-index:2}
+#smile #glyph svg{width:78%;height:78%}
+#smile .branch.visible,#smile .leaf.visible{--s:1;opacity:1;pointer-events:auto}
+#smile .branch.chosen{box-shadow:0 0 9px #fff6; border-color:white}
+#smile [aria-pressed=true]{color:#000;background:white;border-color:white}
+#smile .leaf{--dia:10.45em;--y:-17em}
+#smile .leaf.visible{transition-delay:var(--lag)}
+#smile button:active{filter:brightness(1.7);border-color:white}
+#smile .leaf:active{--s:.87}
+#smile .leaf svg{width:56%;height:56%;overflow:hidden}
+#smile .branch:not(.visible) *,#smile .leaf:not(.visible) *{animation-play-state:paused}
+#capture{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 95px);left:50%;transform:translateX(-50%);background:#151515ed;color:white;border-radius:32px;padding:12px 20px;border:1px solid #999}
+dialog{background:#101010;color:white;border:1px solid #444;border-radius:26px;width:min(93vw,408px);padding:20px;max-height:84dvh}
+dialog::backdrop{background:#000b;backdrop-filter:blur(5px)}
+dialog button,dialog select{background:#252525;color:white;border:0;border-radius:24px;padding:10px 14px;min-height:42px;margin:4px 2px;gap:8px}
+dialog button.on{background:#eee;color:#111}
+dialog h3{margin:10px 0 22px}
 #close{float:right;margin:0}
-#view{position:absolute;top:8px;right:5px;width:26%;max-width:155px;transform:scaleX(-1);border-radius:15px;pointer-events:none}
-#note{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);background:#292637;border-radius:18px;padding:9px 14px;white-space:nowrap;font-size:13px;pointer-events:none}
+dialog p{color:#cacaca;line-height:1.5}
+dialog .pick{width:97%;border-radius:16px;flex-direction:column;align-items:start;gap:3px}
+.pick span{font-size:12px;opacity:.7}
+textarea{width:100%;color:white;background:#070707;border:1px solid #444;border-radius:14px;padding:14px;font:16px system-ui;user-select:text}
+#sliders label{display:grid;grid-template-columns:80px 1fr 40px;align-items:center;gap:5px;font-size:13px;margin:7px 0}
+#sliders input{accent-color:white;width:100%}
+#sliders select{grid-column:2/4}
 [hidden]{display:none!important}
-@media(max-height:600px){footer{margin-top:4px}main{padding-block:2px}#msg{min-height:20px}}
-@media(orientation:landscape) and (max-height:520px){main{display:grid;grid-template-columns:1fr 320px;align-content:center}section{grid-column:1;grid-row:1/6;height:97dvh}header,footer,.row,#msg{grid-column:2;align-self:center}#msg{margin:9px}footer{gap:9px}}
-#inside .pick{display:flex;flex-direction:column;align-items:flex-start;width:98%;border-radius:15px;padding:9px 14px;gap:1px}
-.pick span{font-size:12px;opacity:.68}
-#sliders{margin:0 auto 8px;width:min(92%,360px);font-size:12px;color:#ddd7ef}
-#sliders label{display:grid;grid-template-columns:80px 1fr 40px;align-items:center;gap:7px;height:26px}
-#sliders span{text-align:right;font-variant-numeric:tabular-nums}
-#sliders input{accent-color:#cfbfff;margin:0;width:100%}
-dialog button.on{background:#574880}
-@media(max-height:680px){#sliders{max-height:90px;overflow:auto}#msg{min-height:18px}footer{margin-top:4px}}
-@media(orientation:landscape) and (max-height:520px){section{grid-row:1/9}#sliders{grid-column:2}#sliders{max-height:65px}main{overflow-y:auto}}
-#sliders select{grid-column:2/4;background:#201e2d;color:white;padding:3px;border-radius:8px;border:1px solid #ffffff26;font:inherit}
-#dock,footer{display:flex;align-items:center;justify-content:center}
-#dock{gap:clamp(8px,3.4vw,20px);height:76px;position:relative;z-index:5}
-#dock button,footer button,.fan button{border-radius:50%;padding:0;flex:none;color:#e5e2f4;min-width:0;min-height:0;border:1px solid #ffffff23;background:radial-gradient(ellipse at 44% -8%,#333343,#13131d 85%);box-shadow:inset 0 1px 2px #ffffff10,0 3px 9px #0006}
-#dock button{width:clamp(43px,13.5vw,54px);aspect-ratio:1}
-#dock :is(#glyph,#motion){width:clamp(50px,15vw,62px);color:#e1d7ff;border-color:#d4baff54}
-#dock :is(#glyph,#motion) svg{width:27px;height:27px}
-#dock #go{width:clamp(62px,18vw,74px);height:auto;color:#281c41;background:radial-gradient(ellipse at 36% 14%,#fff,#dfd2ff 55%,#ac90ef);box-shadow:0 0 24px #9e7bff33,inset 0 0 3px white;border:0}
-#go svg{width:32px;height:32px}
-#dock .expanded,#dock #tune.on,#dock #source.active,footer .on{background:#49366f;color:white;border-color:#c8afff;box-shadow:0 0 20px #a783ff60}
-#dock #source svg{width:21px;height:21px}
-footer{gap:clamp(1px,1.2vw,10px);margin-top:12px}
-footer button{width:clamp(39px,11.6vw,46px);height:auto;aspect-ratio:1;background:transparent;border:none;box-shadow:none;color:#bbb7ce}
-footer svg{width:21px;height:21px}
-footer #color{width:32px;height:32px;border:5px solid #181722;margin:0 5px}
-#family{align-self:center;display:flex;min-height:36px;color:#e7e4f4;font-size:15px;gap:6px}
-#family svg{width:15px;height:15px;transform:rotate(90deg)}
-#msg{min-height:22px;color:#a7a2b9}
-section canvas{transition:transform .3s ease}
-body.choosing section canvas{transform:translateY(var(--lift)) scale(var(--shrink))}
-body.choosing :is(#family,#msg,#note){visibility:hidden}
-.fan{position:fixed;width:0;height:0;z-index:12;--size:46px}
-.fan button{width:var(--size);height:var(--size);position:absolute;left:calc(var(--size)/-2);top:calc(var(--size)/-2);background:radial-gradient(ellipse at 35% 0,#3b374f,#181723 90%);border-color:#cbc3ed47;opacity:0;transform:translate(0,0) scale(.25);transition:transform .2s ease-in,opacity .14s;pointer-events:none}
-.fan.open button{opacity:1;transform:translate(var(--x),var(--y)) scale(1);transition:transform .32s cubic-bezier(.21,1.26,.48,1) var(--delay),opacity .13s var(--delay);pointer-events:auto}
-.fan button[aria-pressed=true]{color:#251938;background:#e3d6ff;border-color:#fcfaff;box-shadow:0 0 18px #b18aff66}
-.fan button svg{width:51%;height:51%;overflow:hidden}
-.fan.open button:active{transform:translate(var(--x),var(--y)) scale(.85)}
+@media(orientation:landscape) and (max-height:540px){
+ main{--unit:min(1.23dvh, .85vw,5px);--base:calc(9px + var(--unit)*9)}
+ #smile{left:auto;right:calc(48 * var(--unit))}
+ section{right:calc(96 * var(--unit))}
+ header{width:calc(100% - 100 * var(--unit));left:2%;transform:none;top:6px}
+ header button{width:34px}header #heart{width:40px}
+}
 .breath,.spin,.swing{transform-origin:12px 12px}
 .breath{animation:breathe 2.5s ease-in-out infinite alternate}
 @keyframes breathe{from{transform:scale(.46)}to{transform:scale(1)}}
@@ -91,24 +91,22 @@ body.choosing :is(#family,#msg,#note){visibility:hidden}
 .swing{transform-origin:12px 4px;animation:swing 1s ease-in-out infinite alternate}
 @keyframes swing{from{transform:rotate(-30deg)}to{transform:rotate(30deg)}}
 @media(prefers-reduced-motion:reduce){.fan button,.fan.open button,section canvas{transition:none}#dock svg *, .fan svg *{animation:none}}
-@media(max-height:680px){#dock{height:66px}footer{margin-top:4px}}
-@media(orientation:landscape) and (max-height:520px){main{grid-template-columns:1fr 310px;align-content:center}section{grid-row:1/9}#dock,#family,#sliders,#msg,header,footer{grid-column:2}#dock{gap:10px}#dock button{max-width:45px}#dock #go{max-width:60px}#dock :is(#glyph,#motion){max-width:51px}footer{gap:0}footer button{width:42px}#msg{margin:0}header{align-self:start}#sliders{max-height:55px}}
-@media(orientation:landscape) and (max-height:520px){
- main{grid-template-rows:46px 1fr auto auto auto 64px 44px}
- section{grid-row:1/8}
- header{grid-row:1}#family{grid-row:3}#sliders{grid-row:4}#msg{grid-row:5}#dock{grid-row:6}footer{grid-row:7}
- body.choosing header{visibility:hidden}
-}
-#ink{pointer-events:none}
-@media(max-height:520px) and (orientation:landscape){body.choosing section canvas{transform:translateX(-4%) scale(.91)}}
-</style>
-<main>
-<header><button id="grid" aria-label="Избранные сквиши"></button><center><b>SETKA</b><small>ГЕНЕЗИС · 04</small></center><button id="heart" aria-label="В избранное"></button></header>
-<section><canvas></canvas><canvas id="ink"></canvas><video id="view" muted playsinline hidden></video><button id="back" aria-label="Назад"></button><button id="next" aria-label="Вперёд"></button><div id="note" hidden role="status"></div></section>
-<button id="family" aria-label="Выбрать сквиш"></button>
-<div id="sliders" hidden></div><div id="msg" aria-live="polite"></div>
-<div id="dock"><button id="source"></button><button id="glyph"></button><button id="go"></button><button id="motion"></button><button id="tune" aria-label="Настройки формы"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></div>
-<footer><button id="color" aria-label="Сменить палитру"></button><button id="pause" aria-label="Пауза"></button><button id="mut" aria-label="Мутация"></button><button id="auto" aria-label="Автогенерация"></button><button id="cross" aria-label="Скрестить"></button><button id="lock" aria-label="Закрепить свойства"></button><button id="info" aria-label="Инструкция"></button></footer>
+@media(prefers-reduced-motion:reduce){#smile button,#smile button.visible{transition:none!important}#smile svg *{animation:none}}
+</style><main>
+<header><button id="music" aria-label="Звук"></button><button id="heart" aria-label="В избранное"></button><button id="grid" aria-label="Библиотека"></button></header>
+<section><canvas></canvas><canvas id="ink"></canvas><video id="view" muted playsinline hidden></video><button id="back" aria-label="Предыдущий сквиш"></button><button id="next" aria-label="Следующий сквиш"></button><div id="note" hidden role="status"></div></section>
+<div id="msg" hidden></div><button id="capture" hidden>Завершить</button>
+<div id="smile">
+<button id="color" aria-label="Палитра"></button>
+<button id="eye" aria-label="Скрыть управление"></button>
+<button id="hub" aria-label="Настройки сквиша"></button>
+<button id="key" aria-label="Управление и настройки"></button>
+<button id="plus" aria-label="Добавить заметку"></button>
+<button class="branch" id="glyph" aria-label="Фигуры"></button>
+<button class="branch" id="motion" aria-label="Стиль движения"></button>
+<button class="branch" id="depth" aria-label="3D"></button>
+</div>
+<div hidden><button id="family"></button><button id="source"></button><button id="go"></button><button id="tune"></button><button id="pause"></button><button id="mut"></button><button id="auto"></button><button id="cross"></button><button id="lock"></button><button id="info"></button><div id="sliders"></div></div>
 </main>
 <dialog><button id="close">✕</button><h3></h3><div id="inside"></div></dialog>
 <script>
@@ -130,7 +128,7 @@ const {sin,cos,PI,hypot,min,max,abs,random}=Math,T=PI*2,rand=n=>Math.floor(rando
 const palettes=[['#c5c9da','#fff','#dbdeeb'],['#735cff','#ffb1f2','#a1ffff'],['#ff435e','#ffefa1','#f37635'],['#3962ff','#7cfff1','#499dff'],['#b7ff67','#fcffdf','#00cfab'],['#ea479b','#fffaff','#8680ff']]
 const names=['Гироид','Граф связей','Аттрактор Лоренца','Кораллы','Лента Мёбиуса','Звёздные рукава','Кристаллы','Торический узел','Филлотаксис','Губка Менгера','Тессеракт','Радиолярия','Наутилус','Капли','Седло','Молекула','Гиперболоид','Гармоники','Каскад','Орбиты']
 const recipes=['Периодическая поверхность','Поколения и поперечные связи','Динамическая система','Рекурсивное ветвление','Односторонняя поверхность','Спиральное поле частиц','Рост гранёных призм','Замкнутая трубка','Золотой угол','Кубический фрактал','Проекция из 4D','Сферическая решётка','Логарифмическая спираль','Поле притяжения','Волнистая мембрана','Двойная спираль','Прямолинейные образующие','Сферические волны','Слои рельефа','Пересекающиеся кольца']
-let dna={shape:20,glyph:1,flow:0,n:6,a:.43,b:.64,rate:.4,twist:.42,seed:342,p:0,style:0,dir:1,axis:.4},past=[],future=[],locks=new Set(),mode=0,paused=false,auto=0,clock=0,last=0,toastTimer,saved=[],start=0
+let dna={shape:20,space:false,glyph:1,flow:0,arms:14,n:6,scale:.58,weight:.23,density:.58,a:.43,b:.64,rate:.4,twist:.42,seed:342,p:0,style:0,dir:1,axis:.4},past=[],future=[],locks=new Set(),mode=0,paused=false,auto=0,clock=0,last=0,toastTimer,saved=[],start=0
 try{saved=JSON.parse(localStorage.genesisV2||'[]')}catch{}
 let legacy=[]
 try{if(!localStorage.genesisConverted)legacy=JSON.parse(localStorage.genesisV1||'[]')}catch{}
@@ -342,12 +340,20 @@ function arrange(d){
 }
 let arrangement=[],W,H,R,zoom=1,angle=0,pitch=.09,roll=0,spin=0,dirty=true,draw=false,original,baseDist=0,peak=0
 const fingers=new Map()
-new ResizeObserver(()=>{W=canvas.clientWidth;H=canvas.clientHeight;R=min(W*.42,H*.44,430);let q=min(devicePixelRatio,2);ink.width=canvas.width=W*q;ink.height=canvas.height=H*q;gl.viewport(0,0,canvas.width,canvas.height)}).observe(canvas)
+new ResizeObserver(()=>{W=canvas.clientWidth;H=canvas.clientHeight;R=min(W*.567,H*.378,495);let q=min(devicePixelRatio,2);ink.width=canvas.width=W*q;ink.height=canvas.height=H*q;gl.viewport(0,0,canvas.width,canvas.height)}).observe(canvas)
 const attrs=['pos','norm','data'].map(k=>gl.getAttribLocation(program,k))
 function frame(now){
  requestAnimationFrame(frame)
  if(!R||document.hidden||now-last<15)return
  let dt=min(50,now-last)*.001;last=now
+ const factor=1-Math.exp(-dt*12)
+ dim+=((dna.space?1:0)-dim)*factor
+ const landscape=innerWidth>innerHeight&&innerHeight<=540
+ let u=parseFloat(getComputedStyle($('smile')).fontSize)
+ let ceiling=landscape?48:80, floor=landscape?H-10:$('hub').getBoundingClientRect().top-(opened==='glyph'?60:opened==='motion'?48:opened?24:5)*u
+ let desired=min(1,(floor-ceiling)/(2*R),opened&&!landscape?.465*W/R:1)
+ fit+=(max(.25,desired)-fit)*factor
+ lift+=((floor+ceiling-H)/2-lift)*factor
  if(dirty){let live=curve(dna);ink.hidden=!live;canvas.style.opacity=live?0:1
  if(!live){arrangement=arrange(dna);build(dna)}dirty=false}
  if(!paused){clock+=dt*(curve(dna)?.14+1.85*dna.rate:.52+1.45*dna.rate);if(draw||!fingers.size)spin+=dna.dir*dt*(curve(dna)?.16+.24*dna.rate:.24+.78*dna.rate)}
@@ -385,12 +391,12 @@ const defaults=[1,3,7,12,5,0,11,14,2,8,10,13]
 const ink=$('ink'),pen=ink.getContext('2d'),curve=d=>d.shape>=20
 const glyph=d=>d.glyph??defaults[d.shape-20]??1
 function sketch(d,t){
- const {shape,n,a,b,twist}=d,kind=glyph(d),depth=d.depth??.52
+ const {shape,n,a,b,twist}=d,kind=glyph(d),depth=dim*(.48+.65*(d.depth??.52))
  const density=d.density??.5,scale=d.scale??.5,weight=d.weight??.43
  const q=ink.width/W
- pen.setTransform(q,0,0,q,ink.width/2,ink.height/2);pen.clearRect(-W/2,-H/2,W,H)
- const yaw=angle+spin*.55,tilt=pitch+.18*sin(spin),az=roll+d.axis*.28+.16*sin(t*.35)+spin*.48
- const cy=cos(yaw),sy=sin(yaw),cx=cos(tilt),sx=sin(tilt),ca=cos(az),sa=sin(az),size=R*zoom
+ pen.setTransform(q,0,0,q,ink.width/2,ink.height/2+lift*q);pen.clearRect(-W,-H,2*W,2*H)
+ const yaw=dim*(angle+spin*.55),tilt=dim*(pitch+.18*sin(spin)),az=roll+d.axis*.28+.16*sin(t*.35)+spin*.48
+ const cy=cos(yaw),sy=sin(yaw),cx=cos(tilt),sx=sin(tilt),ca=cos(az),sa=sin(az),size=R*zoom*fit*(1-.245*dim)
  const freq=d.freq??.473,rate=(d.flow||0),seed=(d.seed%997)*T/997
  const palette=palettes[d.p],grad=pen.createLinearGradient(-size,-size*.6,size,size*.6)
  palette.forEach((p,i)=>grad.addColorStop(i*.5,p))
@@ -465,7 +471,7 @@ function sketch(d,t){
  pen.stroke()
  }
  rows.sort((a,b)=>a[0][2]-b[0][2])
- const width=(.43+weight*1.52)*Math.sqrt(zoom)
+ const width=(.54+weight*1.48)*Math.sqrt(zoom*fit)
  for(let [P,Q,r,u] of rows){
  let [x,y,z]=P,[X,Y]=Q,dx=X-x,dy=Y-y,L=hypot(dx,dy),h=Math.atan2(dy,dx),k=kind===15?Math.floor(u*8)%4:kind
  if(d.tip){
@@ -476,7 +482,7 @@ function sketch(d,t){
  if(d.tip===4){for(let j=-1;j<=1;j++){pen.moveTo(a,b);pen.lineTo(a+l*2*cos(h+.61*j),b+l*2*sin(h+.61*j))}pen.stroke()}
  if(d.tip===5){for(let j=0;j<=24;j++){let t=j*.46+h+phase;pen.lineTo(a+l*j/16*cos(t),b+l*j/16*sin(t))}pen.stroke()}
  }
- let alpha=clamp(.62+.46*z)
+ let alpha=clamp(.96-.18*dim+.44*z)
  pen.globalAlpha=alpha*(k===0||k===3||k===14?.96:.78)
  pen.lineWidth=width*max(.55,1+z*.38)
  let D=max(.65,r*.29),w=shape===21||shape===28||shape===25||shape===26
@@ -485,7 +491,7 @@ function sketch(d,t){
  function path(x,y,X,Y){pen.moveTo(x,y);pen.lineTo(X,Y)}
  function polygon(n,outer,inner=outer){for(let j=0;j<n;j++){let a=h+T*j/n,R=j%2?inner:outer;pen.lineTo(x+R*cos(a),y+R*sin(a))}pen.closePath()}
  if(k===0){circle(x,y,min(r*.48,4.3*zoom)*Math.sqrt(width));if(w)circle(X,Y,D*.62);pen.fill();continue}
- if(k===1||k===12)circle(x,y,r)
+ if(k===1||k===12)pen.ellipse(x,y,r,r*(1-.32*dim*abs(sin(yaw+u*2))),h,0,T)
  if(k===2){if(w){pen.moveTo(x,y);pen.lineTo(X-dy*(.025+.115*scale),Y+dx*(.025+.115*scale));pen.lineTo(X+dy*(.025+.115*scale),Y-dx*(.025+.115*scale));pen.closePath()}else polygon(3,r*1.22)}
  if(k===3||k===4||k===11)path(x,y,X,Y)
  if(k===4){for(let j=-2;j<=2;j++){let a=h+PI+j*.47;path(x,y,x+r*cos(a),y+r*sin(a))}}
@@ -505,7 +511,7 @@ function sketch(d,t){
 const warpNames=['Исходная','Винт','Изгиб','Складки','Сужение']
 function sync(){
  $('source').classList.toggle('active',mode!==0)
- $('back').disabled=!past.length;$('next').disabled=!future.length
+ 
  $('heart').classList.toggle('on',liked()>=0)
  $('lock').classList.toggle('on',!!locks.size);$('auto').classList.toggle('on',!!auto)
  $('pause').innerHTML=icon(paused?'play':'pause')
@@ -514,7 +520,7 @@ function sync(){
  $('go').ariaLabel=$('go').title=['Новый сквиш',draw?'Завершить':'Новый жест',camera?'Завершить':'Включить камеру'][mode]
  $('go').innerHTML=capturing?pathIcon('M4 12 10 18 20 6'):sourceIcons[mode]
  updateChips()
- $('msg').textContent=[dna.metrics||'Вращай пальцем · Двумя меняй масштаб',draw?'Двигай пальцами, затем нажми галочку':dna.metrics||'Вращай пальцем или начни новый жест',camera?'Ищу движение…':'Камера включается по кнопке'][mode]
+ $('msg').textContent=[dna.metrics||'Вращай пальцем · Двумя меняй масштаб',draw?'Двигай пальцами и нажми «Завершить»':dna.metrics||'Вращай пальцем или начни новый жест',camera?'Ищу движение…':'Камера включается по кнопке'][mode]
 }
 function show(d){$('sliders').hidden=true;dna=d;dirty=true;start=performance.now();sync()}
 function add(d){past.push(dna);if(past.length>60)past.shift();future.length=0;show(d)}
@@ -553,7 +559,7 @@ function interpret(){
  let speed=s.length/max(.04,s.ms/1000),angleDeg=Math.round(s.heading*180/PI),bend=Math.round(s.turn*180/PI)
  let hash=[angleDeg,bend,peak,s.starts,s.pinch*20,s.rotation*10,s.length*20,speed*10,s.jerk*2].reduce((h,v)=>(Math.imul(h,31)+Math.round(v))>>>0,s.hash)
  let pressure=s.samples?s.force/s.samples:.5
- let d={shape:20+hash%kin.length,tip:s.turn>2?1+(hash>>>17)%5:0,links:peak>1?1+(hash>>>19)%5:0,glyph:(hash>>>7)%16,flow:(hash>>>13)%8,depth:clamp(.28+s.pinch*.65+abs(s.rotation)*.3),density:clamp(.19+s.length/5),scale:.25+pressure*.43,weight:.18+pressure*.32,freq:.22+.65*abs(sin(s.heading)),n:3+Math.round(bend/37+peak+s.starts)%7,a:clamp(s.turn/(s.length*6)),b:clamp(.13+.36*pressure+.3*s.pinch+.2*(peak-1)+.18*sin(s.length)),rate:clamp(speed/5),twist:clamp((s.jerk+s.turn)/7),axis:s.heading+s.rotation,dir:(abs(s.signed)>.15?s.signed:cos(s.heading))<0?-1:1,seed:hash,warp:Math.floor(hash/20)%5,layout:peak>1?1+Math.floor(hash/500)%4:0,style:(peak+s.starts)%3,p:locks.has('p')?original.p:Math.floor(hash/100)%6,metrics:angleDeg+'° · Σ '+bend+'° · '+speed.toFixed(1)+' экр/с · '+peak+' кас.'}
+ let d={space:!!original.space,shape:20+hash%kin.length,tip:s.turn>2?1+(hash>>>17)%5:0,links:peak>1?1+(hash>>>19)%5:0,glyph:(hash>>>7)%16,flow:(hash>>>13)%8,depth:clamp(.28+s.pinch*.65+abs(s.rotation)*.3),density:clamp(.19+s.length/5),scale:.25+pressure*.43,weight:.18+pressure*.32,freq:.22+.65*abs(sin(s.heading)),n:3+Math.round(bend/37+peak+s.starts)%7,a:clamp(s.turn/(s.length*6)),b:clamp(.13+.36*pressure+.3*s.pinch+.2*(peak-1)+.18*sin(s.length)),rate:clamp(speed/5),twist:clamp((s.jerk+s.turn)/7),axis:s.heading+s.rotation,dir:(abs(s.signed)>.15?s.signed:cos(s.heading))<0?-1:1,seed:hash,warp:Math.floor(hash/20)%5,layout:peak>1?1+Math.floor(hash/500)%4:0,style:(peak+s.starts)%3,p:locks.has('p')?original.p:Math.floor(hash/100)%6,metrics:angleDeg+'° · Σ '+bend+'° · '+speed.toFixed(1)+' экр/с · '+peak+' кас.'}
  dna=d;dirty=true;updateChips();$('msg').textContent=d.metrics
 }
 function pointer(e,down){
@@ -577,7 +583,7 @@ function pointer(e,down){
  p.t=t;p.speed=speed
  if(performance.now()-previewAt>420){interpret();previewAt=performance.now()}
  }else if(pair){zoom=min(4,max(.3,zoom*scale));roll-=dr}
- else{angle-=dx*PI/R;pitch+=dy*PI/R}
+ else if(dna.space||!curve(dna)){angle-=dx*PI/R;pitch+=dy*PI/R}else{roll+=dx*PI/R;clock+=dy*2/R}
  p.x=x;p.y=y;p.time=e.timeStamp}
 canvas.onpointerdown=e=>pointer(e,true);canvas.onpointermove=e=>pointer(e,false)
 canvas.onlostpointercapture=e=>{fingers.delete(e.pointerId);if(draw)interpret()}
@@ -608,7 +614,7 @@ if(!moved||performance.now()-previewAt>650){
  let code=body.reduce((v,x)=>Math.imul(v,37)+Math.round(x*32)>>>0,0)
  if(!moved){moved=true;start=performance.now()}
  previewAt=performance.now()
- dna={tip:Math.floor(body[0]*6)%6,links:body[3]>.4?dominant:0,shape:20+(dominant*3+Math.floor(body[3]*5)+Math.floor(body[5]*6))%kin.length,glyph:Math.floor(body[3]*15.99),flow:(dominant+Math.floor(body[2]*4))%8,depth:.22+.77*body[1],density:.14+.73*body[5],scale:.25+body[0]*.47,freq:.26+body[4]*.62,seed:code,n:3+Math.round(body[2]*6),a:body[0],b:body[3],twist:body[1],rate:clamp(energy.reduce((a,b)=>a+b)/min(28,seen)*7),p:original.p,style:dominant%3,warp:Math.floor(body[4]*5),layout:Math.floor(body[5]*5),axis:body[1]*PI,dir:dominant%2?-1:1}
+ dna={space:!!original.space,tip:Math.floor(body[0]*6)%6,links:body[3]>.4?dominant:0,shape:20+(dominant*3+Math.floor(body[3]*5)+Math.floor(body[5]*6))%kin.length,glyph:Math.floor(body[3]*15.99),flow:(dominant+Math.floor(body[2]*4))%8,depth:.22+.77*body[1],density:.14+.73*body[5],scale:.25+body[0]*.47,freq:.26+body[4]*.62,seed:code,n:3+Math.round(body[2]*6),a:body[0],b:body[3],twist:body[1],rate:clamp(energy.reduce((a,b)=>a+b)/min(28,seen)*7),p:original.p,style:dominant%3,warp:Math.floor(body[4]*5),layout:Math.floor(body[5]*5),axis:body[1]*PI,dir:dominant%2?-1:1}
  dirty=true;updateChips()
  }}
 async function capture(){
@@ -638,17 +644,17 @@ tick()
 }catch(e){fail(e)}
 function fail(e){if(id!==token)return;console.warn(e);finish();$('msg').textContent=e.name==='NotAllowedError'?'Разреши доступ к камере в браузере':stream&&stream.active===false&&video.hidden&&e.name!=='NotFoundError'?'Ошибка распознавания. Проверь связь и повтори':'Камера недоступна. Открой в Safari или Chrome'}}
 function halt(){clearInterval(auto);auto=0;sync()}
-function change(i){$('sliders').hidden=true;finish();halt();zoom=1;angle=0;mode=i;draw=i===1;resetGesture();pitch=.09;roll=0;original=dna;sync()}
+function change(i){menu();$('sliders').hidden=true;finish();halt();zoom=1;angle=0;mode=i;draw=i===1;resetGesture();pitch=.09;roll=0;original=dna;sync()}
 
 $('go').onclick=()=>{if(draw||camera)return finish();if(mode===1)return change(1);if(mode===2)return capture();halt();zoom=1;angle=0;pitch=.09;roll=0;generate()}
-$('auto').onclick=()=>{if(auto)return halt();change(0);auto=setInterval(()=>{if(!paused&&!document.hidden&&!dlg.open)generate()},5500);sync();toast('Автогенерация включена')}
+$('auto').onclick=()=>{if(auto)return halt();change(0);auto=setInterval(()=>{if(!paused&&!document.hidden&&!dlg.open&&!opened)generate()},5500);sync();toast('Автогенерация включена')}
 $('mut').onclick=()=>{finish();halt();generate(true)}
 $('pause').onclick=()=>{paused=!paused;sync()}
 $('color').onclick=()=>{finish();halt();add({...dna,p:(dna.p+1)%6})}
 for(let [id,a,b] of [['back',past,future],['next',future,past]])$(id).onclick=()=>{finish();halt();if(a.length){b.push(dna);show(a.pop())}}
 $('heart').onclick=()=>{finish();halt();let i=liked();if(i<0)saved.unshift(dna);else saved.splice(i,1)
 try{localStorage.genesisV2=JSON.stringify(saved);toast(i<0?'Сохранено на устройстве':'Убрано из избранного')}catch{toast('Избранное доступно до перезагрузки')}sync()}
-function panel(title,html){document.querySelector('h3').textContent=title;$('inside').innerHTML=html;dlg.showModal()}
+function panel(title,html){menu();if($('sliders')?.closest('dialog')){$('sliders').hidden=true;$('tune').parentNode.append($('sliders'))}document.querySelector('h3').textContent=title;$('inside').innerHTML=html;dlg.showModal()}
 $('close').onclick=()=>dlg.close()
 $('lock').onclick=()=>{panel('Закрепить в генераторе','<p>Выбери, что оставить при генерации, мутации и скрещивании.</p>')
 Object.keys(groups).forEach((k,i)=>{let b=document.createElement('button');function label(){b.textContent=(locks.has(k)?'✓ ':'')+['Форма','Элементы','Движение','Цвет'][i]}
@@ -686,108 +692,153 @@ const moveIcons=[
  '<path opacity=".32" d="M1 13H7L10 5 14 20 17 13H23"/><path class="pulse" d="M1 13H7L10 5 14 20 17 13H23"/>',
  '<g class="swing"><path d="M12 4V17"/><circle cx="12" cy="18" r="3" fill="currentColor"/></g><path d="M8 3H16"/>'
 ].map(svg)
-const choices={
- glyph:{labels:glyphs,icons:shapes,rows:[4,5,7],value:()=>glyph(dna)},
- motion:{labels:flows,icons:moveIcons,rows:[3,5],value:()=>dna.flow||0},
- source:{labels:sources,icons:sourceIcons,rows:[3],value:()=>mode}
+let opened='',leaves=[],flipTimer,dim=0,fit=1,lift=0,audioCtx
+const branches=['glyph','motion','depth']
+$('hub').innerHTML=pathIcon('M12 1Q12 12 1 12Q12 12 12 23Q12 12 23 12Q12 12 12 1Z')
+$('plus').innerHTML=pathIcon('M3 12H21M12 3V21')
+$('eye').innerHTML=svg('<path d="M1 12Q12-2 23 12Q12 26 1 12Z"/><circle cx="12" cy="12" r="3.5"/>')
+$('color').innerHTML=svg('<ellipse cx="12" cy="12" rx="11" ry="7.3" transform="rotate(-39 12 12)"/>')
+$('key').innerHTML=svg('<circle cx="7" cy="7" r="5.5"/><path d="M11 11L22 22M15 15L19 11M18 18L21 15"/>')
+$('music').innerHTML=svg('<path d="M9 18V5L21 2V16M9 8L21 5"/><ellipse cx="6" cy="18" rx="3" ry="2.2"/><ellipse cx="18" cy="16" rx="3" ry="2.2"/>')
+$('depth').innerHTML=pathIcon('M12 1 22 6.5V17.5L12 23 2 17.5V6.5ZM2 6.5L12 12 22 6.5M12 12V23')
+$('motion').innerHTML=moveIcons[0]
+$('glyph').innerHTML='<svg viewBox="-24 -24 48 48" aria-hidden="true" style="stroke-width:1.45">'+[3,4,5,6].map((n,i)=>{
+ let points=Array.from({length:n},(_,j)=>{let t=j*T/n-PI/2+[0,PI/4,.14,.52][i],r=[6.6,11.6,16.4,22][i];return [r*cos(t),r*sin(t)].join(',')})
+ return '<polygon points="'+points.join(' ')+'"/>'
+}).join('')+'</svg>'
+function place(el,x,y,show){
+ el.style.setProperty('--x',x+'em');el.style.setProperty('--y',y+'em')
+ el.classList.toggle('visible',show);el.inert=!show;el.tabIndex=show?0:-1
+ el.setAttribute('aria-hidden',String(!show))
 }
-let opened='',fan=null
-function displayChoice(id){
- const o=choices[id],v=o.value(),b=$(id),label=({glyph:'Элементы',motion:'Движение',source:'Создание'})[id]+' · '+o.labels[v]
- if(b.dataset.value!==String(v)){b.innerHTML=id==='source'?svg('<circle cx="12" cy="6" r="4"/><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/>'):o.icons[v];b.dataset.value=v}
- b.ariaLabel=b.title=label;b.setAttribute('aria-expanded',String(opened===id))
+function menu(level=''){
+ clearTimeout(flipTimer)
+ const prev=opened
+ opened=level
+ for(let el of leaves){
+ el.style.setProperty('--lag','0ms')
+ el.style.transitionDelay='0ms'
+ place(el,0,level?-17:0,false)
+ setTimeout(()=>el.remove(),350)}
+ leaves=[]
+ $('hub').setAttribute('aria-expanded',String(!!level))
+ branches.forEach((id,i)=>{
+ let main=level==='main',only=id===level,el=$(id)
+ el.classList.toggle('chosen',only)
+ el.style.transitionDelay=main?(i*30)+'ms':'0ms'
+ place(el,main?(i-1)*22:0,main?(i===1?-25:-19):only?-17:0,main||only)
+ })
+ if(!level||level==='main')return
+ let isShape=level==='glyph',values=isShape?glyphs:flows,icons=isShape?shapes:moveIcons
+ let arcs=isShape?[[4,18,58],[5,31,57],[7,44,60]]:[[3,18,48],[5,32,60]]
+ let index=0
+ for(let [count,radius,spread] of arcs)for(let j=0;j<count;j++){
+ let i=index++,ang=(j*2/(count-1)-1)*spread*PI/180
+ let b=document.createElement('button')
+ b.className='leaf';b.innerHTML=icons[i];b.title=b.ariaLabel=values[i];b.dataset.index=i
+ b.style.setProperty('--lag',((prev==='main'?165:65)+(radius-18)*2+abs(ang)*36)+'ms')
+ b.onclick=()=>{
+ if(opened!==level)return
+ const prop=isShape?'glyph':'flow'
+ if(dna[prop]!==i)add({...dna,[prop]:i})
+ }
+ $('smile').append(b);leaves.push(b)
+ place(b,0,-17,false)
+ b.getBoundingClientRect()
+ place(b,radius*sin(ang),-17-radius*cos(ang),true)
+ }
+ updateChips()
 }
 function updateChips(){
- $('tune').classList.toggle('on',!$('sliders').hidden)
- $('glyph').hidden=$('motion').hidden=$('tune').hidden=!curve(dna)
- for(let id in choices)displayChoice(id)
- $('family').innerHTML=names[dna.shape]+icon('next')
+ $('depth').setAttribute('aria-pressed',String(!!dna.space))
+ $('depth').ariaLabel=dna.space?'Вернуть 2D':'Включить 3D'
+ $('hub').hidden=!curve(dna)
+ $('msg').hidden=$('capture').hidden=!(draw||camera)
+ $('color').style.setProperty('--swatch',palettes[dna.p][1])
+ leaves.forEach((b,i)=>b.setAttribute('aria-pressed',String((opened==='glyph'?glyph(dna):dna.flow||0)===i)))
 }
-function fold(restore=false){
- if(!opened)return
- const b=$(opened),old=fan
- b.classList.remove('expanded');b.setAttribute('aria-expanded','false')
- opened='';fan=null
- old.inert=true;old.classList.remove('open');setTimeout(()=>old.remove(),245)
- document.body.classList.remove('choosing')
- if(restore)b.focus({preventScroll:true})
-}
-function positionFan(){
- if(!opened)return
- const box=$(opened).getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2
- const rows=choices[opened].rows
- const compact=innerWidth>innerHeight&&innerHeight<=520
- const span=Math.min(innerWidth-10,compact?320:400)
- const radius=Math.min(49,Math.floor(span/7)-2,compact?Math.floor((y-72)/3.22):49)
- const step=Math.min(56,span/7),rise=radius+9
- fan.style.left=x+'px';fan.style.top=y+'px';fan.style.setProperty('--size',radius+'px')
- let index=0
- rows.forEach((count,row)=>{
- const offset=(count-1)/2,space=Math.min(step*(row===0?1.06:1), (innerWidth-radius-12)/(count-1))
- const half=offset*space+radius/2+5
- let center=Math.max(half,Math.min(innerWidth-half,compact?innerWidth-165:x))
- for(let i=0;i<count;i++){
- const j=i-offset,b=fan.children[index++]
- const dx=center-x+j*space,dy=-((compact?radius+14:65)+row*rise+(1-(j/offset)**2)*(row===0?15:24))
- b.style.setProperty('--x',dx+'px');b.style.setProperty('--y',dy+'px')
- b.style.setProperty('--delay',(row*35+Math.abs(j)*12)+'ms')
- }})
- const section=canvas.parentElement.getBoundingClientRect()
- const free=y-70-(rows.length-1)*rise-24-radius/2-section.top
- const side=innerHeight<=520&&innerWidth>innerHeight&&x>section.right
- const scale=side?1:Math.min(1,Math.max(.24,free/(2.2*R||1)))
- document.body.style.setProperty('--lift',(side?0:Math.min(0,(free-section.height)/2))+'px')
- document.body.style.setProperty('--shrink',scale)
-}
-function expand(id){
- if(opened===id){fold(true);return}
- fold()
- if(!$('sliders').hidden){$('sliders').hidden=true;$('tune').classList.remove('on')}
- if(id!=='source'){finish();halt()}else if(auto)halt()
- const o=choices[id],b=$(id)
- opened=id;b.classList.add('expanded');b.setAttribute('aria-expanded','true')
- const tray=fan=document.createElement('div')
- tray.className='fan';tray.setAttribute('role','group');tray.ariaLabel=b.ariaLabel
- o.labels.forEach((name,i)=>{
- let child=document.createElement('button')
- child.type='button';child.ariaLabel=child.title=name;child.innerHTML=o.icons[i]
- child.setAttribute('aria-pressed',String(o.value()===i))
- child.onclick=()=>{
- fold(true)
- if(id==='source'){if(i!==mode)change(i);else if(i===1&&!draw)change(1)}
- else if(o.value()!==i)add({...dna,[id==='motion'?'flow':'glyph']:i})
- toast(name)
- }
- tray.append(child)})
- document.body.append(tray);positionFan()
- document.body.classList.add('choosing')
- tray.getBoundingClientRect();tray.classList.add('open')
- if(b.matches(':focus-visible'))tray.children[o.value()].focus({preventScroll:true})
-}
-for(let id in choices){
- $(id).setAttribute('aria-expanded','false')
- $(id).onclick=()=>expand(id)
+$('hub').onclick=()=>{finish();halt();menu(opened?'':'main')}
+for(let id of ['glyph','motion'])$(id).onclick=()=>menu(opened===id?'main':id)
+$('depth').onclick=()=>{
+ if(opened!=='main')return
+ const turnOn=!dna.space
+ if(turnOn){angle=.51-spin*.55;pitch=.52}
+ add({...dna,space:turnOn})
+ flipTimer=setTimeout(()=>menu(),170)
 }
 document.addEventListener('pointerdown',e=>{
- if(opened&&!fan.contains(e.target)&&!$(opened).contains(e.target)){
- const outside=e.target.closest('section')&&!e.target.closest('button')
- fold()
- if(outside){e.preventDefault();e.stopPropagation()}
+ if(opened&&!e.target.closest('#smile')){
+ menu()
+ if(e.target.tagName==='CANVAS'){e.stopPropagation();e.preventDefault()}
  }
 },true)
-document.addEventListener('keydown',e=>{
- if(!opened)return
- if(e.key==='Escape'){fold(true);return}
- if(e.key.startsWith('Arrow')){
- e.preventDefault()
- let i=[...fan.children].indexOf(document.activeElement),n=fan.children.length
- fan.children[(i+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1)+n)%n].focus()
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened){menu(opened==='main'?'':'main');$('hub').focus()}})
+for(let k of ['plus','key','eye','color'])$(k).addEventListener('click',()=>menu(),true)
+$('capture').onclick=finish
+$('eye').onclick=()=>{
+ menu()
+ let els=[document.querySelector('header'),$('smile'),$('back'),$('next')]
+ els.forEach(el=>el.hidden=true)
+ function restore(e){e.stopPropagation();e.preventDefault();els.forEach(el=>el.hidden=false);document.removeEventListener('pointerdown',restore,true);document.removeEventListener('keydown',restore,true)}
+ document.addEventListener('pointerdown',restore,true);document.addEventListener('keydown',restore,true)
+}
+$('music').onclick=async()=>{
+ if(!audioCtx){
+ audioCtx=new AudioContext()
+ for(let hz of [146.83,220,293.66,369.99]){
+ let o=audioCtx.createOscillator(),g=audioCtx.createGain()
+ o.frequency.value=hz;g.gain.value=.019;o.connect(g).connect(audioCtx.destination);o.start()
  }
-})
-document.addEventListener('focusin',e=>{
- if(opened&&!fan.contains(e.target)&&e.target!==$(opened))fold()
-})
-window.addEventListener('resize',()=>requestAnimationFrame(positionFan))
+ await audioCtx.resume()
+ }else if(audioCtx.state==='running')await audioCtx.suspend();else await audioCtx.resume()
+ $('music').classList.toggle('on',audioCtx.state==='running')
+}
+function action(name,fn){
+ let b=document.createElement('button');b.textContent=name;b.onclick=()=>{dlg.close();fn()};$('inside').append(b);return b
+}
+$('plus').onclick=()=>{
+ finish();halt()
+ panel('Заметка','<textarea rows="4" placeholder="Записать мысль…" aria-label="Заметка"></textarea><p>Только на этом устройстве · тестовая версия</p>')
+ let input=$('inside').querySelector('textarea')
+ input.focus()
+ let save=document.createElement('button');save.textContent='Сохранить'
+ save.onclick=()=>{
+ if(!input.value.trim()){input.focus();return}
+ try{let items=JSON.parse(localStorage.getItem('genesisNotes')||'[]')
+ items.unshift({text:input.value.trim(),at:Date.now(),dna})
+ localStorage.setItem('genesisNotes',JSON.stringify(items));dlg.close();toast('Заметка сохранена')
+ }catch{$('inside').querySelector('p').textContent='Не удалось сохранить на устройстве'}}
+ $('inside').append(save)
+ try{for(let item of JSON.parse(localStorage.getItem('genesisNotes')||'[]')){
+ let p=document.createElement('p');p.textContent=new Date(item.at).toLocaleString('ru')+' · '+item.text;p.style.overflowWrap='anywhere';$('inside').append(p)
+ }}catch{}
+}
+$('grid').onclick=()=>{
+ finish();halt();panel('Сквиши','')
+ action('Все сквиши',()=>$('family').click())
+ action('Избранное',()=>library(false))
+ action('Новый сквиш',()=>{change(0);generate()})
+ action('Пальцы',()=>change(1))
+ action('Тело',()=>{change(2);capture()})
+ action('Скрестить',()=>$('cross').click())
+ action('Мутация',()=>$('mut').click())
+ action('Закрепить',()=>$('lock').click())
+ action('Автогенерация',()=>$('auto').click())
+}
+$('key').onclick=()=>{
+ panel('Как играть','<p>Звезда открывает фигуры, движение и 3D. Повторное нажатие на выбранную категорию возвращает к трём кнопкам. Звезда закрывает веер.</p><p>В 3D вращай сквиш пальцем. Двумя меняй размер и наклон. Глаз скрывает интерфейс до следующего касания. «+» открывает тестовые заметки.</p>')
+ action(paused?'Продолжить':'Пауза',()=>$('pause').click())
+ if(auto)action('Остановить автогенерацию',halt)
+ action('Предыдущая версия сквиша',()=>{if(past.length){future.push(dna);show(past.pop())}}).disabled=!past.length
+ action('Вперёд',()=>{if(future.length){past.push(dna);show(future.pop())}}).disabled=!future.length
+ if(curve(dna)){
+ let box=$("sliders");box.hidden=true;$("tune").click();$("inside").append(box)
+ }
+}
+for(let [id,step] of [['back',-1],['next',1]])$(id).onclick=()=>{
+ finish();halt();pickShape(20+(dna.shape-20+kin.length*3+step)%kin.length)
+}
+menu()
 $('tune').onclick=()=>{
  if(!$('sliders').hidden){$('sliders').hidden=true;$('tune').classList.remove('on');return}
  finish();halt()
