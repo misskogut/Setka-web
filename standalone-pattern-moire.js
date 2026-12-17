@@ -127,16 +127,16 @@
 END_SETKA_PATTERN_DESCRIPTOR */
 (()=>{
 "use strict";
-const R=window.SetkaPatternRegistryV1,id="moire";
-if(!R?.has(id))return;
+const registry=window.SetkaPatternRegistryV1,id=document.currentScript?.dataset.patternId;
+if(!registry?.has(id))return;
 const {sin,cos,sqrt,PI,atan2}=Math,T=2*PI;
-R.bindInteraction(id,(c,e)=>{
+registry.bindInteraction(id,(c,e)=>{
  if(e.type==="patch")return {...c,...e.patch};
  if(e.type!=="gesture"||e.phase!=="move")return c; // start, end and cancel carry no deltas
  if(e.fingers===2)return {...c,zoom:c.zoom*(e.pinch||1)};
  return {...c,speed:c.speed+e.dx*.005,count:c.count-Math.round(e.dy*2)};
 });
-R.bindRenderer(id,(ctx,w,h,c,f)=>{
+function render(ctx,w,h,c,f){
  const view=ctx.setkaView,space=!!view?.space;
  if(view)view.native=true;
  const phase=f*c.speed*.88/60,spin=f*c.speed*.256/60;
@@ -151,7 +151,7 @@ R.bindRenderer(id,(ctx,w,h,c,f)=>{
  ctx.save();ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);ctx.translate(w/2,h/2);
  ctx.rotate(.112+.16*sin(phase*.35)+spin*.48);
  ctx.lineCap="round";
- const rows=[],mode=c.colorModeIndex,palette=R.get(id).palettes[mode];
+ const rows=[],mode=c.colorModeIndex,palette=registry.get(id).palettes[mode];
  for(let i=1;i<=c.count;i++){
 
   const a=(i-1)*T/c.count,j=i%2?-1:1,l=a*c.waves+phase,b=sin(l);
@@ -172,5 +172,6 @@ R.bindRenderer(id,(ctx,w,h,c,f)=>{
 
  }
  ctx.restore();
-});
+}
+registry.bindRenderer(id,render);
 })();
