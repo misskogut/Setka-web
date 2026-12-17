@@ -32,8 +32,8 @@ section button svg{height:40px;width:35px}
 #color,#plus{--dia:13em;--y:-10em}
 #color{--x:-39em}
 #plus{--x:39em}
-#eye{--x:-20em;--y:-2.63em}
-#key{--x:20em;--y:-2.63em}
+#eye{--x:-25em;--y:-4.1em}
+#key{--x:25em;--y:-4.1em}
 #color::before{content:'';position:absolute;top:-2.8em;height:1.1em;width:1.1em;background:white;border-radius:100%;box-shadow:0 0 6px #fff7}
 #smile #color svg{fill:var(--swatch,white);stroke:none}
 #smile #key svg{stroke-width:2}
@@ -350,7 +350,7 @@ function frame(now){
  dim+=((dna.space?1:0)-dim)*factor
  const landscape=innerWidth>innerHeight&&innerHeight<=540
  let u=parseFloat(getComputedStyle($('smile')).fontSize)
- let ceiling=landscape?48:80, floor=landscape?H-10:$('hub').getBoundingClientRect().top-(opened==='glyph'?60:opened==='motion'?48:opened?24:5)*u
+ let ceiling=landscape?48:80, floor=landscape?H-10:$('hub').getBoundingClientRect().top-(opened==='glyph'?60:opened==='motion'?48:opened?19:5)*u
  let desired=min(1,(floor-ceiling)/(2*R),opened&&!landscape?.465*W/R:1)
  fit+=(max(.25,desired)-fit)*factor
  lift+=((floor+ceiling-H)/2-lift)*factor
@@ -390,8 +390,20 @@ const linkNames=['Без связей','Лучи','По порядку','Чер�
 const defaults=[1,3,7,12,5,0,11,14,2,8,10,13]
 const ink=$('ink'),pen=ink.getContext('2d'),curve=d=>d.shape>=20
 const glyph=d=>d.glyph??defaults[d.shape-20]??1
+// The golden angle separates neighbouring florets. Equal height steps
+// cover equal areas on the sphere. Both ends share a latitude.
+function floret(i,count,phase,freq,depth){
+ const y=1-2*(i-.5)/count, belt=Math.sqrt(1-y*y)
+ const azimuth=i*PI*(3-Math.sqrt(5))+.21*phase+
+  .18*sin(phase+4*y)*(.5+freq)
+ const radius=.955, core=.24+.14*sin(i/freq+phase*.84)
+ const lag=(.08+.66*depth)*(.74+.26*sin(phase+y*6))
+ return [radius*belt*cos(azimuth),radius*y,radius*belt*sin(azimuth),
+    core*belt*cos(azimuth-lag),core*y,core*belt*sin(azimuth-lag)]
+}
 function sketch(d,t){
- const {shape,n,a,b,twist}=d,kind=glyph(d),depth=dim*(.48+.65*(d.depth??.52))
+ const {shape,n,a,b,twist}=d,kind=glyph(d),depth=shape===21?dim:dim*(.48+.65*(d.depth??.52))
+ const spherical=shape===21?dim:0
  const density=d.density??.5,scale=d.scale??.5,weight=d.weight??.43
  const q=ink.width/W
  pen.setTransform(q,0,0,q,ink.width/2,ink.height/2+lift*q);pen.clearRect(-W,-H,2*W,2*H)
@@ -433,7 +445,14 @@ function sketch(d,t){
  emit(x,y,z,x+w*cos(h-m+.65),y+w*sin(h-m+.65),z+.09,u,w*.78)}
  }else if(shape===21){
  for(let i=1;i<=count;i++){let v=i+phase*.72,h=v/10,l=v/freq,x=.47*cos(l),y=.47*sin(l)
- emit(x+.47*sin(h),y+.47*cos(h),.52*sin(l+h),x+.047*sin(h),y+.047*cos(h),.24*cos(l-h),i/count,.045)}
+ if(spherical<.0001){
+  emit(x+.47*sin(h),y+.47*cos(h),.52*sin(l+h),x+.047*sin(h),y+.047*cos(h),.24*cos(l-h),i/count,.045)
+  continue
+ }
+ const [ax,ay,az,bx,by,bz]=floret(i,count,phase,freq,d.depth??.52)
+ const flat=1-spherical
+ emit(flat*(x+.47*sin(h))+spherical*ax,flat*(y+.47*cos(h))+spherical*ay,az,
+      flat*(x+.047*sin(h))+spherical*bx,flat*(y+.047*cos(h))+spherical*by,bz,i/count,.045)}
  }else if(shape===26){
  function branch(x,y,z,h,len,g){
  let X=x+len*cos(h),Y=y+len*sin(h),Z=z+len*sin(h*3+phase)
@@ -482,9 +501,9 @@ function sketch(d,t){
  if(d.tip===4){for(let j=-1;j<=1;j++){pen.moveTo(a,b);pen.lineTo(a+l*2*cos(h+.61*j),b+l*2*sin(h+.61*j))}pen.stroke()}
  if(d.tip===5){for(let j=0;j<=24;j++){let t=j*.46+h+phase;pen.lineTo(a+l*j/16*cos(t),b+l*j/16*sin(t))}pen.stroke()}
  }
- let alpha=clamp(.96-.18*dim+.44*z)
+ let alpha=clamp(.96-.18*dim+.44*z-spherical*(.24-.08*z))
  pen.globalAlpha=alpha*(k===0||k===3||k===14?.96:.78)
- pen.lineWidth=width*max(.55,1+z*.38)
+ pen.lineWidth=width*max(.55,1+z*.38)*(1-.25*spherical)
  let D=max(.65,r*.29),w=shape===21||shape===28||shape===25||shape===26
  pen.beginPath()
  function circle(x,y,r){pen.moveTo(x+r,y);pen.arc(x,y,r,0,T)}
@@ -495,6 +514,10 @@ function sketch(d,t){
  if(k===2){if(w){pen.moveTo(x,y);pen.lineTo(X-dy*(.025+.115*scale),Y+dx*(.025+.115*scale));pen.lineTo(X+dy*(.025+.115*scale),Y-dx*(.025+.115*scale));pen.closePath()}else polygon(3,r*1.22)}
  if(k===3||k===4||k===11)path(x,y,X,Y)
  if(k===4){for(let j=-2;j<=2;j++){let a=h+PI+j*.47;path(x,y,x+r*cos(a),y+r*sin(a))}}
+ if(k===3&&spherical>.01){
+  const l=spherical*r*.82
+  for(let j=-1;j<=1;j++){let a=h+PI+.84*j;path(x,y,x+l*cos(a),y+l*sin(a))}
+ }
  if(k===5)polygon(4,r*1.17)
  if(k===6)polygon(4,r*1.42,r*.47)
  if(k===7)pen.arc(x,y,r,h+phase,h+phase+PI*1.38)
@@ -504,7 +527,7 @@ function sketch(d,t){
  if(k===11)for(let j=1;j<5;j++)for(let s of [-1,1]){let f=j/6;path(x+dx*f,y+dy*f,x+dx*(f+.19)-dy*.13*s,y+dy*(f+.19)+dx*.13*s)}
  if(k===14){for(let j=0;j<6;j++)circle(x+dx*j/6,y+dy*j/6,max(.6,width*.74));pen.fill();continue}
  pen.stroke()
- if(k===3||k===12){pen.beginPath();circle(x,y,k===12?D:max(.6,width*(.4+scale*1.25)));if(k===3)circle(X,Y,width*(.35+scale*.9));pen.fill()}
+ if(k===3||k===12){pen.beginPath();circle(x,y,k===12?D:max(.6,width*(.4+scale*1.25)));if(k===3)circle(X,Y,width*(.35+scale*.9)*(1-.65*spherical));pen.fill()}
  }
 }
 
@@ -726,7 +749,7 @@ function menu(level=''){
  let main=level==='main',only=id===level,el=$(id)
  el.classList.toggle('chosen',only)
  el.style.transitionDelay=main?(i*30)+'ms':'0ms'
- place(el,main?(i-1)*22:0,main?(i===1?-25:-19):only?-17:0,main||only)
+ place(el,main?(i-1)*16:0,main?(i===1?-20:-15.8):only?-17:0,main||only)
  })
  if(!level||level==='main')return
  let isShape=level==='glyph',values=isShape?glyphs:flows,icons=isShape?shapes:moveIcons
@@ -851,7 +874,7 @@ $('tune').onclick=()=>{
  tips.forEach((name,i)=>tip.add(new Option(name,i,false,i===(dna.tip||0))))
  tip.onchange=()=>{past.push(dna);if(past.length>60)past.shift();future.length=0;dna={...dna,tip:+tip.value};sync()}
  let tipRow=document.createElement('label');tipRow.append('На концах',tip);box.append(tipRow)
- let data=[['density','Плотность',.5],['scale','Размер',.5],['weight','Толщина',.43],['depth','Глубина',.52],['rate','Скорость',.4]]
+ let data=[['density','Плотность',.5],['scale','Размер',.5],['weight','Толщина',.43],['depth',dna.shape===21?'Изгиб лучей':'Глубина',.52],['rate','Скорость',.4]]
  if(dna.shape===20)data.unshift(['arms','Щупальца',dna.n+4,3,36,1])
  if([20,21].includes(dna.shape))data.push(['freq','Частота',.473,.17,1.5,.001])
  for(let [k,label,def,lo=0,hi=1,step=.01] of data){
@@ -877,5 +900,10 @@ $('family').onclick=()=>{
 $('info').onclick=()=>panel('Как играть','<p><strong>'+names[dna.shape]+'</strong> · '+recipes[dna.shape]+(curve(dna)?'<br>'+glyphs[glyph(dna)]+' · '+flows[dna.flow||0]:'<br>Сборка — '+patterns[dna.layout||0])+'<br>Преобразование — '+warpNames[dna.warp||0]+'</p><p>Выбирай форму, элементы и движение по отдельности. В «На концах» выбери развилки, спирали или другие метки. В ползунках выбери «Связи», чтобы сохранить лучи, провести линии между соседями или соединить их с центром. Мутация меняет элемент по кругу, сохраняя движение. Сквиши из второй версии доступны в конце списка форм. Один палец вращает сквиш, два меняют масштаб и наклон. Двойное касание сбрасывает вид.</p><p><strong>Пальцы.</strong> Двигайся свободно. Первый угол задаёт ось, сумма поворотов Σ влияет на повторы, скорость в ширинах экрана за секунду — на вращение. Учитываются разведение и поворот пальцев, смены скорости и число касаний. После нажатия галочки вращай результат.</p><p><strong>Тело.</strong> Двигайся перед камерой. Активные группы тела, движения кистей и ног выбирают структуру, плечи меняют ось, таз — преобразование. Галочка отключает камеру. Видео остаётся в браузере, модель загружается через интернет.</p><p>Три кружка слева открывают выбор режима. Рядом со звездой слева — элементы, справа — движение. В нижнем ряду слева направо — цвет, пауза, мутация, автогенерация, скрещивание с избранным, закрепление и справка. Сердце сохраняет сквиш на устройстве.</p>')
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&camera)finish()})
 window.onpagehide=()=>{if(camera)finish()}
+const entry=new URLSearchParams(location.search)
+if(entry.get('squish')==='dandelion'){
+ pickShape(21);past.length=0;dna.space=entry.get('view')==='3d'
+ if(dna.space){dim=1;pitch=.31;angle=.4}
+}
 sync()
 </script></html>
