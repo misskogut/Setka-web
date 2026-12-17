@@ -3,7 +3,21 @@ async function testGameplayFan(){
  const R=window.SetkaPatternRegistryV1,F=window.SetkaFanV1
  const root=document.querySelector('#setkaFan').shadowRoot
  function click(s){const button=root.querySelector(s);if(!button||button.inert)throw Error(s);button.click()}
- function choose(group,i){click('#hub');click('#'+group);click('.leaf.visible[data-index="'+i+'"]')}
+ function choose(group,i){
+  click('#hub');click('#'+group)
+  const leaf='.leaf.visible[data-index="'+i+'"]'
+  click(leaf)
+  if(!root.querySelector(leaf)||root.querySelector('#hub').getAttribute('aria-expanded')!=='true')throw Error('fan collapsed')
+  click('#hub')
+ }
+ click('#hub');click('#depth')
+ await new Promise(resolve=>setTimeout(resolve,350))
+ if(!root.querySelector('#depth.visible'))throw Error('cube collapsed')
+ click('#depth');click('#glyph')
+ const first='.leaf.visible[data-index="2"]',second='.leaf.visible[data-index="5"]'
+ click(first);click(second)
+ if(F.getState().glyph!==5||root.querySelector(first).ariaLabel!=='Треугольники'||root.querySelector(second).ariaLabel!=='Родные фигуры')throw Error('selection swap')
+ click(second);click('#hub')
  const canvas=document.createElement('canvas');canvas.width=300;canvas.height=460;canvas.id='patternCanvas'
  const ctx=canvas.getContext('2d',{willReadFrequently:true})
  const patterns=R.list()

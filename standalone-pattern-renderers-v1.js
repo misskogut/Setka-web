@@ -21,11 +21,86 @@ if(!registry)throw new Error("pattern_registry_required");
     const cy=Math.cos(v.yaw),sy=Math.sin(v.yaw),cx=Math.cos(v.pitch),sx=Math.sin(v.pitch);
     return (x,y,z)=>[x*cy+z*sy,y*cx-(z*cy-x*sy)*sx];
   }
-  function renderTentacle(t,w,h,c,f,thumb){t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("tentacle-orbit",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));if(thumb){const ext=Math.max(40,c.tentacleLength*3+c.baseRadius+c.tentacleLength*c.circleSize/20),s=Math.min(.95,(Math.min(w,h)/2-5)/ext);t.scale(s,s)}const project=projection(t),shift=f*c.colorSpeed*.5;for(let i=0;i<360;i+=360/c.numTentacles){const x0=Math.sin(rad(i))*c.baseRadius,y0=Math.cos(rad(i))*c.baseRadius;for(let q=0;q<c.tentacleLength;q+=c.segmentStep){const a=Math.cos(rad(c.tentacleLength-q+f*c.movementSpeed))*q,x=Math.sin(rad(i-a))*(q*3),y=Math.cos(rad(i-a))*(q*3),d=(c.tentacleLength-q)*c.circleSize/10;t.strokeStyle=tentacleColor(c.colorModeIndex,i,q,x,y,shift,f);t.lineWidth=c.lineWeight;t.beginPath();if(project){
- const u=q/c.tentacleLength;
- const [X,Y]=project(x0+x,y0+y,1.7*q*Math.sin(u*12+rad(i)*2+f*c.movementSpeed*.014));
- t.arc(X,Y,Math.max(.075,d/2),0,Math.PI*2)
-}else t.arc(x0+x,y0+y,Math.max(.075,d/2),0,Math.PI*2);t.stroke()}}t.restore()}
+  // Genesis 07. Keep the phase, two projected endpoints and depth order together.
+  // Resolve the published SETKA sliders relative to the mother recipe at runtime.
+  function spatialArms(view,W,H,c,frame){
+    const {sin,cos,hypot,min,max,PI,abs}=Math,T=2*PI
+    const pen=view.ctx,base=registry.defaults(TENTACLE_ID)
+    const arms=max(3,min(72,Math.round(14*c.numTentacles/base.numTentacles)))
+    const steps=max(3,min(240,Math.round(44*base.segmentStep/c.segmentStep)))
+    const zoom=c.tentacleLength/base.tentacleLength,scale=.58
+    const kind=view.glyph<0?1:view.glyph,rate=max(0,view.motion)
+    const phase=frame/60*.88*c.movementSpeed,spin=view.spinTime*.256
+    const yaw=.51+(view.yaw-.4)+(spin-view.startTime*.256)*.55
+    const tilt=.52+(view.pitch-.31)+.18*sin(spin),az=.112+.16*sin(phase*.35)+spin*.48
+    const cy=cos(yaw),sy=sin(yaw),cx=cos(tilt),sx=sin(tilt),ca=cos(az),sa=sin(az)
+    const R=min(W*.567,H*.378,495)
+    const unit=min(W*.01,H*.0125,4.8)
+    const lift=H>W?-view.rise*unit*.5:0
+    const fit=1+view.expansion*(max(.25,min(1,.465*W/R,(H-125-(view.rise+16)*unit)/(2*R)))-1)
+    const size=R*zoom*fit*.755,seed=342*T/997,depth=.48+.65*.52
+    const rows=[],width=(.54+.23*1.48)*Math.sqrt(zoom*fit)*c.lineWeight/base.lineWeight
+    const a=.43,freq=.473
+    const shift=frame*c.colorSpeed*.5
+    const audio=window.SetkaAudioReactiveV1?.offsets?.(TENTACLE_ID,W,H)
+    pen.save();pen.fillStyle='#000';pen.fillRect(0,0,W,H)
+    pen.translate(W/2+(audio?.x||0),H/2+lift+(audio?.y||0))
+    pen.lineCap=pen.lineJoin='round'
+    function project(x,y,z){
+      const X=x*cy+z*sy,Z=z*cy-x*sy,Y=y*cx-Z*sx,D=y*sx+Z*cx
+      const f=size/(1-.26*D)
+      return [(X*ca-Y*sa)*f,(X*sa+Y*ca)*f,D,f]
+    }
+    function emit(x,y,z,X,Y,Z,u,r,arm){
+ let wave=sin(phase*2-u*T*2+seed),rad=hypot(x,y),k=1,j=0
+ if(rate===1)k=.82+.18*cos(phase*2+rad*3)
+ if(rate===2)j=.65*sin(phase+u*T)*cos(u*PI*6)
+ if(rate===3){y+=.16*wave;Y+=.16*wave;z+=.25*wave}
+ if(rate===4)j=.96*sin(phase*.8+rad*4)
+ if(rate===5){k=.83+.17*wave;j=.32*wave}
+ if(rate===6){let pulse=((wave+1)*.5)**4;r*=.48+1.35*pulse;k=.91+.18*pulse}
+ if(rate===7){x+=.13*sin(y*6+phase);X+=.13*sin(Y*6+phase);j=.24*cos(phase*2)}
+ const c=k*cos(j),s=k*sin(j)
+ const P=project(x*c-y*s,x*s+y*c,z*depth),Q=project(X*c-Y*s,X*s+Y*c,Z*depth)
+ rows.push([P,Q,r*P[3]*(.32+1.36*scale),u,arm])
+ }
+ for(let j=0;j<arms;j++)for(let i=0;i<steps;i++){
+ let u=i/steps,h=T*j/arms,m=(1.08+1.55*a)*u*cos((1-u)*(1.35+2*freq)+phase),v=.065*c.baseRadius/base.baseRadius+.86*u
+ let x=v*cos(h-m),y=v*sin(h-m),z=.55*u*sin(phase+u*4+h*2)
+ let w=.018+.12*(1-u)
+ emit(x,y,z,x+w*cos(h-m+.65),y+w*sin(h-m+.65),z+.09,u,w*.78*c.circleSize/base.circleSize,j)}
+
+ rows.sort((a,b)=>a[0][2]-b[0][2])
+ for(let [P,Q,r,u,arm] of rows){
+ pen.strokeStyle=pen.fillStyle=tentacleColor(c.colorModeIndex,360*arm/arms,u*c.tentacleLength,P[0],P[1],shift,frame)
+ let [x,y,z]=P,[X,Y]=Q,dx=X-x,dy=Y-y,h=Math.atan2(dy,dx),k=kind===15?Math.floor(u*8)%4:kind
+ let alpha=clamp(.78+.44*z,0,1)
+ pen.globalAlpha=alpha*(k===0||k===3||k===14?.96:.78)
+ pen.lineWidth=width*max(.55,1+z*.38)
+ let D=max(.65,r*.29)
+ pen.beginPath()
+ function circle(x,y,r){pen.moveTo(x+r,y);pen.arc(x,y,r,0,T)}
+ function path(x,y,X,Y){pen.moveTo(x,y);pen.lineTo(X,Y)}
+ function polygon(n,outer,inner=outer){for(let j=0;j<n;j++){let a=h+T*j/n,R=j%2?inner:outer;pen.lineTo(x+R*cos(a),y+R*sin(a))}pen.closePath()}
+ if(k===0){circle(x,y,min(r*.48,4.3*zoom)*Math.sqrt(width));pen.fill();continue}
+ if(k===1||k===12)pen.ellipse(x,y,r,r*(1-.32*abs(sin(yaw+u*2))),h,0,T)
+ if(k===2)polygon(3,r*1.22)
+ if(k===3||k===4||k===11)path(x,y,X,Y)
+ if(k===4){for(let j=-2;j<=2;j++){let a=h+PI+j*.47;path(x,y,x+r*cos(a),y+r*sin(a))}}
+ if(k===5)polygon(4,r*1.17)
+ if(k===6)polygon(4,r*1.42,r*.47)
+ if(k===7)pen.arc(x,y,r,h+phase,h+phase+PI*1.38)
+ if(k===8){pen.moveTo(x,y);pen.quadraticCurveTo(x+dx*.5-dy*.23,y+dy*.5+dx*.23,X,Y);pen.quadraticCurveTo(x+dx*.5+dy*.23,y+dy*.5-dx*.23,x,y)}
+ if(k===9||k===13){let N=k===9?14:4;for(let i=0;i<=N;i++){let f=i/N,v=k===9?.088*sin(f*PI*6):i%2?.14:-.04;pen.lineTo(x+dx*f-dy*v,y+dy*f+dx*v)}}
+ if(k===10)polygon(10,r*1.24,r*.46)
+ if(k===11)for(let j=1;j<5;j++)for(let s of [-1,1]){let f=j/6;path(x+dx*f,y+dy*f,x+dx*(f+.19)-dy*.13*s,y+dy*(f+.19)+dx*.13*s)}
+ if(k===14){for(let j=0;j<6;j++)circle(x+dx*j/6,y+dy*j/6,max(.6,width*.74));pen.fill();continue}
+ pen.stroke()
+ if(k===3||k===12){pen.beginPath();circle(x,y,k===12?D:max(.6,width*(.4+scale*1.25)));if(k===3)circle(X,Y,width*(.35+scale*.9));pen.fill()}
+ }
+ pen.restore()
+ }
+  function renderTentacle(t,w,h,c,f,thumb){if(!thumb&&t.setkaView?.space)return spatialArms(t.setkaView,w,h,c,f);t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("tentacle-orbit",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));if(thumb){const ext=Math.max(40,c.tentacleLength*3+c.baseRadius+c.tentacleLength*c.circleSize/20),s=Math.min(.95,(Math.min(w,h)/2-5)/ext);t.scale(s,s)}const shift=f*c.colorSpeed*.5;for(let i=0;i<360;i+=360/c.numTentacles){const x0=Math.sin(rad(i))*c.baseRadius,y0=Math.cos(rad(i))*c.baseRadius;for(let q=0;q<c.tentacleLength;q+=c.segmentStep){const a=Math.cos(rad(c.tentacleLength-q+f*c.movementSpeed))*q,x=Math.sin(rad(i-a))*(q*3),y=Math.cos(rad(i-a))*(q*3),d=(c.tentacleLength-q)*c.circleSize/10;t.strokeStyle=tentacleColor(c.colorModeIndex,i,q,x,y,shift,f);t.lineWidth=c.lineWeight;t.beginPath();t.arc(x0+x,y0+y,Math.max(.075,d/2),0,Math.PI*2);t.stroke()}}t.restore()}
   function tentacleColor(m,i,q,x,y,s,f){switch(m){case 0:return"#fff";case 1:return`hsl(${mod(i+q*2+s,360)} 100% 50%)`;case 2:return`hsl(${mod(f+q*2,360)} 100% 50%)`;case 3:return"hsl(200 100% 50%)";case 4:return"hsl(330 100% 50%)";case 5:return`hsl(${mod(Math.atan2(y,x)*180/Math.PI+180+s,360)} 100% 50%)`;case 6:return`hsl(${mod(i+s,360)} 100% 50%)`;case 7:return`hsl(${mod(q*5+s,360)} 100% 50%)`;case 8:return`hsl(${mod(x+y+s,360)} 100% 50%)`;default:return"#fff"}}
   const dx1=(z,v)=>Math.sin(z/10)*100+Math.cos(z/v)*100,dy1=(z,v)=>Math.cos(z/10)*100+Math.sin(z/v)*100,dx2=(z,v)=>Math.sin(z/10)*10+Math.cos(z/v)*100,dy2=(z,v)=>Math.cos(z/10)*10+Math.sin(z/v)*100;
   function renderDandelion(t,w,h,c,f,thumb){t.save();t.fillStyle=thumb||c.backgroundAlpha>=254?"#000":`rgba(0,0,0,${clamp(c.backgroundAlpha/255,0,1)})`; t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("dandelion",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));if(thumb){const ext=Math.max(220,220*c.zoom),s=Math.min(.95,(Math.min(w,h)/2-6)/ext);t.scale(s,s)}t.scale(c.zoom,c.zoom);t.rotate(Math.sin(f*c.angleSpeed));const project=projection(t),tv=f*c.tSpeed,shift=f*.5;for(let i=1;i<c.numShapes;i++){const z=tv+i;let x1=dx1(z,c.v1),y1=dy1(z,c.v1),x2=dx2(z,c.v1),y2=dy2(z,c.v1);

@@ -106,7 +106,7 @@ const moveIcons=[
  '<path opacity=".32" d="M1 13H7L10 5 14 20 17 13H23"/><path class="pulse" d="M1 13H7L10 5 14 20 17 13H23"/>',
  '<g class="swing"><path d="M12 4V17"/><circle cx="12" cy="18" r="3" fill="currentColor"/></g><path d="M8 3H16"/>'
 ].map(svg)
-let opened='',leaves=[],flipTimer
+let opened='',leaves=[]
 const branches=['glyph','motion','depth']
 $('hub').innerHTML=pathIcon('M12 1Q12 12 1 12Q12 12 12 23Q12 12 23 12Q12 12 12 1Z')
 $('glyph').innerHTML='<svg viewBox="-24 -24 48 48" aria-hidden="true" style="stroke-width:1.45">'+[3,4,5,6].map((n,i)=>{
@@ -119,7 +119,7 @@ function place(el,x,y,show){
  el.setAttribute('aria-hidden',String(!show))
 }
 function menu(level=''){
- clearTimeout(flipTimer)
+
  const prev=opened
  opened=level
  for(let el of leaves){
@@ -144,14 +144,21 @@ function menu(level=''){
  let b=document.createElement('button')
  b.className='leaf';b.innerHTML=icons[i];b.title=b.ariaLabel=values[i];b.dataset.index=i
 
- const reset=state[level]===i
- if(reset){b.innerHTML=standard[level];b.title=b.ariaLabel=isShape?'Родные фигуры':'Родное движение'}
+ b.refresh=()=>{
+  const reset=state[level]===i
+  b.innerHTML=reset?standard[level]:icons[i]
+  b.title=b.ariaLabel=reset?(isShape?'Родные фигуры':'Родное движение'):values[i]
+  b.setAttribute('aria-pressed',String(reset))
+ }
+ b.refresh()
  b.style.setProperty('--lag',((prev==='main'?140:40)+(radius-18)*2+abs(ang)*28)+'ms')
  b.onclick=()=>{
   if(opened!==level||b.inert)return
-  state[level]=reset?-1:i
+  const old=state[level]
+  state[level]=old===i?-1:i
   sync()
-  menu()
+  if(old>=0)leaves[old].refresh()
+  if(old!==i)b.refresh()
  }
  $('smile').append(b);leaves.push(b)
  place(b,0,-17,false)
@@ -176,19 +183,35 @@ $('hub').onclick=()=>menu(opened?'':'main')
 for(const id of ['glyph','motion'])$(id).onclick=()=>menu(opened===id?'main':id)
 $('depth').onclick=()=>{
  if(opened!=='main')return
- state.space=!state.space
- sync();flipTimer=setTimeout(()=>menu(),165)
+ state.space=!state.space;startFrame=null
+ sync()
 }
-document.addEventListener('pointerdown',e=>{if(opened&&!e.composedPath().includes(host))menu()},true)
+document.addEventListener('pointerdown',e=>{if(opened&&!e.composedPath().includes(host)&&!e.target.closest('#patternCanvas,#prevButton,#nextButton'))menu()},true)
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened)menu()})
-window.addEventListener('setka:view',()=>{if(opened)menu()})
+window.addEventListener('setka:view',e=>{if(opened&&e.detail?.view!=='game')menu()})
 sync();menu()
 
 // A frame-local Canvas adapter. Native coordinates and transient view controls
 // never enter a pattern's persistent recipe or the library preview pipeline.
+// Keep the camera steady during a drag without stopping the travelling wave.
+const touches=new Set()
+let rise=0,expansion=0,holdFrame=null,pausedFrames=0,startFrame=null,lastFrame=0
+document.getElementById('patternCanvas').addEventListener('pointerdown',e=>touches.add(e.pointerId))
+for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,e=>touches.delete(e.pointerId),true)
+window.addEventListener('blur',()=>touches.clear())
 function frameContext(ctx,w,h,f){
  const {glyph,motion,space,yaw,pitch}=state
  const custom=glyph>=0, view={space,yaw,pitch,custom,native:false}
+ if(f<lastFrame||!space||startFrame===null){
+  startFrame=space?f:null;pausedFrames=0;holdFrame=null
+ }
+ const amount=1-Math.exp(-Math.max(0,f-lastFrame)*.2)
+ rise+=((opened==='glyph'?60:opened==='motion'?48:opened?19:0)-rise)*amount
+ expansion+=((opened?1:0)-expansion)*amount
+ lastFrame=f
+ if(touches.size)holdFrame??=f
+ else if(holdFrame!==null){pausedFrames+=f-holdFrame;holdFrame=null}
+ Object.assign(view,{ctx,glyph,motion,rise,expansion,spinTime:((holdFrame??f)-pausedFrames)/60,startTime:startFrame/60})
  const t=f/60,rad=Math.min(w,h)/2,sy=sin(yaw),cy=cos(yaw),sx=sin(pitch),cx=cos(pitch)
  const base=ctx.getTransform(),inverse=base.inverse()
  let local,back,last,marks=0
@@ -330,7 +353,7 @@ window.SetkaFanV1={
  context(ctx,w,h,f){return state.space||state.motion>=0||state.glyph>=0?frameContext(ctx,w,h,f):ctx},
  rotate(dx,dy){
   if(!state.space)return false
-  const speed=T/Math.max(200,dock.clientWidth)
+  const speed=PI/Math.max(1,Math.min(dock.clientWidth*.567,dock.parentElement.clientHeight*.378,495))
   state.yaw=(state.yaw-dx*speed)%T
   state.pitch=(state.pitch+dy*speed)%T
   return true
