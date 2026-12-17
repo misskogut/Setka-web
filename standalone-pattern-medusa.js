@@ -83,18 +83,19 @@ function expo(t,d){
  const n=t/(d/2);
  return n<1?.5*Math.pow(2,10*(n-1)):.5*(-Math.pow(2,-10*(n-1))+2);
 }
-function newCreature(index,c,at=0){
+function newCreature(index,c,spatial=false){
  const seed=c.seed>>>0;
  const x=rnd(seed,index,0x12481bcb)*600;
  const y=rnd(seed,index,0x3b7c33ee)*300;
   const body={
-  index,seed,paths:[],pathEnd:0,lastX:x,lastY:y,
+  index,seed,spatial,paths:[],pathEnd:0,lastX:x,lastY:y,
   distance:190+140*rnd(seed,index,0x478d3711),
   arms:[],len:c.tentacleLength
  };
  const arms=c.tentacleCount,len=c.tentacleLength;
  for(let a=0;a<arms;a++){
   const angle=a*TAU/arms;
+  if(spatial){body.arms.push(new Float32Array(len*3));continue}
   const coords=new Float32Array(len*2);
   const px=x+Math.cos(angle)*HEAD/2,py=y+Math.sin(angle)*HEAD/2;
   for(let k=0;k<len;k++){coords[k*2]=px+SPACE*k*Math.cos(angle);coords[k*2+1]=py+SPACE*k*Math.sin(angle);}
@@ -134,7 +135,13 @@ function positionAt(b,t,c){
   if(b.paths[mid].start<=t)left=mid;else right=mid-1;
  }
  const p=b.paths[left],factor=p.kind==="rest"?0:expo(t-p.start,p.duration);
- return {x:p.x+factor*p.dx,y:p.y+factor*p.dy};
+ const head={x:p.x+factor*p.dx,y:p.y+factor*p.dy};
+ if(b.spatial){
+  const depth=i=>360*(rnd(b.seed,b.index,Math.imul(i+1,0x53e9a117))-.5);
+  const i=left>>1,z=depth(i);
+  head.z=z+(depth(i+1)-z)*factor;
+ }
+ return head;
 }
 // Match the approved source: animate every tentacle from the PREVIOUS
 // head location, then advance the body. The one-frame spatial lag creates
@@ -142,14 +149,76 @@ function positionAt(b,t,c){
 function headAt(b,frame,c){
  const base=positionAt(b,frame,c);
  if(b.index!==c.dragIndex)return base;
- if(c.dragActive&&frame>=c.dragFrame)return {x:c.dragX,y:c.dragY};
+ if(c.dragActive&&frame>=c.dragFrame)return {...base,x:c.dragX,y:c.dragY};
  if(!c.dragActive&&c.dragReleaseFrame>0&&frame>=c.dragReleaseFrame){
   const fade=Math.max(0,1-(frame-c.dragReleaseFrame)/180);
-  return {x:base.x+c.dragOffsetX*fade,y:base.y+c.dragOffsetY*fade};
+  return {...base,x:base.x+c.dragOffsetX*fade,y:base.y+c.dragOffsetY*fade};
  }
  return base;
 }
+// The camera never enters the solver. Roots surround the head, and the
+// trailing links keep the same rest length in all three dimensions.
+function stepSpatial(b,frame,c,init=false){
+ const head=headAt(b,Math.max(0,frame-1),c);
+ const n=b.arms.length;
+ const drift=(.055*Math.sin(frame*.017+b.index*.77)+.032*Math.sin(frame*.039+b.index))*c.swayStrength;
+ for(let a=0;a<n;a++){
+  const angle=a*TAU/n+drift;
+  const elevation=.66*Math.sin(2*angle+.8*b.index+.4)+drift;
+  const dx=Math.cos(angle)*Math.cos(elevation),dy=Math.sin(angle)*Math.cos(elevation),dz=Math.sin(elevation);
+  const p=b.arms[a];
+  for(let k=0;k<(init?b.len:2);k++){
+   const r=HEAD*c.sizeFactor/2+SPACE*k;
+   p[3*k]=head.x+dx*r;p[3*k+1]=head.y+dy*r;p[3*k+2]=head.z+dz*r;
+  }
+  for(let o=6;!init&&o<p.length;o+=3){
+   let x=p[o]-p[o-6],y=p[o+1]-p[o-5],z=p[o+2]-p[o-4];
+   if(x*x+y*y+z*z<1e-12){x=dx;y=dy;z=dz}
+   const s=SPACE/Math.sqrt(x*x+y*y+z*z);
+   p[o]=p[o-3]+x*s;p[o+1]=p[o-2]+y*s;p[o+2]=p[o-1]+z*s;
+  }
+ }
+}
+function renderSpatial(view,w,h,c,target){
+ const ctx=view.ctx,scale=Math.min(w,h)/600;
+ const state=stateFor(ctx,c,target,true);
+ view.native=view.managed=true;
+ const cy=Math.cos(view.yaw),sy=Math.sin(view.yaw),cx=Math.cos(view.pitch),sx=Math.sin(view.pitch);
+ const mode=clamp(Math.round(c.colorModeIndex),0,8);
+ // Each style moves the entire swimmer together. Only the travelling
+ // pulse changes bead sizes along individual arms.
+ const school=state.bodies.map(b=>{
+  const head=headAt(b,Math.max(0,target-1),c);
+  const x=head.x-300,y=head.y-300,r=Math.hypot(x,y,head.z)/300;
+  const e=view.flow(r,r),[X,Y]=view.applyFlow(x,y,e,300),Z=head.z+300*e.dz;
+  return {b,ox:X-head.x,oy:Y-head.y,oz:Z-head.z,depth:Y*sx+(Z*cy-X*sy)*cx};
+ }).sort((a,b)=>a.depth-b.depth);
+ ctx.save();
+ ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
+ ctx.translate(w/2,h/2);ctx.scale(scale,scale);
+ ctx.lineWidth=1.25;ctx.lineCap='round';ctx.lineJoin='round';
+ for(const {b,ox,oy,oz} of school){
+  for(let j=b.len-1;j>=0;j--){
+   const u=j/b.len;
+   const size=PART_SIZE*c.sizeFactor*(1-u)*(view.motion===6?view.flow(u,u).size:1);
+   if(size*scale<.42)continue;
+   ctx.fillStyle=color(mode,b.index,1-u,target);
+   ctx.beginPath();
+   for(const p of b.arms){
+    const x=p[3*j]+ox,y=p[3*j+1]+oy,z=p[3*j+2]+oz;
+    const d=z*cy-x*sy,depth=y*sx+d*cx;
+    const k=.86/(1-depth/1450);
+    const X=(x*cy+z*sy)*k,Y=(y*cx-d*sx)*k,r=size*k/2;
+    if(view.custom)view.mark(X,Y,r,target/60);
+    else{ctx.moveTo(X+r,Y);ctx.arc(X,Y,r,0,TAU)}
+   }
+   if(view.custom){ctx.strokeStyle=ctx.fillStyle;ctx.stroke()}else ctx.fill();
+  }
+ }
+ ctx.restore();
+}
 function stepBody(b,frame,c){
+ if(b.spatial)return stepSpatial(b,frame,c);
  const head=headAt(b,Math.max(0,frame-1),c);
  const n=b.arms.length;
  // The source drifts angularly by tiny stochastic increments. A seeded
@@ -174,7 +243,8 @@ function warm(body,target,c){
  // head path analytically, then warm all physical tentacle links locally.
  // Live playback steps every frame without dropping any intermediate states.
  const begin=Math.max(0,target-220);
- if(begin){
+ if(body.spatial)stepSpatial(body,begin,c,true);
+ else if(begin){
   const head=positionAt(body,begin,c);
   for(let a=0;a<body.arms.length;a++){
    const angle=a*TAU/body.arms.length,coords=body.arms[a];
@@ -188,13 +258,13 @@ function warm(body,target,c){
  }
  for(let k=begin;k<=target;k++)stepBody(body,k,c);
 }
-function stateFor(ctx,c,target){
- const signature=[c.seed,c.tentacleCount,c.tentacleLength,c.speed].join("|");
+function stateFor(ctx,c,target,spatial=false){
+ const signature=[spatial,c.seed,c.tentacleCount,c.tentacleLength,c.speed].join("|");
  let s=states.get(ctx);
  if(!s||s.signature!==signature||s.frame>target||target-s.frame>500){
   s={signature,frame:target,bodies:[]};
   for(let i=0;i<c.medusaCount;i++){
-   const b=newCreature(i,c);
+   const b=newCreature(i,c,spatial);
    warm(b,target,c);
    s.bodies.push(b);
   }
@@ -203,7 +273,7 @@ function stateFor(ctx,c,target){
  }
  // Adding one or many medusae retains all old trajectories in-place.
  while(s.bodies.length<c.medusaCount){
-  const b=newCreature(s.bodies.length,c);
+  const b=newCreature(s.bodies.length,c,spatial);
   warm(b,s.frame,c);
   s.bodies.push(b);
  }
@@ -227,6 +297,7 @@ function render(ctx,width,height,c,frame,preview=false){
  const w=Math.max(1,width),h=Math.max(1,height);
  // Physics stays at 60 Hz. Speed controls swim and rest durations instead.
  const target=Math.max(0,Math.floor(Math.max(0,Number(frame)||0)));
+ if(ctx.setkaView?.space)return renderSpatial(ctx.setkaView,w,h,c,target);
  const state=stateFor(ctx,c,target);
  const scale=Math.min(w,h)/600;
  const mode=clamp(Math.round(c.colorModeIndex),0,8);

@@ -147,3 +147,41 @@ test('Updated Medusa retains its historic ID and v1 captures without changing st
  assert.equal(R.restore(latest).ok,true);
  assert.equal(R.get('medusa').introducedAt,undefined,'publication timestamp remains the source descriptor, not a new package');
 });
+
+// A rigid orbit preserves all reconstructed distances, including depth.
+function checkOrbit(draw){
+ const base=draw(0,0);
+ for(const [yaw,pitch] of [[Math.PI/2,0],[0,Math.PI/2],[1.3,-.7],[2*Math.PI,0]]){
+  const points=draw(yaw,pitch);
+  assert.equal(points.length,base.length);
+  base.forEach(([x,y,z],i)=>{
+   const d=z*Math.cos(yaw)-x*Math.sin(yaw);
+   const rotated=[x*Math.cos(yaw)+z*Math.sin(yaw),y*Math.cos(pitch)-d*Math.sin(pitch),y*Math.sin(pitch)+d*Math.cos(pitch)];
+   assert.ok(Math.hypot(...points[i].map((v,j)=>v-rotated[j]))<1e-7);
+  });
+ }
+ return base;
+}
+test('Spatial swimmers preserve link lengths, depth and identity throughout a camera orbit',()=>{
+ const R=setup(),c={...R.defaults('medusa'),medusaCount:1,tentacleCount:8,tentacleLength:30};
+ let points;
+ const ctx={save(){},restore(){},translate(){},scale(){},beginPath(){},moveTo(){},fillRect(){},fill(){},
+  arc(x,y,r){
+   const k=r/(5*(1+Math.floor(points.length/c.tentacleCount))/c.tentacleLength);
+   points.push([x/k,y/k,1450*(1-.86/k)]);
+  }};
+ const draw=(frame,yaw,pitch)=>{
+  points=[];
+  const setkaView={ctx,space:true,yaw,pitch,motion:-1,flow:()=>({dz:0}),applyFlow:(x,y)=>[x,y]};
+  R.render({setkaView},1200,1200,c,frame,false,'medusa');
+  assert.equal(points.length,c.tentacleLength*c.tentacleCount);
+  return points;
+ };
+ const initial=draw(0,0,0);
+ const xyz=checkOrbit((y,p)=>draw(162,y,p));
+ assert.ok(Math.abs(initial.at(-1)[2]-xyz.at(-1)[2])>1);
+ for(let i=c.tentacleCount;i<xyz.length;i++){
+  const len=Math.hypot(...xyz[i].map((v,j)=>v-xyz[i-c.tentacleCount][j]));
+  assert.ok(Math.abs(len-3)<.0001);
+ }
+});
