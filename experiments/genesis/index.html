@@ -5,15 +5,13 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#030306;color:#faf9ff;font:15px system-ui,sans-serif;user-select:none;overflow:hidden}
 main{height:100dvh;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom));background:radial-gradient(ellipse closest-side,#100f1d70,transparent)}
-header,nav,footer,.row{display:flex;align-items:center;justify-content:center;gap:8px}
+header,footer,.row{display:flex;align-items:center;justify-content:center;gap:8px}
 header{justify-content:space-between;width:min(100%,700px);margin:auto}
 b{font-size:13px;letter-spacing:.32em;font-weight:600}
 small{color:#aba7bd;letter-spacing:.17em;font-size:10px;display:block;margin-top:4px}
 button{border:none;cursor:pointer;background:transparent;color:inherit;font:inherit;min-height:44px;min-width:44px;border-radius:30px;display:inline-flex;align-items:center;justify-content:center;gap:7px;touch-action:manipulation}
 button:active{transform:scale(.94)}button:disabled{opacity:.2}
 svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-nav{margin:16px auto 0;background:#14141b;border:1px solid #ffffff12;border-radius:32px;padding:4px;gap:0}
-nav button{font-size:14px;padding:0 clamp(8px,3vw,22px);min-height:38px;color:#aaa9b8}
 .on{background:#302d40;color:#e1d9ff}
 #heart.on{background:none;color:#e0b3ff}#heart.on svg{fill:currentColor}
 section{flex:1;position:relative;min-height:0}
@@ -35,43 +33,87 @@ h3{margin:9px 0 21px}
 #view{position:absolute;top:8px;right:5px;width:26%;max-width:155px;transform:scaleX(-1);border-radius:15px;pointer-events:none}
 #note{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);background:#292637;border-radius:18px;padding:9px 14px;white-space:nowrap;font-size:13px;pointer-events:none}
 [hidden]{display:none!important}
-@media(max-height:600px){nav{margin-top:2px}footer{margin-top:4px}main{padding-block:2px}#msg{min-height:20px}}
-@media(orientation:landscape) and (max-height:520px){main{display:grid;grid-template-columns:1fr 320px;align-content:center}section{grid-column:1;grid-row:1/6;height:97dvh}header,nav,footer,.row,#msg{grid-column:2;align-self:center}#msg{margin:9px}footer{gap:9px}}
-#family{align-self:center;color:#dfdaff;font-weight:550;font-size:17px;padding:0 14px}
-#msg{font-size:12px;min-height:27px}
+@media(max-height:600px){footer{margin-top:4px}main{padding-block:2px}#msg{min-height:20px}}
+@media(orientation:landscape) and (max-height:520px){main{display:grid;grid-template-columns:1fr 320px;align-content:center}section{grid-column:1;grid-row:1/6;height:97dvh}header,footer,.row,#msg{grid-column:2;align-self:center}#msg{margin:9px}footer{gap:9px}}
 #inside .pick{display:flex;flex-direction:column;align-items:flex-start;width:98%;border-radius:15px;padding:9px 14px;gap:1px}
 .pick span{font-size:12px;opacity:.68}
-@media(orientation:landscape) and (max-height:520px){section{grid-row:1/7}#family{grid-column:2}#msg{margin:2px}}
-#ink{pointer-events:none}#chips{display:flex;justify-content:center;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
-#chips button{font-size:clamp(11px,3.15vw,14px);min-width:32px;min-height:37px;background:#191823;padding:0 8px;color:#d7d2ef}
-#chips #family{color:white;font-weight:600}
 #sliders{margin:0 auto 8px;width:min(92%,360px);font-size:12px;color:#ddd7ef}
 #sliders label{display:grid;grid-template-columns:80px 1fr 40px;align-items:center;gap:7px;height:26px}
 #sliders span{text-align:right;font-variant-numeric:tabular-nums}
 #sliders input{accent-color:#cfbfff;margin:0;width:100%}
 dialog button.on{background:#574880}
-@media(max-height:680px){#sliders{max-height:90px;overflow:auto}#chips{margin-bottom:3px}#msg{min-height:18px}nav{margin-top:4px}footer{margin-top:4px}}
-@media(orientation:landscape) and (max-height:520px){section{grid-row:1/9}#chips,#sliders{grid-column:2}#sliders{max-height:65px}#chips{gap:2px}#chips button{font-size:11px;padding:0 6px}main{overflow-y:auto}}
+@media(max-height:680px){#sliders{max-height:90px;overflow:auto}#msg{min-height:18px}footer{margin-top:4px}}
+@media(orientation:landscape) and (max-height:520px){section{grid-row:1/9}#sliders{grid-column:2}#sliders{max-height:65px}main{overflow-y:auto}}
 #sliders select{grid-column:2/4;background:#201e2d;color:white;padding:3px;border-radius:8px;border:1px solid #ffffff26;font:inherit}
-#chips{display:grid;width:min(100%,490px);align-self:center;grid-template-columns:1fr 1.17fr 1.08fr 36px}
-#chips:has(#glyph[hidden]){display:flex}
-#chips button{min-width:0;padding:0 2px;line-height:1.1;min-height:39px}
-#chips button.on{background:#463962}
-@media(max-width:365px){#chips button{font-size:10.4px}}
-@media(orientation:landscape) and (max-height:520px){#chips button{font-size:10px}}
+#dock,footer{display:flex;align-items:center;justify-content:center}
+#dock{gap:clamp(8px,3.4vw,20px);height:76px;position:relative;z-index:5}
+#dock button,footer button,.fan button{border-radius:50%;padding:0;flex:none;color:#e5e2f4;min-width:0;min-height:0;border:1px solid #ffffff23;background:radial-gradient(ellipse at 44% -8%,#333343,#13131d 85%);box-shadow:inset 0 1px 2px #ffffff10,0 3px 9px #0006}
+#dock button{width:clamp(43px,13.5vw,54px);aspect-ratio:1}
+#dock :is(#glyph,#motion){width:clamp(50px,15vw,62px);color:#e1d7ff;border-color:#d4baff54}
+#dock :is(#glyph,#motion) svg{width:27px;height:27px}
+#dock #go{width:clamp(62px,18vw,74px);height:auto;color:#281c41;background:radial-gradient(ellipse at 36% 14%,#fff,#dfd2ff 55%,#ac90ef);box-shadow:0 0 24px #9e7bff33,inset 0 0 3px white;border:0}
+#go svg{width:32px;height:32px}
+#dock .expanded,#dock #tune.on,#dock #source.active,footer .on{background:#49366f;color:white;border-color:#c8afff;box-shadow:0 0 20px #a783ff60}
+#dock #source svg{width:21px;height:21px}
+footer{gap:clamp(1px,1.2vw,10px);margin-top:12px}
+footer button{width:clamp(39px,11.6vw,46px);height:auto;aspect-ratio:1;background:transparent;border:none;box-shadow:none;color:#bbb7ce}
+footer svg{width:21px;height:21px}
+footer #color{width:32px;height:32px;border:5px solid #181722;margin:0 5px}
+#family{align-self:center;display:flex;min-height:36px;color:#e7e4f4;font-size:15px;gap:6px}
+#family svg{width:15px;height:15px;transform:rotate(90deg)}
+#msg{min-height:22px;color:#a7a2b9}
+section canvas{transition:transform .3s ease}
+body.choosing section canvas{transform:translateY(var(--lift)) scale(var(--shrink))}
+body.choosing :is(#family,#msg,#note){visibility:hidden}
+.fan{position:fixed;width:0;height:0;z-index:12;--size:46px}
+.fan button{width:var(--size);height:var(--size);position:absolute;left:calc(var(--size)/-2);top:calc(var(--size)/-2);background:radial-gradient(ellipse at 35% 0,#3b374f,#181723 90%);border-color:#cbc3ed47;opacity:0;transform:translate(0,0) scale(.25);transition:transform .2s ease-in,opacity .14s;pointer-events:none}
+.fan.open button{opacity:1;transform:translate(var(--x),var(--y)) scale(1);transition:transform .32s cubic-bezier(.21,1.26,.48,1) var(--delay),opacity .13s var(--delay);pointer-events:auto}
+.fan button[aria-pressed=true]{color:#251938;background:#e3d6ff;border-color:#fcfaff;box-shadow:0 0 18px #b18aff66}
+.fan button svg{width:51%;height:51%;overflow:hidden}
+.fan.open button:active{transform:translate(var(--x),var(--y)) scale(.85)}
+.breath,.spin,.swing{transform-origin:12px 12px}
+.breath{animation:breathe 2.5s ease-in-out infinite alternate}
+@keyframes breathe{from{transform:scale(.46)}to{transform:scale(1)}}
+.spin{animation:orbit 2.5s linear infinite}
+@keyframes orbit{to{transform:rotate(360deg)}}
+.wave{animation:travel 1.4s linear infinite}
+@keyframes travel{to{transform:translateX(-12px)}}
+.pulse{stroke-dasharray:11 36;animation:run 1.6s linear infinite}
+@keyframes run{to{stroke-dashoffset:-47}}
+.meet{animation:meet 1s ease-in-out infinite alternate}
+.meet.reverse{animation-name:other}
+@keyframes meet{to{transform:translateX(4px)}}
+@keyframes other{to{transform:translateX(-4px)}}
+.drop{animation:drop 1.6s ease-in-out infinite alternate}
+@keyframes drop{from{transform:translateY(-3px)}to{transform:translateY(7px)}}
+.tide{animation:tide 1.4s ease infinite alternate}
+@keyframes tide{from{transform:translateX(-3px)}to{transform:translateX(3px)}}
+.swing{transform-origin:12px 4px;animation:swing 1s ease-in-out infinite alternate}
+@keyframes swing{from{transform:rotate(-30deg)}to{transform:rotate(30deg)}}
+@media(prefers-reduced-motion:reduce){.fan button,.fan.open button,section canvas{transition:none}#dock svg *, .fan svg *{animation:none}}
+@media(max-height:680px){#dock{height:66px}footer{margin-top:4px}}
+@media(orientation:landscape) and (max-height:520px){main{grid-template-columns:1fr 310px;align-content:center}section{grid-row:1/9}#dock,#family,#sliders,#msg,header,footer{grid-column:2}#dock{gap:10px}#dock button{max-width:45px}#dock #go{max-width:60px}#dock :is(#glyph,#motion){max-width:51px}footer{gap:0}footer button{width:42px}#msg{margin:0}header{align-self:start}#sliders{max-height:55px}}
+@media(orientation:landscape) and (max-height:520px){
+ main{grid-template-rows:46px 1fr auto auto auto 64px 44px}
+ section{grid-row:1/8}
+ header{grid-row:1}#family{grid-row:3}#sliders{grid-row:4}#msg{grid-row:5}#dock{grid-row:6}footer{grid-row:7}
+ body.choosing header{visibility:hidden}
+}
+#ink{pointer-events:none}
+@media(max-height:520px) and (orientation:landscape){body.choosing section canvas{transform:translateX(-4%) scale(.91)}}
 </style>
 <main>
-<header><button id="grid" aria-label="Избранные сквиши"></button><center><b>SETKA</b><small>ГЕНЕЗИС · 03</small></center><button id="heart" aria-label="В избранное"></button></header>
-<nav><button>Генератор</button><button>Пальцы</button><button>Тело</button></nav>
+<header><button id="grid" aria-label="Избранные сквиши"></button><center><b>SETKA</b><small>ГЕНЕЗИС · 04</small></center><button id="heart" aria-label="В избранное"></button></header>
 <section><canvas></canvas><canvas id="ink"></canvas><video id="view" muted playsinline hidden></video><button id="back" aria-label="Назад"></button><button id="next" aria-label="Вперёд"></button><div id="note" hidden role="status"></div></section>
-<div id="chips"><button id="family" aria-label="Выбрать структуру"></button><button id="glyph"></button><button id="motion"></button><button id="tune" aria-label="Настройки формы"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></div><div id="sliders" hidden></div><div id="msg" aria-live="polite"></div>
-<div class="row"><button class="round" id="color" aria-label="Сменить палитру"></button><button id="go"></button><button class="round" id="pause" aria-label="Пауза"></button></div>
-<footer><button id="mut" aria-label="Мутация"></button><button id="auto" aria-label="Автогенерация"></button><button id="cross" aria-label="Скрестить"></button><button id="lock" aria-label="Закрепить свойства"></button><button id="info" aria-label="Инструкция"></button></footer>
+<button id="family" aria-label="Выбрать сквиш"></button>
+<div id="sliders" hidden></div><div id="msg" aria-live="polite"></div>
+<div id="dock"><button id="source"></button><button id="glyph"></button><button id="go"></button><button id="motion"></button><button id="tune" aria-label="Настройки формы"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></div>
+<footer><button id="color" aria-label="Сменить палитру"></button><button id="pause" aria-label="Пауза"></button><button id="mut" aria-label="Мутация"></button><button id="auto" aria-label="Автогенерация"></button><button id="cross" aria-label="Скрестить"></button><button id="lock" aria-label="Закрепить свойства"></button><button id="info" aria-label="Инструкция"></button></footer>
 </main>
 <dialog><button id="close">✕</button><h3></h3><div id="inside"></div></dialog>
 <script>
 'use strict';
-const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),dlg=document.querySelector('dialog'),tabs=[...document.querySelectorAll('nav button')],video=$('view')
+const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),dlg=document.querySelector('dialog'),video=$('view')
 const paths={
 grid:'M4 4h2v2H4z M11 4h2v2h-2z M18 4h2v2h-2z M4 11h2v2H4z M11 11h2v2h-2z M18 11h2v2h-2z M4 18h2v2H4z M11 18h2v2h-2z M18 18h2v2h-2z',
 heart:'M12 21C9 18 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-7 10-10 13Z',
@@ -462,15 +504,17 @@ function sketch(d,t){
 
 const warpNames=['Исходная','Винт','Изгиб','Складки','Сужение']
 function sync(){
- tabs.forEach((b,i)=>b.classList.toggle('on',i===mode))
+ $('source').classList.toggle('active',mode!==0)
  $('back').disabled=!past.length;$('next').disabled=!future.length
  $('heart').classList.toggle('on',liked()>=0)
  $('lock').classList.toggle('on',!!locks.size);$('auto').classList.toggle('on',!!auto)
  $('pause').innerHTML=icon(paused?'play':'pause')
  $('pause').ariaLabel=paused?'Продолжить':'Пауза'
- $('go').innerHTML=(mode?'':icon('go'))+['Новый сквиш',draw?'Завершить':'Новый жест',camera?'Завершить':'Включить камеру'][mode]
+ const capturing=draw||camera
+ $('go').ariaLabel=$('go').title=['Новый сквиш',draw?'Завершить':'Новый жест',camera?'Завершить':'Включить камеру'][mode]
+ $('go').innerHTML=capturing?pathIcon('M4 12 10 18 20 6'):sourceIcons[mode]
  updateChips()
- $('msg').textContent=[dna.metrics||'Вращай пальцем · Двумя меняй масштаб',draw?'Двигай пальцами, затем нажми «Завершить»':dna.metrics||'Вращай пальцем или начни новый жест',camera?'Ищу движение…':'Камера включается по кнопке'][mode]
+ $('msg').textContent=[dna.metrics||'Вращай пальцем · Двумя меняй масштаб',draw?'Двигай пальцами, затем нажми галочку':dna.metrics||'Вращай пальцем или начни новый жест',camera?'Ищу движение…':'Камера включается по кнопке'][mode]
 }
 function show(d){$('sliders').hidden=true;dna=d;dirty=true;start=performance.now();sync()}
 function add(d){past.push(dna);if(past.length>60)past.shift();future.length=0;show(d)}
@@ -595,7 +639,7 @@ tick()
 function fail(e){if(id!==token)return;console.warn(e);finish();$('msg').textContent=e.name==='NotAllowedError'?'Разреши доступ к камере в браузере':stream&&stream.active===false&&video.hidden&&e.name!=='NotFoundError'?'Ошибка распознавания. Проверь связь и повтори':'Камера недоступна. Открой в Safari или Chrome'}}
 function halt(){clearInterval(auto);auto=0;sync()}
 function change(i){$('sliders').hidden=true;finish();halt();zoom=1;angle=0;mode=i;draw=i===1;resetGesture();pitch=.09;roll=0;original=dna;sync()}
-tabs.forEach((b,i)=>b.onclick=()=>{if(i!==mode)change(i)})
+
 $('go').onclick=()=>{if(draw||camera)return finish();if(mode===1)return change(1);if(mode===2)return capture();halt();zoom=1;angle=0;pitch=.09;roll=0;generate()}
 $('auto').onclick=()=>{if(auto)return halt();change(0);auto=setInterval(()=>{if(!paused&&!document.hidden&&!dlg.open)generate()},5500);sync();toast('Автогенерация включена')}
 $('mut').onclick=()=>{finish();halt();generate(true)}
@@ -614,21 +658,136 @@ if(legacy.length){let b=document.createElement('button');b.textContent='Прео
 saved.forEach((d,i)=>{let b=document.createElement('button');b.textContent=names[d.shape]+' · '+(curve(d)?glyphs[glyph(d)]+' · ':'')+(saved.length-i);b.style.color=palettes[d.p][0];b.onclick=()=>{dlg.close();cross?combine(d,['style','rate','p']):add(d)};$('inside').append(b)})}
 $('grid').onclick=()=>library(false);$('cross').onclick=()=>library(true)
 
+const svg=html=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+html+'</svg>'
+const pathIcon=d=>svg('<path d="'+d+'"/>')
+const dots=(pts,r=1.55)=>pts.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="currentColor" stroke="none"/>').join('')
+const ring='<circle cx="12" cy="12" r="8"/>'
+const shapes=[
+ svg(dots([[7,7],[17,7],[7,17],[17,17],[12,12]],1.85)),svg(ring),
+ pathIcon('M12 3 22 20H2Z'),pathIcon('M4 20 20 4'),
+ pathIcon('M12 22V10M12 13 3 8M12 13 6 4M12 13 12 2M12 13 18 4M12 13 21 8'),
+ pathIcon('M4 4H20V20H4Z'),pathIcon('M12 2 19 12 12 22 5 12Z'),
+ pathIcon('M4 18A9 9 0 0 1 20 10'),pathIcon('M4 20Q2 4 20 4Q20 21 4 20Z'),
+ pathIcon('M2 12Q4 1 6 12T10 12 14 12 18 12 22 12'),
+ pathIcon('M12 2 15 9 22 10 17 15 18 22 12 18 6 22 7 15 2 10 9 9Z'),
+ pathIcon('M3 21 20 4M8 16V9M12 12V5M16 8V3M8 16H15M12 12H19M16 8H21'),
+ svg(ring+dots([[12,12]],3)),pathIcon('M2 15 7 6 12 18 17 6 22 15'),
+ svg(dots([[4,20],[8,16],[12,12],[16,8],[20,4]],1.35)),
+ pathIcon('M3 6C14 6 10 18 21 18M3 18C14 18 10 6 21 6M6 3C6 14 18 10 18 21M18 3C18 14 6 10 6 21')]
+const sources=['Генератор','Пальцы','Тело']
+const sourceIcons=[icon('go'),pathIcon('M8 14V5a1.6 1.6 0 0 1 3.2 0v6-3a1.6 1.6 0 0 1 3.2 0v3-1.5a1.6 1.6 0 0 1 3.2 0v2a1.6 1.6 0 0 1 3.2 0V15Q20 22 14 22H12Q9 22 7 19L3 13Q2 10 5 11Z'),svg('<circle cx="12" cy="4" r="2.3"/><path d="M3 7Q12 10 21 7M12 9V14M6 22 12 14 18 22"/>')]
+const moveIcons=[
+ '<path class="wave" d="M-10 12Q-7 2 -4 12T2 12 8 12 14 12 20 12 26 12 32 12 38 12"/>',
+ '<circle class="breath" cx="12" cy="12" r="9"/><circle class="breath" cx="12" cy="12" r="4"/>',
+ '<path class="meet" d="M2 5 7 12 2 19"/><path class="meet reverse" d="M22 5 17 12 22 19"/>',
+ [5,12,19].map((x,i)=>'<path class="drop" style="animation-delay:-'+(i*.31)+'s" d="M'+x+' 6v7"/>').join(''),
+ '<path class="spin" d="M12 12q1-4 4 0c2 8-12 8-11-1C6 0 21 2 21 13q0 6-6 9"/>',
+ [6,12,18].map((y,i)=>'<path class="tide" style="animation-delay:-'+(i*.33)+'s" d="M4 '+y+'q4-4 8 0t8 0"/>').join(''),
+ '<path opacity=".32" d="M1 13H7L10 5 14 20 17 13H23"/><path class="pulse" d="M1 13H7L10 5 14 20 17 13H23"/>',
+ '<g class="swing"><path d="M12 4V17"/><circle cx="12" cy="18" r="3" fill="currentColor"/></g><path d="M8 3H16"/>'
+].map(svg)
+const choices={
+ glyph:{labels:glyphs,icons:shapes,rows:[4,5,7],value:()=>glyph(dna)},
+ motion:{labels:flows,icons:moveIcons,rows:[3,5],value:()=>dna.flow||0},
+ source:{labels:sources,icons:sourceIcons,rows:[3],value:()=>mode}
+}
+let opened='',fan=null
+function displayChoice(id){
+ const o=choices[id],v=o.value(),b=$(id),label=({glyph:'Элементы',motion:'Движение',source:'Создание'})[id]+' · '+o.labels[v]
+ if(b.dataset.value!==String(v)){b.innerHTML=id==='source'?svg('<circle cx="12" cy="6" r="4"/><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/>'):o.icons[v];b.dataset.value=v}
+ b.ariaLabel=b.title=label;b.setAttribute('aria-expanded',String(opened===id))
+}
 function updateChips(){
- $('tune').classList.toggle('on',!$('sliders').hidden);let active=curve(dna)
- $('glyph').textContent=(active?marks[glyph(dna)]+' '+glyphs[glyph(dna)]:'Объём')+' ⌄'
- $('motion').textContent=(active?flows[dna.flow||0]: 'Вращение')+' ⌄'
- $('glyph').hidden=!active;$('motion').hidden=!active;$('tune').hidden=!active
- $('family').textContent=names[dna.shape]+' ⌄'
+ $('tune').classList.toggle('on',!$('sliders').hidden)
+ $('glyph').hidden=$('motion').hidden=$('tune').hidden=!curve(dna)
+ for(let id in choices)displayChoice(id)
+ $('family').innerHTML=names[dna.shape]+icon('next')
 }
-function switchOption(label,list,prop){
- finish();halt();panel(label,'')
- list.forEach((name,i)=>{let b=document.createElement('button');b.textContent=(prop==='glyph'?marks[i]+'  ':'')+name
- if((prop==='glyph'?glyph(dna):dna.flow||0)===i)b.className='on'
- b.onclick=()=>{dlg.close();add({...dna,[prop]:i})};$('inside').append(b)})
+function fold(restore=false){
+ if(!opened)return
+ const b=$(opened),old=fan
+ b.classList.remove('expanded');b.setAttribute('aria-expanded','false')
+ opened='';fan=null
+ old.inert=true;old.classList.remove('open');setTimeout(()=>old.remove(),245)
+ document.body.classList.remove('choosing')
+ if(restore)b.focus({preventScroll:true})
 }
-$('glyph').onclick=()=>switchOption('Из чего состоит сквиш',glyphs,'glyph')
-$('motion').onclick=()=>switchOption('Движение',flows,'flow')
+function positionFan(){
+ if(!opened)return
+ const box=$(opened).getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2
+ const rows=choices[opened].rows
+ const compact=innerWidth>innerHeight&&innerHeight<=520
+ const span=Math.min(innerWidth-10,compact?320:400)
+ const radius=Math.min(49,Math.floor(span/7)-2,compact?Math.floor((y-72)/3.22):49)
+ const step=Math.min(56,span/7),rise=radius+9
+ fan.style.left=x+'px';fan.style.top=y+'px';fan.style.setProperty('--size',radius+'px')
+ let index=0
+ rows.forEach((count,row)=>{
+ const offset=(count-1)/2,space=Math.min(step*(row===0?1.06:1), (innerWidth-radius-12)/(count-1))
+ const half=offset*space+radius/2+5
+ let center=Math.max(half,Math.min(innerWidth-half,compact?innerWidth-165:x))
+ for(let i=0;i<count;i++){
+ const j=i-offset,b=fan.children[index++]
+ const dx=center-x+j*space,dy=-((compact?radius+14:65)+row*rise+(1-(j/offset)**2)*(row===0?15:24))
+ b.style.setProperty('--x',dx+'px');b.style.setProperty('--y',dy+'px')
+ b.style.setProperty('--delay',(row*35+Math.abs(j)*12)+'ms')
+ }})
+ const section=canvas.parentElement.getBoundingClientRect()
+ const free=y-70-(rows.length-1)*rise-24-radius/2-section.top
+ const side=innerHeight<=520&&innerWidth>innerHeight&&x>section.right
+ const scale=side?1:Math.min(1,Math.max(.24,free/(2.2*R||1)))
+ document.body.style.setProperty('--lift',(side?0:Math.min(0,(free-section.height)/2))+'px')
+ document.body.style.setProperty('--shrink',scale)
+}
+function expand(id){
+ if(opened===id){fold(true);return}
+ fold()
+ if(!$('sliders').hidden){$('sliders').hidden=true;$('tune').classList.remove('on')}
+ if(id!=='source'){finish();halt()}else if(auto)halt()
+ const o=choices[id],b=$(id)
+ opened=id;b.classList.add('expanded');b.setAttribute('aria-expanded','true')
+ const tray=fan=document.createElement('div')
+ tray.className='fan';tray.setAttribute('role','group');tray.ariaLabel=b.ariaLabel
+ o.labels.forEach((name,i)=>{
+ let child=document.createElement('button')
+ child.type='button';child.ariaLabel=child.title=name;child.innerHTML=o.icons[i]
+ child.setAttribute('aria-pressed',String(o.value()===i))
+ child.onclick=()=>{
+ fold(true)
+ if(id==='source'){if(i!==mode)change(i);else if(i===1&&!draw)change(1)}
+ else if(o.value()!==i)add({...dna,[id==='motion'?'flow':'glyph']:i})
+ toast(name)
+ }
+ tray.append(child)})
+ document.body.append(tray);positionFan()
+ document.body.classList.add('choosing')
+ tray.getBoundingClientRect();tray.classList.add('open')
+ if(b.matches(':focus-visible'))tray.children[o.value()].focus({preventScroll:true})
+}
+for(let id in choices){
+ $(id).setAttribute('aria-expanded','false')
+ $(id).onclick=()=>expand(id)
+}
+document.addEventListener('pointerdown',e=>{
+ if(opened&&!fan.contains(e.target)&&!$(opened).contains(e.target)){
+ const outside=e.target.closest('section')&&!e.target.closest('button')
+ fold()
+ if(outside){e.preventDefault();e.stopPropagation()}
+ }
+},true)
+document.addEventListener('keydown',e=>{
+ if(!opened)return
+ if(e.key==='Escape'){fold(true);return}
+ if(e.key.startsWith('Arrow')){
+ e.preventDefault()
+ let i=[...fan.children].indexOf(document.activeElement),n=fan.children.length
+ fan.children[(i+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1)+n)%n].focus()
+ }
+})
+document.addEventListener('focusin',e=>{
+ if(opened&&!fan.contains(e.target)&&e.target!==$(opened))fold()
+})
+window.addEventListener('resize',()=>requestAnimationFrame(positionFan))
 $('tune').onclick=()=>{
  if(!$('sliders').hidden){$('sliders').hidden=true;$('tune').classList.remove('on');return}
  finish();halt()
@@ -664,7 +823,7 @@ $('family').onclick=()=>{
  let h=document.createElement('h3');h.textContent='Объёмные фигуры · версия 2';$('inside').append(h)
  if(!curve(dna))patterns.forEach((name,i)=>{let b=document.createElement('button');b.textContent=name;if(i===(dna.layout||0))b.className='on';b.onclick=()=>{dlg.close();zoom=1;add({...dna,layout:i})};$('inside').append(b)})
  for(let i=0;i<20;i++)choice(i)}
-$('info').onclick=()=>panel('Как играть','<p><strong>'+names[dna.shape]+'</strong> · '+recipes[dna.shape]+(curve(dna)?'<br>'+glyphs[glyph(dna)]+' · '+flows[dna.flow||0]:'<br>Сборка — '+patterns[dna.layout||0])+'<br>Преобразование — '+warpNames[dna.warp||0]+'</p><p>Выбирай форму, элементы и движение по отдельности. В «На концах» выбери развилки, спирали или другие метки. В ползунках выбери «Связи», чтобы сохранить лучи, провести линии между соседями или соединить их с центром. Мутация меняет элемент по кругу, сохраняя движение. Сквиши из второй версии доступны в конце списка форм. Один палец вращает сквиш, два меняют масштаб и наклон. Двойное касание сбрасывает вид.</p><p><strong>Пальцы.</strong> Двигайся свободно. Первый угол задаёт ось, сумма поворотов Σ влияет на повторы, скорость в ширинах экрана за секунду — на вращение. Учитываются разведение и поворот пальцев, смены скорости и число касаний. После «Завершить» вращай результат.</p><p><strong>Тело.</strong> Двигайся перед камерой. Активные группы тела, движения кистей и ног выбирают структуру, плечи меняют ось, таз — преобразование. Камера отключается по кнопке «Завершить». Видео остаётся в браузере, модель загружается через интернет.</p><p>Слева направо внизу — мутация, автогенерация, скрещивание с избранным, закрепление и справка. Сердце сохраняет сквиш на устройстве.</p>')
+$('info').onclick=()=>panel('Как играть','<p><strong>'+names[dna.shape]+'</strong> · '+recipes[dna.shape]+(curve(dna)?'<br>'+glyphs[glyph(dna)]+' · '+flows[dna.flow||0]:'<br>Сборка — '+patterns[dna.layout||0])+'<br>Преобразование — '+warpNames[dna.warp||0]+'</p><p>Выбирай форму, элементы и движение по отдельности. В «На концах» выбери развилки, спирали или другие метки. В ползунках выбери «Связи», чтобы сохранить лучи, провести линии между соседями или соединить их с центром. Мутация меняет элемент по кругу, сохраняя движение. Сквиши из второй версии доступны в конце списка форм. Один палец вращает сквиш, два меняют масштаб и наклон. Двойное касание сбрасывает вид.</p><p><strong>Пальцы.</strong> Двигайся свободно. Первый угол задаёт ось, сумма поворотов Σ влияет на повторы, скорость в ширинах экрана за секунду — на вращение. Учитываются разведение и поворот пальцев, смены скорости и число касаний. После нажатия галочки вращай результат.</p><p><strong>Тело.</strong> Двигайся перед камерой. Активные группы тела, движения кистей и ног выбирают структуру, плечи меняют ось, таз — преобразование. Галочка отключает камеру. Видео остаётся в браузере, модель загружается через интернет.</p><p>Три кружка слева открывают выбор режима. Рядом со звездой слева — элементы, справа — движение. В нижнем ряду слева направо — цвет, пауза, мутация, автогенерация, скрещивание с избранным, закрепление и справка. Сердце сохраняет сквиш на устройстве.</p>')
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&camera)finish()})
 window.onpagehide=()=>{if(camera)finish()}
 sync()
