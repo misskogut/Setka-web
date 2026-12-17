@@ -37,19 +37,24 @@ h3{margin:9px 0 21px}
 [hidden]{display:none!important}
 @media(max-height:600px){nav{margin-top:2px}footer{margin-top:4px}main{padding-block:2px}#msg{min-height:20px}}
 @media(orientation:landscape) and (max-height:520px){main{display:grid;grid-template-columns:1fr 320px;align-content:center}section{grid-column:1;grid-row:1/6;height:97dvh}header,nav,footer,.row,#msg{grid-column:2;align-self:center}#msg{margin:9px}footer{gap:9px}}
+#family{align-self:center;color:#dfdaff;font-weight:550;font-size:17px;padding:0 14px}
+#msg{font-size:12px;min-height:27px}
+#inside .pick{display:flex;flex-direction:column;align-items:flex-start;width:98%;border-radius:15px;padding:9px 14px;gap:1px}
+.pick span{font-size:12px;opacity:.68}
+@media(orientation:landscape) and (max-height:520px){section{grid-row:1/7}#family{grid-column:2}#msg{margin:2px}}
 </style>
 <main>
-<header><button id="grid" aria-label="Избранные сквиши"></button><center><b>SETKA</b><small>ГЕНЕЗИС</small></center><button id="heart" aria-label="В избранное"></button></header>
+<header><button id="grid" aria-label="Избранные сквиши"></button><center><b>SETKA</b><small>ГЕНЕЗИС · 3D</small></center><button id="heart" aria-label="В избранное"></button></header>
 <nav><button>Генератор</button><button>Пальцы</button><button>Тело</button></nav>
 <section><canvas></canvas><video id="view" muted playsinline hidden></video><button id="back" aria-label="Назад"></button><button id="next" aria-label="Вперёд"></button><div id="note" hidden role="status"></div></section>
-<div id="msg" aria-live="polite"></div>
+<button id="family" aria-label="Выбрать структуру"></button><div id="msg" aria-live="polite"></div>
 <div class="row"><button class="round" id="color" aria-label="Сменить палитру"></button><button id="go"></button><button class="round" id="pause" aria-label="Пауза"></button></div>
 <footer><button id="mut" aria-label="Мутация"></button><button id="auto" aria-label="Автогенерация"></button><button id="cross" aria-label="Скрестить"></button><button id="lock" aria-label="Закрепить свойства"></button><button id="info" aria-label="Инструкция"></button></footer>
 </main>
 <dialog><button id="close">✕</button><h3></h3><div id="inside"></div></dialog>
 <script>
 'use strict';
-const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),dlg=document.querySelector('dialog'),tabs=[...document.querySelectorAll('nav button')],video=$('view')
+const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),dlg=document.querySelector('dialog'),tabs=[...document.querySelectorAll('nav button')],video=$('view')
 const paths={
 grid:'M4 4h2v2H4z M11 4h2v2h-2z M18 4h2v2h-2z M4 11h2v2H4z M11 11h2v2h-2z M18 11h2v2h-2z M4 18h2v2H4z M11 18h2v2h-2z M18 18h2v2h-2z',
 heart:'M12 21C9 18 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-7 10-10 13Z',
@@ -64,111 +69,325 @@ const icon=k=>'<svg viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
 for(let k in paths)if($(k)){$(k).innerHTML=icon(k);$(k).title=$(k).ariaLabel||''}
 const {sin,cos,PI,hypot,min,max,abs,random}=Math,T=PI*2,rand=n=>Math.floor(random()*n),clamp=x=>min(1,max(0,x))
 const palettes=[['#c5c9da','#fff','#dbdeeb'],['#735cff','#ffb1f2','#a1ffff'],['#ff435e','#ffefa1','#f37635'],['#3962ff','#7cfff1','#499dff'],['#b7ff67','#fcffdf','#00cfab'],['#ea479b','#fffaff','#8680ff']]
-const names=['Орбита','Бутон','Узел','Волна','Раковина','Вихрь','Корона','Росчерк','Движение']
-let dna={shape:1,n:5,a:.72,b:.52,twist:.38,rate:.4,p:0,style:0},past=[],future=[],locks=new Set(),mode=0,paused=false,auto=0,clock=0,last=0,toastTimer,saved=[],from=null,start=0
-try{saved=JSON.parse(localStorage.genesisV1||'[]')}catch{}
+const names=['Гироид','Граф связей','Аттрактор Лоренца','Кораллы','Лента Мёбиуса','Звёздные рукава','Кристаллы','Торический узел','Филлотаксис','Губка Менгера','Тессеракт','Радиолярия','Наутилус','Капли','Седло','Молекула','Гиперболоид','Гармоники','Каскад','Орбиты']
+const recipes=['Периодическая поверхность','Поколения и поперечные связи','Динамическая система','Рекурсивное ветвление','Односторонняя поверхность','Спиральное поле частиц','Рост гранёных призм','Замкнутая трубка','Золотой угол','Кубический фрактал','Проекция из 4D','Сферическая решётка','Логарифмическая спираль','Поле притяжения','Волнистая мембрана','Двойная спираль','Прямолинейные образующие','Сферические волны','Слои рельефа','Пересекающиеся кольца']
+let dna={shape:1,n:5,a:.43,b:.64,rate:.4,twist:.42,seed:342,p:0,style:0,dir:1,axis:.4},past=[],future=[],locks=new Set(),mode=0,paused=false,auto=0,clock=0,last=0,toastTimer,saved=[],start=0
+try{saved=JSON.parse(localStorage.genesisV2||'[]')}catch{}
+let legacy=[]
+try{if(!localStorage.genesisConverted)legacy=JSON.parse(localStorage.genesisV1||'[]')}catch{}
 const key=d=>JSON.stringify(d),liked=()=>saved.findIndex(d=>key(d)===key(dna))
 function toast(s){clearTimeout(toastTimer);$('note').textContent=s;$('note').hidden=false;toastTimer=setTimeout(()=>$('note').hidden=true,1900)}
-function sync(){
-tabs.forEach((b,i)=>b.classList.toggle('on',i===mode))
-$('back').disabled=!past.length;$('next').disabled=!future.length
-$('heart').classList.toggle('on',liked()>=0)
-$('lock').classList.toggle('on',!!locks.size);$('auto').classList.toggle('on',!!auto)
-$('pause').innerHTML=icon(paused?'play':'pause')
-$('pause').ariaLabel=paused?'Продолжить':'Пауза'
-$('go').innerHTML=(mode?'':icon('go'))+['Новый сквиш',draw?'Завершить':'Новый жест',camera?'Завершить':'Включить камеру'][mode]
-$('msg').textContent=[names[dna.shape]+' · Потяни или растяни сквиш',draw?'Проведи одним или несколькими пальцами':'Потяни форму или начни новый жест',camera?'Ищу движение…':'Движение в кадре меняет форму'][mode]
+const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false})
+if(!gl){$('msg').textContent='Для объёмных сквишей включи WebGL в браузере';throw Error('WebGL unavailable')}
+const program=gl.createProgram()
+function shader(type,src){
+ const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh)
+ if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
+ gl.attachShader(program,sh)
 }
-function show(d){from=dna;dna=d;start=performance.now();sync()}
-function add(d){past.push(dna);if(past.length>60)past.shift();future.length=0;show(d)}
-const groups={shape:['shape','n','trace','body'],style:['style','a','b'],rate:['rate','twist'],p:['p']}
-function combine(other,chosen){
-let d={...dna}
-for(let k of chosen)if(!locks.has(k))for(let f of groups[k])d[f]=other[f]
-if(key(d)===key(dna))return toast('Открепи свойства или выбери другую пару')
-add(d)}
-function generate(mutate=false){
-let d={shape:(dna.shape+1+rand(6))%7,n:3+rand(7),a:random(),b:random(),twist:random(),rate:random(),style:rand(4),p:rand(palettes.length)}
-if(mutate){let f=['a','b','twist','rate'].filter(k=>!locks.has(['a','b'].includes(k)?'style':'rate'))
-if(f.length){let k=f[rand(f.length)];d={...dna,[k]:(dna[k]+.23)%1}}
-else if(!locks.has('p'))d={...dna,p:(dna.p+1)%6}}
-combine(d,Object.keys(groups))}
-let W,H,R
-new ResizeObserver(()=>{W=canvas.clientWidth;H=canvas.clientHeight;R=min(W*.41,H*.44,370);let q=min(devicePixelRatio,2);canvas.width=W*q;canvas.height=H*q;ctx.setTransform(q,0,0,q,0,0)}).observe(canvas)
+shader(gl.VERTEX_SHADER,`
+attribute vec3 pos,norm;
+attribute vec2 data;
+uniform vec3 rot,fit,offset,local;
+uniform float time,amp,axis,angle,kind;
+varying vec3 N;
+varying float U,Z;
+mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+vec3 rotate(vec3 v){
+ v.xy=turn(axis)*v.xy;
+ v.xz=turn(angle)*v.xz;
+ v.xy=turn(-axis)*v.xy;
+ v.xz=turn(rot.x)*v.xz;
+ v.yz=turn(rot.y)*v.yz;
+ v.xy=turn(rot.z)*v.xy;
+ return v;
+}
+void main(){
+ vec3 p=pos*(1.+amp*sin(time+pos.y*4.+pos.x*2.));
+ vec3 normal=norm;
+ p.xy=turn(local.x)*p.xy;normal.xy=turn(local.x)*normal.xy;
+ p.xz=turn(local.y)*p.xz;normal.xz=turn(local.y)*normal.xz;
+ p=rotate(p*local.z+offset);N=rotate(normal);Z=p.z;U=data.x;
+ float w=1.-p.z*.21;
+ gl_Position=vec4(p.xy*fit.xy,-p.z*.36,w);
+ gl_PointSize=max(1.,data.y*fit.z*sqrt(local.z)/w);
+}`)
+shader(gl.FRAGMENT_SHADER,`
+precision highp float;
+uniform vec3 low,mid,high;
+uniform float kind,style,time,fade;
+varying vec3 N;
+varying float U,Z;
+void main(){
+ float k=clamp(.49+.38*sin(U*4.-1.+.24*sin(time*.54))+.14*Z,0.,1.);
+ vec3 c=mix(mix(low,mid,min(1.,k*2.)),high,max(0.,2.*k-1.));
+ float alpha=fade;
+ if(kind<.5){
+ vec3 n=normalize(N);if(n.z<0.)n=-n;
+ vec3 l=normalize(vec3(-.55,.8,.62));
+ float diff=max(0.,dot(l,n)),rim=pow(1.-n.z,2.7);
+ float shine=pow(max(0.,dot(normalize(l+vec3(0,0,1)),n)),style<.5?48.:15.);
+ float band=.5+.5*cos(14.*n.y+5.*n.x);
+ c=c*(.16+.66*diff+.16*Z+.17*band)+vec3(shine*.67)+(.28+.54*c)*rim;
+ if(style>1.5)c+=.23*pow(band,6.);
+ }else if(kind<1.5){c*=.73+.32*Z;alpha*=.76;}
+ else{
+ vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;
+ c+=.48*pow(1.-r,5.);alpha*=pow(1.-r,1.5)*(.8+.3*Z);
+ }
+ gl_FragColor=vec4(c,alpha);
+}`)
+gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+gl.useProgram(program)
+const loc=Object.fromEntries('offset local rot fit time amp axis angle low mid high kind style fade'.split(' ').map(k=>[k,gl.getUniformLocation(program,k)]))
+const uniform=(k,v)=>gl.uniform1f(loc[k],v)
+const buffers=[0,1,2].map(()=>gl.createBuffer()),sizes=[]
+const plus=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,t)=>[a[0]*t,a[1]*t,a[2]*t],sub=(a,b)=>plus(a,mul(b,-1)),unit=a=>mul(a,1/(hypot(...a)||1))
+const cross3=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x]
+function build(d){
+ let {shape,n,a,b,seed,twist}=d
+ const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+ const tri=[],lines=[],dots=[],all=[tri,lines,dots],O=[0,0,0]
+ function vertex(arr,p,N,u,r=1){arr.push(...p,...N,u,r)}
+ function dot(p,r=5,u=p[1]){vertex(dots,p,O,u,r)}
+ function line(p,q,u=.5){vertex(lines,p,O,u);vertex(lines,q,O,u+.09)}
+ function face(p,q,r,u=.5,A,B,C){
+ let normal=A||unit(cross3(sub(q,p),sub(r,p)))
+ vertex(tri,p,normal,u);vertex(tri,q,B||normal,u);vertex(tri,r,C||normal,u)}
+ function grid(I,J,fn,wire=false,smooth=true){
+ let rows=[]
+ for(let i=0;i<=I;i++){let row=[];rows.push(row)
+ for(let j=0;j<=J;j++)row.push(fn(i/I,j/J))}
+ let normals=rows.map((row,i)=>row.map((p,j)=>unit(cross3(sub(rows[min(I,i+1)][j],rows[max(0,i-1)][j]),sub(row[min(J,j+1)],row[max(0,j-1)])))))
+ for(let i=0;i<I;i++)for(let j=0;j<J;j++){
+ let p=rows[i][j],q=rows[i+1][j],s=rows[i][j+1],r=rows[i+1][j+1],u=.65*i/I+.35*j/J
+ if(wire){line(p,q,u);line(p,s,u);continue}
+ let A=smooth&&normals[i][j],B=smooth&&normals[i+1][j],C=smooth&&normals[i+1][j+1],D=smooth&&normals[i][j+1]
+ face(p,q,r,u,A,B,C);face(p,r,s,u,A,C,D)}}
+ function ball(p,r,steps=6){grid(steps*2,steps,(i,j)=>plus(p,mul([cos(T*i)*sin(PI*j),cos(PI*j),sin(T*i)*sin(PI*j)],r)))}
+ function rod(p,q,r,s=r,k=6){
+ let z=unit(sub(q,p)),x=unit(cross3(z,abs(z[0])<.9?[1,0,0]:[0,1,0])),y=cross3(z,x)
+ grid(k,1,(i,j)=>plus(j?q:p,mul(plus(mul(x,cos(T*i)),mul(y,sin(T*i))),j?s:r)),false,false)}
+ function tube(fn,r,I=240,J=12){
+ let prev=-1,x,y
+ grid(I,J,(u,v)=>{let p=fn(u)
+ if(prev!==u){let z=unit(sub(fn(u+.0001),fn(u-.0001)));x=unit(cross3(z,abs(z[1])>.9999?[1,0,0]:[0,1,0]));y=cross3(z,x);prev=u}
+ return plus(p,mul(plus(mul(x,cos(T*v)),mul(y,sin(T*v))),r))})}
+ function sphere(i,N){let y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),t=i*2.399963;return [r*cos(t),y,r*sin(t)]}
+ function implicit(F){
+ // Marching tetrahedra on a bounded scalar field.
+ let L=d.layout?22:32,M=L+1,P=[],V=[],G=[],h=2/L,e=.001
+ for(let k=0;k<=L;k++)for(let j=0;j<=L;j++)for(let i=0;i<=L;i++){
+ let x=i*h-1,y=j*h-1,z=k*h-1
+ P.push([x,y,z]);V.push(F(x,y,z))}
+ function normal([x,y,z]){let v=F(x,y,z);return unit([F(x+e,y,z)-v,F(x,y+e,z)-v,F(x,y,z+e)-v])}
+ let offsets=[0,1,M,M+1,M*M,M*M+1,M*M+M,M*M+M+1]
+ let splits=[[0,1,3,7],[0,3,2,7],[0,2,6,7],[0,6,4,7],[0,4,5,7],[0,5,1,7]]
+ for(let k=0;k<L;k++)for(let j=0;j<L;j++)for(let i=0;i<L;i++){
+ let base=i+M*(j+k*M)
+ if(offsets.every(o=>V[base+o]>=0)||offsets.every(o=>V[base+o]<0))continue
+ for(let tetra of splits){
+ let A=[],B=[]
+ for(let o of tetra){let m=base+offsets[o];(V[m]<0?A:B).push(m)}
+ if(!A.length||!B.length)continue
+ if(A.length>B.length)[A,B]=[B,A]
+ let pts=[]
+ for(let m of A)for(let l of B)pts.push(plus(P[m],mul(sub(P[l],P[m]),V[m]/(V[m]-V[l]))))
+ let N=pts.map(normal),paint=(p,q,r)=>face(pts[p],pts[q],pts[r],.5+.48*pts[p][1],N[p],N[q],N[r])
+ paint(0,1,2);if(pts.length===4)paint(1,2,3)
+ }}}
+ switch(shape){
+ case 0:{let f=4.6+a*4,blend=(a,b)=>(a+b+Math.sqrt((a-b)**2+.19))*.5
+ implicit((x,y,z)=>blend((x*x+y*y+z*z-.85)*5,sin(x*f)*cos(y*f)+sin(y*f)*cos(z*f)+sin(z*f)*cos(x*f)-b*.64+.31));break}
+ case 1:{let nodes=[O];ball(O,.12,9)
+ for(let i=1;i<95+n*9;i++){
+ let q=mul(sphere(i,96+n*9),.68+.5*rnd());q[1]*=.6+a
+ let p=nodes.map((v,j)=>[hypot(...sub(q,v)),j]).sort((a,b)=>a[0]-b[0])
+ let v=nodes[p[0][1]],w=plus(v,mul(sub(q,v),.63))
+ rod(v,w,.012,.006,4);if(i>4)for(let j=1;j<3+b*2;j++)if(p[j][0]<.58)line(w,nodes[p[j][1]],i/140)
+ nodes.push(w);ball(w,.015+.045*rnd()**3,4);dot(w,10,i/140)
+ }break}
+ case 2:{let x=.1,y=.2,z=3,p
+ for(let i=0;i<15500;i++){let q=[x,y,z]
+ if(i>300){line(p,q,i/15500);if(i%13===0)dot(q,4,i/15500)}
+ p=q;[x,y,z]=[x+.006*(8+5*a)*(y-x),y+.006*(x*(24+b*11-z)-y),z+.006*(x*y-2.667*z)]}break}
+ case 3:{function branch(p,v,len,k){
+ let q=plus(p,mul(v,len));rod(p,q,len*.105,len*.061,5)
+ if(!k){dot(q,7);return}
+ let t=rnd()*T
+ for(let i=0;i<3;i++){t+=T/3;let w=unit(plus(v,mul([cos(t),rnd()-.56,sin(t)],.52+a)))
+ branch(q,w,len*(.63+b*.13),k-1)}}
+ branch(O,[0,1,0],1,5);break}
+ case 4:grid(185,20,(i,j)=>{let u=i*T,v=(j-.5)*(.55+.75*b),t=u*(1+2*(n%4))*.5,r=1+v*cos(t);return [r*cos(u),v*sin(t)+.16*sin(3*u),r*sin(u)]});break
+ case 5:for(let i=0;i<(d.layout?4500:17500);i++){let r=rnd()**.77,t=T*(i%n)/n+r*(4+9*a)+.46*(rnd()-.5)/(r+.18);dot([r*cos(t),(rnd()-.5)*(.08+b*.34)*(1.25-r),r*sin(t)],1.1+3.5*rnd()**4,r)}break
+ case 6:for(let i=0;i<42+n*5;i++){let v=sphere(i,42+n*5),h=.43+rnd()**2*(.5+b),p=mul(v,h),w=.058+.16*a*rnd();rod(O,p,w*.85,w,6);rod(p,mul(v,h+w*1.8),w,0,6)}break
+ case 7:{let m=[2,3,4][n%3],k=m*(1+Math.floor(b*2))+1
+ tube(u=>{let t=u*T,r=1+.48*cos(k*t);return [r*cos(m*t),r*sin(m*t),.67*sin(k*t)]},.09+a*.155,370,18);break}
+ case 8:for(let i=0;i<340;i++){let t=i*(2.399963+(b-.5)*.007),r=Math.sqrt(i/340),p=[r*cos(t),.7*(1-r*r)+.11*cos(n*t),r*sin(t)];ball(p,.023+.044*r,4)}break
+ case 9:{function cube(p,r,k){
+ if(k){for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let l=-1;l<=1;l++)if(abs(i)+abs(j)+abs(l)>=2)cube(plus(p,mul([i,j,l],r*2/3)),r/3,k-1);return}
+ for(let i=0;i<3;i++)for(let s of [-1,1])grid(1,1,(u,v)=>{let q=[s,u*2-1,v*2-1];return plus(p,mul(q.slice(i).concat(q.slice(0,i)),r*(.68+.32*a)))})}
+ cube(O,1,2);break}
+ case 10:{let pts=[]
+ for(let i=0;i<16;i++){let [x,y,z,w]=[1,2,4,8].map(k=>i&k?1:-1),t=a*PI,p=mul([x*cos(t)-w*sin(t),y,z],1/(2.6-w*cos(t)-x*sin(t)));pts.push(p);ball(p,.034)
+ for(let k of [1,2,4,8])if(i&k)rod(p,pts[i-k],.012,.012,8)}break}
+ case 11:{let p=Array.from({length:140+n*16},(_,i)=>sphere(i,140+n*16))
+ for(let [i,v] of p.entries()){let q=p.map((w,j)=>[hypot(...sub(v,w)),j]).sort((x,y)=>x[0]-y[0])
+ for(let [,j] of q.slice(1,7))if(j>i)rod(v,p[j],.008,.008,4)
+ if(i%3===0)rod(v,mul(v,1.08+.42*b),.038,0);dot(v,5)}break}
+ case 12:grid(240,36,(u,v)=>{let t=u*T*(2+a),h=v*T,r=Math.exp((u-1)*3),w=r*(1+.43*cos(h)+.015*sin(t*19));return [w*cos(t),w*sin(t),.45*r*sin(h)+u*b]});break
+ case 13:{let centers=Array.from({length:n+3},(_,i)=>mul(sphere(i,n+3),.35+.3*rnd()))
+ implicit((x,y,z)=>{let f=0;for(let [i,j,k] of centers)f+=.052/((x-i)**2+(y-j)**2+(z-k)**2+.003);return 1.23+a*.4-f});break}
+ case 14:grid(136,80,(u,v)=>{let x=(u-.5)*2,z=(v-.5)*2;return [x,.56*(x*x-z*z)+(.11+b*.15)*sin(PI*n*x*.6+z*3)*cos(z*5),z]},a<.32);break
+ case 15:{let helix=u=>[.42*cos(u*T*(1.5+b)),2.5*u-1.25,.42*sin(u*T*(1.5+b))]
+ for(let i=0;i<45;i++){let p=helix(i/44),q=[-p[0],p[1],-p[2]];ball(p,.08,5);ball(q,.08,5);rod(p,q,.018,.018,6)}break}
+ case 16:for(let i=0;i<160;i++){let t=T*i/160,r=1.6+1.35*a;for(let s of [-1,1])line([cos(t),-1,sin(t)],[cos(t+r*s),1,sin(t+r*s)],i/160)}break
+ case 17:grid(128,90,(i,j)=>{let t=i*T,h=j*PI,r=.78+(.17+.22*b)*cos(n*t)*sin(h)**2*cos(h*(3+Math.floor(a*6)));return [r*sin(h)*cos(t),r*cos(h),r*sin(h)*sin(t)]},false,d.style!==2);break
+ case 18:for(let k=0;k<13;k++)grid(68,12,(u,v)=>{let t=u*T,r=.35+v*.63+.11*sin(n*t+k*.26);return [r*cos(t),.12*k+.19*sin(3*t+v*3+k*.27),r*sin(t)]});break
+ case 19:for(let i=0;i<n+3;i++){let t=i*PI/(n+3)
+ tube(u=>[cos(T*u)*cos(t),sin(T*u)*(.66+.44*a),cos(T*u)*sin(t)+.21*sin(t*4)],.021+.03*b,88,8)}break
+ }
+ // Center and normalize all primitives together, independent of view.
+ let lo=[Infinity,Infinity,Infinity],hi=lo.map(v=>-v),radius=0
+ for(let arr of all)for(let i=0;i<arr.length;i+=8)for(let j=0;j<3;j++){lo[j]=min(lo[j],arr[i+j]);hi[j]=max(hi[j],arr[i+j])}
+ let center=mul(plus(lo,hi),.5)
+ for(let arr of all)for(let i=0;i<arr.length;i+=8){let r=0;for(let j=0;j<3;j++)r+=(arr[i+j]-=center[j])**2;radius=max(radius,Math.sqrt(r))}
+ all.forEach((arr,k)=>{
+ for(let i=0;i<arr.length;i+=8)for(let j=0;j<3;j++)arr[i+j]/=radius||1
+ if(d.warp)for(let i=0;i<arr.length;i+=8){
+ let x=arr[i],y=arr[i+1],z=arr[i+2],t=(.35+b)*y*1.6
+ if(d.warp===1){for(let j of [i,i+3]){let X=arr[j],Z=arr[j+2];arr[j]=X*cos(t)-Z*sin(t);arr[j+2]=X*sin(t)+Z*cos(t)}}
+ if(d.warp===2)arr[i]+=(y*y-.23)*(.28+.36*a)
+ if(d.warp===3)arr[i+1]+=.085*sin(x*(4+n)+z*3)
+ if(d.warp===4){arr[i]*=.84+.38*y;arr[i+2]*=.84+.38*y}
+ }
+ sizes[k]=arr.length/8;gl.bindBuffer(gl.ARRAY_BUFFER,buffers[k]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW)})
+}
+const patterns=['Одна форма','Венец','Спираль','Созвездие','Разветвление']
+function arrange(d){
+ let out=[],n=4+d.n,phase=d.twist*PI
+ for(let i=0;i<n;i++){
+ let t=i*T/n,v=i/(n-1),r=.63,w=1.84/n
+ if(d.layout===1)out.push([r*cos(t),r*sin(t),.14*sin(t*3),t,t+phase,w*1.14])
+ else if(d.layout===2)out.push([.45*cos(2*t),1.48*v-.74,.45*sin(2*t),phase+t,-2*t,.11+.12*v])
+ else if(d.layout===3){
+ let y=2*(i+.5)/n-1,r=.66*Math.sqrt(1-y*y)
+ out.push([r*cos(i*2.39996),.66*y,r*sin(i*2.39996),t,phase*i,.23])}
+ }
+ if(d.layout===4){
+ out.push([0,0,0,0,0,.35])
+ for(let i=0;i<3;i++){let t=T*i/3
+ out.push([.48*cos(t),.48*sin(t),0,t,phase,.21])
+ for(let j of [-1,1])out.push([.48*cos(t)+.29*cos(t+j*.58),.48*sin(t)+.29*sin(t+j*.58),j*.1,t+j*.58,t,.13])}}
+ return out.length?out:[[0,0,0,0,0,1]]
+}
+let arrangement=[],W,H,R,zoom=1,angle=.23,pitch=.39,roll=0,spin=0,dirty=true,draw=false,original,baseDist=0,peak=0
 const fingers=new Map()
-let draw=false,strokes=[],original,peak=0,baseDist=0,zoom=1,angle=0
-function point(d,u,v,t){
-let {shape,n,a,b,twist,trace,body}=d,x,y,r,h=u*T,z=v-.5,s=t*(.24+d.rate*.85),l=h+z*(.4+twist)+.18*sin(s),w=sin(n*l+s),c=cos(n*l+s)
-switch(shape){
-case 0:r=.76+.17*cos(3*l+s);x=r*cos(l);y=r*sin(l)*cos(z*4+s*.3)+.18*sin(3*l);break
-case 1:r=.61+.25*cos(n*l+s*.4+z*1.8)+z*.21;x=r*cos(l);y=r*sin(l);break
-case 2:r=.62+.25*cos(n*l+s);x=r*cos(2*l)+.16*sin(n*l);y=r*sin(2*l)+.18*c;break
-case 3:x=1.8*u-.9;y=.48*sin(h*(1+n*.21)+s+z*3)*sin(h/2)+.6*z;break
-case 4:r=.14+.72*u;l=h*n+v*2+s;x=r*cos(l);y=r*sin(l);break
-case 5:r=.49+.36*sin(l*3+s);x=r*cos(l+v*T);y=r*sin(l+v*T);break
-case 6:x=.85*cos(l);y=.46*sin(l)+.33*w+.22*z;break
-case 7:{let line=trace[Math.floor(v*trace.length)%trace.length],i=u*(line.length-1),p=line[i|0],q=line[min(line.length-1,(i|0)+1)],f=i%1
-x=p[0]+(q[0]-p[0])*f+.21*z*cos(n*h+s);y=p[1]+(q[1]-p[1])*f+.25*z*sin(n*h+s);break}
-case 8:l+=body[1]*sin(h*2+s);r=.53+.18*cos(n*l+s)+.16*body[0]*sin(9*l)+.24*z
-x=r*cos(l)*(1+body[2]*.36)+body[3]*.14*sin(5*h+s)
-y=r*sin(l)+body[4]*.21*cos(3*h+s)+body[5]*.19*sin(7*l+s);break
-}
-let spin=(shape===7?0:s*.15)+angle,scale=zoom*(.94+.05*sin(s*2)+a*.06)
-x+=z*.22*a*sin(l*4+s);y+=z*.26*b*cos(l*5-s)
-return [(x*cos(spin)-y*sin(spin))*scale,(y*cos(spin)+x*sin(spin))*scale]}
+new ResizeObserver(()=>{W=canvas.clientWidth;H=canvas.clientHeight;R=min(W*.42,H*.44,430);let q=min(devicePixelRatio,2);canvas.width=W*q;canvas.height=H*q;gl.viewport(0,0,canvas.width,canvas.height)}).observe(canvas)
+const attrs=['pos','norm','data'].map(k=>gl.getAttribLocation(program,k))
 function frame(now){
+ requestAnimationFrame(frame)
+ if(!R||document.hidden||now-last<15)return
+ let dt=min(50,now-last)*.001;last=now
+ if(dirty){arrangement=arrange(dna);build(dna);dirty=false}
+ if(!paused){clock+=dt*(.52+1.45*dna.rate);if(draw||!fingers.size)spin+=dna.dir*dt*(.24+.78*dna.rate)}
+ gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+ gl.uniform3f(loc.rot,angle,pitch,roll);uniform('angle',spin);uniform('axis',dna.axis)
+ gl.uniform3f(loc.fit,2*R*zoom/W,2*R*zoom/H,min(devicePixelRatio,2)*Math.sqrt(zoom))
+ uniform('amp',.014+.054*dna.twist);uniform('time',clock);uniform('style',dna.style);uniform('fade',clamp((now-start)/340))
+ ;['low','mid','high'].forEach((k,i)=>{let hex=palettes[dna.p][i].slice(1);if(hex.length===3)hex=hex.split('').map(x=>x+x).join('');gl.uniform3fv(loc[k],hex.match(/../g).map(s=>parseInt(s,16)/255))})
+ gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND)
+ sizes.forEach((n,k)=>{if(!n)return
+ gl.depthMask(!k);gl.blendFunc(gl.SRC_ALPHA,k?gl.ONE:gl.ONE_MINUS_SRC_ALPHA)
+ gl.bindBuffer(gl.ARRAY_BUFFER,buffers[k])
+ attrs.forEach((v,i)=>{gl.enableVertexAttribArray(v);gl.vertexAttribPointer(v,i===2?2:3,gl.FLOAT,false,32,i*12)})
+ uniform('kind',k)
+ for(let [x,y,z,u,v,r] of arrangement){
+ gl.uniform3f(loc.offset,x,y,z);gl.uniform3f(loc.local,u,v,r)
+ gl.drawArrays([gl.TRIANGLES,gl.LINES,gl.POINTS][k],0,n)}})
+ gl.depthMask(true)
+}
+canvas.onwebglcontextlost=e=>e.preventDefault()
+canvas.onwebglcontextrestored=()=>location.reload()
 requestAnimationFrame(frame)
-if(!W||!R||document.hidden||now-last<15)return
-let dt=min(50,now-last);last=now;if(!paused)clock+=dt*.001
-let f=clamp((now-start)/950);f=f*f*(3-2*f);if(f===1)from=null
-ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(W/2,H/2)
-let grad=ctx.createLinearGradient(-R,-R,R,R)
-palettes[dna.p].forEach((c,i)=>grad.addColorStop(i*.5,c))
-ctx.strokeStyle=grad;ctx.fillStyle=grad;ctx.globalCompositeOperation='lighter'
-let count=[56,30,44,24][dna.style],N=dna.shape===4?380:220
-if(dna.style===2)ctx.setLineDash([1,6])
-ctx.lineCap='round'
-for(let j=0;j<count;j++){
-let v=j/count;ctx.beginPath()
-for(let i=0;i<=N;i++){
-let u=i/N,[x,y]=point(dna,u,v,clock)
-if(from){let [X,Y]=point(from,u,v,clock);x=X+(x-X)*f;y=Y+(y-Y)*f}
-x*=R;y*=R
-if(!draw&&fingers.size)for(let p of fingers.values()){let dx=p.x-x,dy=p.y-y,k=.62/(1+(dx*dx+dy*dy)/(R*R*.1));x+=dx*k;y+=dy*k}
-ctx.lineTo(x,y)}
-ctx.lineWidth=[.75,2.1,1.7,5][dna.style];ctx.globalAlpha=(.26+.43*(.5+.5*cos(v*11+clock)))*(dna.style===3?.42:1)
-ctx.stroke()
-if(j%6===0){ctx.globalAlpha=.045;ctx.lineWidth=9;ctx.stroke()}}
-ctx.restore()}
-requestAnimationFrame(frame)
-function gesture(){
-let lines=strokes.filter(l=>l.length>1),pts=lines.flat()
-if(!pts.length)return
-let xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x=(max(...xs)+min(...xs))/2,y=(max(...ys)+min(...ys))/2,r=max(30,max(...xs)-min(...xs),max(...ys)-min(...ys))/1.48
-let length=0,ms=0,turn=0
-for(let line of lines){let prev
-for(let i=1;i<line.length;i++){let p=line[i],q=line[i-1],dx=p[0]-q[0],dy=p[1]-q[1],h=Math.atan2(dy,dx)
-length+=hypot(dx,dy);ms+=p[2]-q[2];if(i>1)turn+=1-cos(h-prev);prev=h}}
-let speed=clamp(length/max(ms,1)/1.6)
-dna={shape:7,trace:lines.map(l=>l.map(p=>[(p[0]-x)/r,(p[1]-y)/r])),n:2+min(10,Math.floor(turn)),a:clamp(turn/10),b:peak/5,rate:speed,twist:speed,style:min(3,peak-1),p:original.p}
-from=null}
+const warpNames=['Исходная','Винт','Изгиб','Складки','Сужение']
+function sync(){
+ tabs.forEach((b,i)=>b.classList.toggle('on',i===mode))
+ $('back').disabled=!past.length;$('next').disabled=!future.length
+ $('heart').classList.toggle('on',liked()>=0)
+ $('lock').classList.toggle('on',!!locks.size);$('auto').classList.toggle('on',!!auto)
+ $('pause').innerHTML=icon(paused?'play':'pause')
+ $('pause').ariaLabel=paused?'Продолжить':'Пауза'
+ $('go').innerHTML=(mode?'':icon('go'))+['Новый сквиш',draw?'Завершить':'Новый жест',camera?'Завершить':'Включить камеру'][mode]
+ $('family').textContent=names[dna.shape]+'  ⌄'
+ $('msg').textContent=[dna.metrics||'Вращай пальцем · Двумя меняй масштаб',draw?'Двигай пальцами, затем нажми «Завершить»':dna.metrics||'Вращай пальцем или начни новый жест',camera?'Ищу движение…':'Камера включается по кнопке'][mode]
+}
+function show(d){dna=d;dirty=true;start=performance.now();sync()}
+function add(d){past.push(dna);if(past.length>60)past.shift();future.length=0;show(d)}
+const groups={shape:['shape','n','seed','warp','layout','metrics'],style:['style','a','b'],rate:['rate','twist','axis','dir'],p:['p']}
+function combine(other,chosen){
+ let d={...dna}
+ for(let k of chosen)if(!locks.has(k))for(let f of groups[k])d[f]=other[f]
+ if(key(d)===key(dna))return toast('Измени закрепление или пару')
+ add(d)}
+let bag=[]
+function generate(mutate=false){
+ if(mutate){
+ let choices=Object.keys(groups).filter(k=>!locks.has(k))
+ let k=choices[rand(choices.length)]
+ if(!k)return toast('Все свойства закреплены')
+ let d={...dna}
+ if(k==='shape')d.warp=((dna.warp||0)+1+rand(4))%5
+ if(k==='style'){d.style=(d.style+1)%3;d.a=(d.a+.34)%1;d.b=(d.b+.25)%1}
+ if(k==='rate'){d.dir*=-1;d.axis+=1.2;d.rate=(d.rate+.4)%1}
+ if(k==='p')d.p=(d.p+1)%6
+ return add(d)}
+ if(!bag.length){bag=names.map((_,i)=>i);for(let i=bag.length-1;i>0;i--){let j=rand(i+1);[bag[i],bag[j]]=[bag[j],bag[i]]}}
+ if(bag.at(-1)===dna.shape){if(bag.length===1)bag=[(dna.shape+1+rand(19))%20];else bag.unshift(bag.pop())}
+ combine({shape:bag.pop(),n:3+rand(7),a:random(),b:random(),twist:random(),rate:random(),style:rand(3),p:rand(6),axis:random()*PI,dir:rand(2)?1:-1,seed:rand(1e9),warp:rand(5),layout:random()<.62?0:1+rand(4)},Object.keys(groups))}
+let stats,previewAt=0
+function resetGesture(){stats={length:0,ms:0,signed:0,turn:0,jerk:0,steps:0,pinch:0,rotation:0,force:0,samples:0,starts:0,heading:0,hash:31};peak=0;previewAt=0}
+function interpret(){
+ let s=stats
+ if(!s||s.length<.064)return
+ let speed=s.length/max(.04,s.ms/1000),angleDeg=Math.round(s.heading*180/PI),bend=Math.round(s.turn*180/PI)
+ let hash=[angleDeg,bend,peak,s.starts,s.pinch*20,s.rotation*10,s.length*20,speed*10,s.jerk*2].reduce((h,v)=>(Math.imul(h,31)+Math.round(v))>>>0,s.hash)
+ let pressure=s.samples?s.force/s.samples:.5
+ let d={shape:hash%names.length,n:3+Math.round(bend/37+peak+s.starts)%7,a:clamp(s.turn/(s.length*6)),b:clamp(.13+.36*pressure+.3*s.pinch+.2*(peak-1)+.18*sin(s.length)),rate:clamp(speed/5),twist:clamp((s.jerk+s.turn)/7),axis:s.heading+s.rotation,dir:(abs(s.signed)>.15?s.signed:cos(s.heading))<0?-1:1,seed:hash,warp:Math.floor(hash/20)%5,layout:peak>1?1+Math.floor(hash/500)%4:0,style:(peak+s.starts)%3,p:locks.has('p')?original.p:Math.floor(hash/100)%6,metrics:angleDeg+'° · Σ '+bend+'° · '+speed.toFixed(1)+' экр/с · '+peak+' кас.'}
+ dna=d;dirty=true;$('family').textContent=names[d.shape]+'  ⌄';$('msg').textContent=d.metrics
+}
 function pointer(e,down){
-let rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left-W/2,y=e.clientY-rect.top-H/2,p=fingers.get(e.pointerId)
-if(down){canvas.setPointerCapture(e.pointerId);p={x,y,line:[]};fingers.set(e.pointerId,p);if(draw){if(strokes.length===24)strokes.shift();strokes.push(p.line)}}
-if(!p)return
-if(draw){peak=max(peak,fingers.size)
-if(p.line.length<400&&(!p.line.length||hypot(x-p.x,y-p.y)>2)){p.line.push([x,y,e.timeStamp]);gesture()}else return}
-else if(fingers.size>=2){let [a,b]=fingers.values(),d=hypot(a.x-b.x,a.y-b.y);if(baseDist)zoom=max(.35,min(2.6,zoom*d/baseDist));baseDist=d}
-else angle+=(x-p.x)/R
-p.x=x;p.y=y}
+ let x=e.clientX,y=e.clientY,p=fingers.get(e.pointerId)
+ if(down){canvas.setPointerCapture(e.pointerId);p={x,y,time:e.timeStamp};fingers.set(e.pointerId,p)
+ if(draw){peak=max(peak,fingers.size);stats.starts++}
+ return}
+ if(!p)return
+ let dx=x-p.x,dy=y-p.y,len=hypot(dx,dy),dt=max(1,e.timeStamp-p.time)
+ if(len<2)return
+ let pair=[...fingers.values()].find(q=>q!==p),dr=0,scale=1
+ if(pair){let v=pair.x-p.x,w=pair.y-p.y,g=pair.x-x,h=pair.y-y
+ if(min(hypot(v,w),hypot(g,h))>10){dr=Math.atan2(v*h-w*g,v*g+w*h);scale=hypot(g,h)/hypot(v,w)}}
+ if(draw){
+ let s=stats,t=Math.atan2(-dy,dx),speed=len/dt
+ if(p.t!=null){let delta=Math.atan2(sin(t-p.t),cos(t-p.t));s.turn+=abs(delta);s.signed+=delta;s.jerk+=abs(speed-p.speed)}
+ else s.heading=t
+ s.length+=len/W;s.ms+=dt;s.pinch+=abs(Math.log(scale));s.rotation+=dr
+ if(e.pressure>0){s.force+=e.pressure;s.samples++}
+ s.hash=(s.hash+Math.round(len*1000/W)*Math.round(t*6))>>>0
+ p.t=t;p.speed=speed
+ if(performance.now()-previewAt>420){interpret();previewAt=performance.now()}
+ }else if(pair){zoom=min(4,max(.3,zoom*scale));roll-=dr}
+ else{angle-=dx*PI/R;pitch+=dy*PI/R}
+ p.x=x;p.y=y;p.time=e.timeStamp}
 canvas.onpointerdown=e=>pointer(e,true);canvas.onpointermove=e=>pointer(e,false)
-canvas.onlostpointercapture=e=>{fingers.delete(e.pointerId);baseDist=0}
+canvas.onlostpointercapture=e=>{fingers.delete(e.pointerId);if(draw)interpret()}
+canvas.ondblclick=()=>{if(!draw){zoom=1;angle=.23;pitch=.39;roll=0}}
 let camera=false,stream,model,token=0,previous=[],energy=[],seen=0,moved=false
 function stop(){
 token++;camera=false;stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true
 }
 function finish(){
-if(draw||camera){draw=false;stop();let d=dna;dna=original;if(d!==original)add(d);else sync()}
+if(draw)interpret();if(draw||camera){draw=false;stop();let d=dna;dna=original;if(d!==original)add(d);else sync()}
 fingers.clear();baseDist=0}
 function pose(points){
 let counts=[0,0,0,0,0,0],sum=counts.slice()
@@ -185,8 +404,13 @@ let body=energy.map(v=>1-Math.exp(-v*3)),power=max(...body)
 if(power<.05){$('msg').textContent='Вижу точек: '+total+' · Подвигайся';return}
 let dominant=body.indexOf(power)
 $('msg').textContent=total+' из 33 · '+['Голова','Плечи','Локти','Кисти','Таз','Ноги'][dominant]
-if(!moved){from=dna;start=performance.now();moved=true}
-dna={shape:8,body,n:3+Math.round(body[2]*5),a:body[0],b:body[3],twist:body[1],rate:clamp(energy.reduce((a,b)=>a+b)/min(28,seen)*7),p:original.p,style:dominant%4}}
+if(!moved||performance.now()-previewAt>650){
+ let code=body.reduce((v,x)=>Math.imul(v,37)+Math.round(x*32)>>>0,0)
+ if(!moved){moved=true;start=performance.now()}
+ previewAt=performance.now()
+ dna={shape:(dominant*3+Math.floor(body[3]*5)+Math.floor(body[5]*6))%names.length,seed:code,n:3+Math.round(body[2]*6),a:body[0],b:body[3],twist:body[1],rate:clamp(energy.reduce((a,b)=>a+b)/min(28,seen)*7),p:original.p,style:dominant%3,warp:Math.floor(body[4]*5),layout:Math.floor(body[5]*5),axis:body[1]*PI,dir:dominant%2?-1:1}
+ dirty=true;$('family').textContent=names[dna.shape]+'  ⌄'
+ }}
 async function capture(){
 let id=++token;original=dna;camera=true;previous=[];energy=Array(6).fill(0);seen=0;moved=false;sync()
 try{
@@ -213,25 +437,30 @@ tick()
 }catch(e){fail(e)}
 function fail(e){if(id!==token)return;console.warn(e);finish();$('msg').textContent=e.name==='NotAllowedError'?'Разреши доступ к камере в браузере':stream&&stream.active===false&&video.hidden&&e.name!=='NotFoundError'?'Ошибка распознавания. Проверь связь и повтори':'Камера недоступна. Открой в Safari или Chrome'}}
 function halt(){clearInterval(auto);auto=0;sync()}
-function change(i){finish();halt();zoom=1;angle=0;mode=i;draw=i===1;strokes=[];peak=0;original=dna;sync()}
+function change(i){finish();halt();zoom=1;angle=0;mode=i;draw=i===1;resetGesture();pitch=.39;roll=0;original=dna;sync()}
 tabs.forEach((b,i)=>b.onclick=()=>{if(i!==mode)change(i)})
-$('go').onclick=()=>{if(draw||camera)return finish();if(mode===1)return change(1);if(mode===2)return capture();halt();zoom=1;angle=0;generate()}
+$('go').onclick=()=>{if(draw||camera)return finish();if(mode===1)return change(1);if(mode===2)return capture();halt();zoom=1;angle=.23;pitch=.39;roll=0;generate()}
 $('auto').onclick=()=>{if(auto)return halt();change(0);auto=setInterval(()=>{if(!paused&&!document.hidden&&!dlg.open)generate()},5500);sync();toast('Автогенерация включена')}
 $('mut').onclick=()=>{finish();halt();generate(true)}
 $('pause').onclick=()=>{paused=!paused;sync()}
 $('color').onclick=()=>{finish();halt();add({...dna,p:(dna.p+1)%6})}
 for(let [id,a,b] of [['back',past,future],['next',future,past]])$(id).onclick=()=>{finish();halt();if(a.length){b.push(dna);show(a.pop())}}
 $('heart').onclick=()=>{finish();halt();let i=liked();if(i<0)saved.unshift(dna);else saved.splice(i,1)
-try{localStorage.genesisV1=JSON.stringify(saved);toast(i<0?'Сохранено на устройстве':'Убрано из избранного')}catch{toast('Избранное доступно до перезагрузки')}sync()}
+try{localStorage.genesisV2=JSON.stringify(saved);toast(i<0?'Сохранено на устройстве':'Убрано из избранного')}catch{toast('Избранное доступно до перезагрузки')}sync()}
 function panel(title,html){document.querySelector('h3').textContent=title;$('inside').innerHTML=html;dlg.showModal()}
 $('close').onclick=()=>dlg.close()
 $('lock').onclick=()=>{panel('Закрепить в генераторе','<p>Выбери, что оставить при генерации, мутации и скрещивании.</p>')
 Object.keys(groups).forEach((k,i)=>{let b=document.createElement('button');function label(){b.textContent=(locks.has(k)?'✓ ':'')+['Форма','Фактура','Движение','Цвет'][i]}
 b.onclick=()=>{locks.has(k)?locks.delete(k):locks.add(k);label();sync()};label();$('inside').append(b)})}
 function library(cross){finish();halt();panel(cross?'Выбери второй сквиш':'Избранное',saved.length?(cross?'<p>Текущая форма получит цвет, фактуру и движение выбранного сквиша.</p>':''):'<p>Сохрани сквиш сердечком, чтобы он появился здесь.</p>')
+if(legacy.length){let b=document.createElement('button');b.textContent='Преобразовать ранние сквиши в 3D ('+legacy.length+')';b.onclick=()=>{let converted=legacy.map((d,i)=>({shape:[19,17,7,14,12,5,11,4,1][d.shape],n:d.n,a:d.a,b:d.b,twist:d.twist,rate:d.rate,style:d.style%3,p:d.p,dir:1,seed:i,axis:d.twist*PI,warp:0}));saved.push(...converted.filter(q=>!saved.some(d=>key(d)===key(q))));legacy=[];try{localStorage.genesisV2=JSON.stringify(saved);localStorage.genesisConverted='1'}catch{}dlg.close();library(cross)};$('inside').append(b)}
 saved.forEach((d,i)=>{let b=document.createElement('button');b.textContent=names[d.shape]+' · '+(saved.length-i);b.style.color=palettes[d.p][0];b.onclick=()=>{dlg.close();cross?combine(d,['style','rate','p']):add(d)};$('inside').append(b)})}
 $('grid').onclick=()=>library(false);$('cross').onclick=()=>library(true)
-$('info').onclick=()=>panel('Как играть','<p>Одним пальцем тяни и вращай форму, двумя меняй масштаб. Стрелки листают историю. Круг меняет цвет.</p><p><strong>Пальцы.</strong> Нарисуй один или несколько штрихов. Изгибы задают частоту волн, скорость — темп, число одновременных касаний — фактуру. Нажми «Завершить».</p><p><strong>Тело.</strong> Включи камеру и двигайся. Голова задаёт мелкую рябь, плечи — закручивание, локти — лепестки, кисти — боковые волны, таз и ноги — вертикальные изгибы. «Завершить» отключает камеру. Видео обрабатывается в браузере, модель загружается через интернет.</p><p>Внизу слева направо — мутация, автогенерация, скрещивание с избранным, закрепление и справка. Сердце сохраняет форму и параметры на этом устройстве.</p>')
+$('family').onclick=()=>{
+ finish();halt();panel('Структуры','')
+ patterns.forEach((name,i)=>{let b=document.createElement('button');b.textContent=name;if(i===(dna.layout||0))b.className='on';b.onclick=()=>{dlg.close();zoom=1;add({...dna,layout:i})};$('inside').append(b)})
+ names.forEach((name,i)=>{let b=document.createElement('button');b.className='pick'+(i===dna.shape?' on':'');b.innerHTML=name+'<span>'+recipes[i]+'</span>';b.onclick=()=>{dlg.close();zoom=1;add({...dna,shape:i,warp:0,metrics:undefined})};$('inside').append(b)})}
+$('info').onclick=()=>panel('Как играть','<p><strong>'+names[dna.shape]+'</strong> · '+recipes[dna.shape]+'<br>Сборка — '+patterns[dna.layout||0]+'<br>Преобразование — '+warpNames[dna.warp||0]+'</p><p>Коснись названия формы, чтобы выбрать другую или собрать несколько копий в объёмную композицию. Один палец вращает сквиш, два меняют масштаб и наклон. Двойное касание сбрасывает вид.</p><p><strong>Пальцы.</strong> Двигайся свободно. Первый угол задаёт ось, сумма поворотов Σ влияет на повторы, скорость в ширинах экрана за секунду — на вращение. Учитываются разведение и поворот пальцев, смены скорости и число касаний. После «Завершить» вращай результат.</p><p><strong>Тело.</strong> Двигайся перед камерой. Активные группы тела, движения кистей и ног выбирают структуру, плечи меняют ось, таз — преобразование. Камера отключается по кнопке «Завершить». Видео остаётся в браузере, модель загружается через интернет.</p><p>Слева направо внизу — мутация, автогенерация, скрещивание с избранным, закрепление и справка. Сердце сохраняет сквиш на устройстве.</p>')
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&camera)finish()})
 window.onpagehide=()=>{if(camera)finish()}
 sync()
