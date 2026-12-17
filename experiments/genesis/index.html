@@ -390,25 +390,14 @@ const linkNames=['Без связей','Лучи','По порядку','Чер�
 const defaults=[1,3,7,12,5,0,11,14,2,8,10,13]
 const ink=$('ink'),pen=ink.getContext('2d'),curve=d=>d.shape>=20
 const glyph=d=>d.glyph??defaults[d.shape-20]??1
-// The golden angle separates neighbouring florets. Equal height steps
-// cover equal areas on the sphere. Both ends share a latitude.
-function floret(i,count,phase,freq,depth){
- const y=1-2*(i-.5)/count, belt=Math.sqrt(1-y*y)
- const azimuth=i*PI*(3-Math.sqrt(5))+.21*phase+
-  .18*sin(phase+4*y)*(.5+freq)
- const radius=.955, core=.24+.14*sin(i/freq+phase*.84)
- const lag=(.08+.66*depth)*(.74+.26*sin(phase+y*6))
- return [radius*belt*cos(azimuth),radius*y,radius*belt*sin(azimuth),
-    core*belt*cos(azimuth-lag),core*y,core*belt*sin(azimuth-lag)]
-}
 function sketch(d,t){
  const {shape,n,a,b,twist}=d,kind=glyph(d),depth=shape===21?dim:dim*(.48+.65*(d.depth??.52))
- const spherical=shape===21?dim:0
+ const flower=shape===21
  const density=d.density??.5,scale=d.scale??.5,weight=d.weight??.43
  const q=ink.width/W
  pen.setTransform(q,0,0,q,ink.width/2,ink.height/2+lift*q);pen.clearRect(-W,-H,2*W,2*H)
- const yaw=dim*(angle+spin*.55),tilt=dim*(pitch+.18*sin(spin)),az=roll+d.axis*.28+.16*sin(t*.35)+spin*.48
- const cy=cos(yaw),sy=sin(yaw),cx=cos(tilt),sx=sin(tilt),ca=cos(az),sa=sin(az),size=R*zoom*fit*(1-.245*dim)
+ const yaw=dim*(flower?angle:angle+spin*.55),tilt=dim*(flower?pitch:pitch+.18*sin(spin)),az=roll+d.axis*.28+.16*sin(t*.35)+spin*.48
+ const cy=cos(yaw),sy=sin(yaw),cx=cos(tilt),sx=sin(tilt),ca=cos(az),sa=sin(az),view=flower?Math.sqrt(max(0,1-(cy*cx)**2)):dim,size=R*zoom*fit*(1-(flower?.14:.245)*view)
  const freq=d.freq??.473,rate=(d.flow||0),seed=(d.seed%997)*T/997
  const palette=palettes[d.p],grad=pen.createLinearGradient(-size,-size*.6,size,size*.6)
  palette.forEach((p,i)=>grad.addColorStop(i*.5,p))
@@ -417,9 +406,9 @@ function sketch(d,t){
  function project(x,y,z){
  let X=x*cy+z*sy,Z=z*cy-x*sy,Y=y*cx-Z*sx
  Z=y*sx+Z*cx
- let f=size/(1-.26*Z)
- return [(X*ca-Y*sa)*f,(X*sa+Y*ca)*f,Z,f]}
- function emit(x,y,z,X,Y,Z,u,r){
+ let f=flower?size:size/(1-.26*Z)
+ return [(X*ca-Y*sa)*f,(X*sa+Y*ca)*f,flower?Z*view:Z,f]}
+ function emit(x,y,z,X,Y,Z,u,r,orbitZ=z){
  let wave=sin(phase*2-u*T*2+seed),rad=hypot(x,y),k=1,j=0
  if(rate===1)k=.82+.18*cos(phase*2+rad*3)
  if(rate===2)j=.65*sin(phase+u*T)*cos(u*PI*6)
@@ -428,7 +417,7 @@ function sketch(d,t){
  if(rate===5){k=.83+.17*wave;j=.32*wave}
  if(rate===6){let pulse=((wave+1)*.5)**4;r*=.48+1.35*pulse;k=.91+.18*pulse}
  if(rate===7){x+=.13*sin(y*6+phase);X+=.13*sin(Y*6+phase);j=.24*cos(phase*2)}
- if(d.warp===1)j+=z*1.6
+ if(d.warp===1)j+=orbitZ*1.6
  if(d.warp===2){x+=.42*(y*y-.2);X+=.42*(Y*Y-.2)}
  if(d.warp===3){z+=.35*sin(x*8);Z+=.35*sin(X*8)}
  if(d.warp===4){x*=.84+.42*y;X*=.84+.42*Y}
@@ -445,14 +434,13 @@ function sketch(d,t){
  emit(x,y,z,x+w*cos(h-m+.65),y+w*sin(h-m+.65),z+.09,u,w*.78)}
  }else if(shape===21){
  for(let i=1;i<=count;i++){let v=i+phase*.72,h=v/10,l=v/freq,x=.47*cos(l),y=.47*sin(l)
- if(spherical<.0001){
-  emit(x+.47*sin(h),y+.47*cos(h),.52*sin(l+h),x+.047*sin(h),y+.047*cos(h),.24*cos(l-h),i/count,.045)
-  continue
- }
- const [ax,ay,az,bx,by,bz]=floret(i,count,phase,freq,d.depth??.52)
- const flat=1-spherical
- emit(flat*(x+.47*sin(h))+spherical*ax,flat*(y+.47*cos(h))+spherical*ay,az,
-      flat*(x+.047*sin(h))+spherical*bx,flat*(y+.047*cos(h))+spherical*by,bz,i/count,.045)}
+ // For each original endpoint p = A(cos l,sin l) + B(sin h,cos h),
+ // |p|² = A²+B²+2AB sin(l+h). The signed half-angle keeps Z
+ // continuous through the equator and |(p,Z)| = A+B at default depth.
+ const liftZ=2*sin((l+h-PI/2)/2)*(1+.65*((d.depth??.52)-.52))
+ emit(x+.47*sin(h),y+.47*cos(h),.47*liftZ,
+      x+.047*sin(h),y+.047*cos(h),Math.sqrt(.47*.047)*liftZ,
+      i/count,.045,.52*sin(l+h))}
  }else if(shape===26){
  function branch(x,y,z,h,len,g){
  let X=x+len*cos(h),Y=y+len*sin(h),Z=z+len*sin(h*3+phase)
@@ -501,23 +489,19 @@ function sketch(d,t){
  if(d.tip===4){for(let j=-1;j<=1;j++){pen.moveTo(a,b);pen.lineTo(a+l*2*cos(h+.61*j),b+l*2*sin(h+.61*j))}pen.stroke()}
  if(d.tip===5){for(let j=0;j<=24;j++){let t=j*.46+h+phase;pen.lineTo(a+l*j/16*cos(t),b+l*j/16*sin(t))}pen.stroke()}
  }
- let alpha=clamp(.96-.18*dim+.44*z-spherical*(.24-.08*z))
+ let alpha=clamp(.96-(flower?.29:.18)*view+.44*z)
  pen.globalAlpha=alpha*(k===0||k===3||k===14?.96:.78)
- pen.lineWidth=width*max(.55,1+z*.38)*(1-.25*spherical)
+ pen.lineWidth=width*max(.55,1+z*.38)
  let D=max(.65,r*.29),w=shape===21||shape===28||shape===25||shape===26
  pen.beginPath()
  function circle(x,y,r){pen.moveTo(x+r,y);pen.arc(x,y,r,0,T)}
  function path(x,y,X,Y){pen.moveTo(x,y);pen.lineTo(X,Y)}
  function polygon(n,outer,inner=outer){for(let j=0;j<n;j++){let a=h+T*j/n,R=j%2?inner:outer;pen.lineTo(x+R*cos(a),y+R*sin(a))}pen.closePath()}
  if(k===0){circle(x,y,min(r*.48,4.3*zoom)*Math.sqrt(width));if(w)circle(X,Y,D*.62);pen.fill();continue}
- if(k===1||k===12)pen.ellipse(x,y,r,r*(1-.32*dim*abs(sin(yaw+u*2))),h,0,T)
+ if(k===1||k===12)pen.ellipse(x,y,r,r*(1-.32*view*abs(sin(yaw+u*2))),h,0,T)
  if(k===2){if(w){pen.moveTo(x,y);pen.lineTo(X-dy*(.025+.115*scale),Y+dx*(.025+.115*scale));pen.lineTo(X+dy*(.025+.115*scale),Y-dx*(.025+.115*scale));pen.closePath()}else polygon(3,r*1.22)}
  if(k===3||k===4||k===11)path(x,y,X,Y)
  if(k===4){for(let j=-2;j<=2;j++){let a=h+PI+j*.47;path(x,y,x+r*cos(a),y+r*sin(a))}}
- if(k===3&&spherical>.01){
-  const l=spherical*r*.82
-  for(let j=-1;j<=1;j++){let a=h+PI+.84*j;path(x,y,x+l*cos(a),y+l*sin(a))}
- }
  if(k===5)polygon(4,r*1.17)
  if(k===6)polygon(4,r*1.42,r*.47)
  if(k===7)pen.arc(x,y,r,h+phase,h+phase+PI*1.38)
@@ -527,7 +511,7 @@ function sketch(d,t){
  if(k===11)for(let j=1;j<5;j++)for(let s of [-1,1]){let f=j/6;path(x+dx*f,y+dy*f,x+dx*(f+.19)-dy*.13*s,y+dy*(f+.19)+dx*.13*s)}
  if(k===14){for(let j=0;j<6;j++)circle(x+dx*j/6,y+dy*j/6,max(.6,width*.74));pen.fill();continue}
  pen.stroke()
- if(k===3||k===12){pen.beginPath();circle(x,y,k===12?D:max(.6,width*(.4+scale*1.25)));if(k===3)circle(X,Y,width*(.35+scale*.9)*(1-.65*spherical));pen.fill()}
+ if(k===3||k===12){pen.beginPath();circle(x,y,k===12?D:max(.6,width*(.4+scale*1.25)));if(k===3)circle(X,Y,width*(.35+scale*.9));pen.fill()}
  }
 }
 
@@ -610,7 +594,7 @@ function pointer(e,down){
  p.x=x;p.y=y;p.time=e.timeStamp}
 canvas.onpointerdown=e=>pointer(e,true);canvas.onpointermove=e=>pointer(e,false)
 canvas.onlostpointercapture=e=>{fingers.delete(e.pointerId);if(draw)interpret()}
-canvas.ondblclick=()=>{if(!draw){zoom=1;angle=0;pitch=.09;roll=0}}
+canvas.ondblclick=()=>{if(!draw){zoom=1;angle=0;pitch=dna.shape===21?0:.09;roll=0}}
 let camera=false,stream,model,token=0,previous=[],energy=[],seen=0,moved=false
 function stop(){
 token++;camera=false;stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true
@@ -785,7 +769,7 @@ for(let id of ['glyph','motion'])$(id).onclick=()=>menu(opened===id?'main':id)
 $('depth').onclick=()=>{
  if(opened!=='main')return
  const turnOn=!dna.space
- if(turnOn){angle=.51-spin*.55;pitch=.52}
+ if(turnOn){angle=dna.shape===21?.55:.51-spin*.55;pitch=dna.shape===21?.27:.52}
  add({...dna,space:turnOn})
  flipTimer=setTimeout(()=>menu(),170)
 }
@@ -849,7 +833,7 @@ $('grid').onclick=()=>{
  action('Автогенерация',()=>$('auto').click())
 }
 $('key').onclick=()=>{
- panel('Как играть','<p>Звезда открывает фигуры, движение и 3D. Повторное нажатие на выбранную категорию возвращает к трём кнопкам. Звезда закрывает веер.</p><p>В 3D вращай сквиш пальцем. Двумя меняй размер и наклон. Глаз скрывает интерфейс до следующего касания. «+» открывает тестовые заметки.</p>')
+ panel('Как играть','<p>Звезда открывает фигуры, движение и 3D. Повторное нажатие на выбранную категорию возвращает к трём кнопкам. Звезда закрывает веер.</p><p>В 3D вращай сквиш пальцем. Двойной тап по «Одуванчику» возвращает вид спереди. Двумя меняй размер и наклон. Глаз скрывает интерфейс до следующего касания. «+» открывает тестовые заметки.</p>')
  action(paused?'Продолжить':'Пауза',()=>$('pause').click())
  if(auto)action('Остановить автогенерацию',halt)
  action('Предыдущая версия сквиша',()=>{if(past.length){future.push(dna);show(past.pop())}}).disabled=!past.length
@@ -874,7 +858,7 @@ $('tune').onclick=()=>{
  tips.forEach((name,i)=>tip.add(new Option(name,i,false,i===(dna.tip||0))))
  tip.onchange=()=>{past.push(dna);if(past.length>60)past.shift();future.length=0;dna={...dna,tip:+tip.value};sync()}
  let tipRow=document.createElement('label');tipRow.append('На концах',tip);box.append(tipRow)
- let data=[['density','Плотность',.5],['scale','Размер',.5],['weight','Толщина',.43],['depth',dna.shape===21?'Изгиб лучей':'Глубина',.52],['rate','Скорость',.4]]
+ let data=[['density','Плотность',.5],['scale','Размер',.5],['weight','Толщина',.43],['depth','Глубина',.52],['rate','Скорость',.4]]
  if(dna.shape===20)data.unshift(['arms','Щупальца',dna.n+4,3,36,1])
  if([20,21].includes(dna.shape))data.push(['freq','Частота',.473,.17,1.5,.001])
  for(let [k,label,def,lo=0,hi=1,step=.01] of data){
