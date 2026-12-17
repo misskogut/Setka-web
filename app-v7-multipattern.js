@@ -384,7 +384,7 @@
       animationFrame=requestAnimationFrame(tick)};animationFrame=requestAnimationFrame(tick)}
   function stopAnimation(){if(animationFrame)cancelAnimationFrame(animationFrame);animationFrame=0}
 
-  function renderPattern(t,w,h,c,f,thumb,id=null){return registry.render(t,w,h,c,f,thumb,id)}
+  function renderPattern(t,w,h,c,f,thumb,id=null){return registry.render(thumb?t:(window.SetkaFanV1?.context(t,w,h,f)??t),w,h,c,f,thumb,id)}
   function colorModeCount(id=runtimePatternId){return registry.get(id)?.colorModes||1}
   function buildColorDots(){colorDots.replaceChildren();const r=42;for(let i=0;i<9;i++){const d=document.createElement("span");d.className="color-dot";const a=-90+i*40;d.style.transform=`translate(${Math.cos(rad(a))*r}px,${Math.sin(rad(a))*r}px)`;colorDots.appendChild(d)}}
   function updateColorIndicator(){instructionsButton.style.display=registry.supports(runtimePatternId,"settings")?"":"none";const n=(runtimeConfig.colorModeIndex||0)+1;[...colorDots.children].forEach((d,i)=>d.classList.toggle("visible",i<n&&i<colorModeCount()))}
@@ -451,6 +451,7 @@
   // modules opting into the generic interaction hook use this isolation.
   if(fingers===1&&registry.hasInteraction?.(runtimePatternId)&&
     (pointerType==="touch"?touch.multiSession:mouse.multiSession))return false;
+  if(fingers===1&&window.SetkaFanV1?.rotate(dx,dy))return true;
   const gestureBindings=window.SetkaGestureBindingsV1;
   const gestureSnapshot=gestureBindings?.snapshot(runtimePatternId,runtimeConfig);
   const gestureState=pointerType==="touch"?touch:mouse;

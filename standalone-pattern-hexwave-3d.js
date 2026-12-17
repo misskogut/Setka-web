@@ -291,6 +291,11 @@ function polygon(ctx,x,y,R,angle,depth){
  const cos=Math.cos(angle),sin=Math.sin(angle);
  for(let k=0;k<6;k++){
   const ox=R*vx[k],oy=R*vy[k];
+  if(ctx.canvas?.id==="patternCanvas"&&!ctx.setkaView?.space){
+   const a=x+ox*cos-oy*sin,b=y+ox*sin+oy*cos;
+   if(k===0)ctx.moveTo(a,b);else ctx.lineTo(a,b);
+   continue;
+  }
   const rx=ox*cos,z=-ox*sin;
   const factor=depth/(depth+z);
   if(k===0)ctx.moveTo(x+rx*factor,y+oy*factor);

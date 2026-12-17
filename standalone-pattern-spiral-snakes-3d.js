@@ -49,7 +49,10 @@ function render(ctx,width,height,c,frame){
     thetaCos[i]=Math.cos(theta);thetaSin[i]=Math.sin(theta);
     snakeColors[i]=color(c.colorModeIndex,theta,phase);
   }
-  const rx=phase*0.2,ry=phase*0.3;
+  const view=ctx.setkaView;
+  if(view)view.native=true;
+  const flat=ctx.canvas?.id==="patternCanvas"&&!view?.space;
+  const rx=flat?0:phase*0.2+(view?.pitch||0),ry=flat?0:phase*0.3+(view?.yaw||0);
   const cosX=Math.cos(rx),sinX=Math.sin(rx),cosY=Math.cos(ry),sinY=Math.sin(ry);
   const unit=Math.min(w,h)/540*c.zoom;
   const pointSize=c.pointSize||1.2;
@@ -72,7 +75,7 @@ function render(ctx,width,height,c,frame){
         // p5 rotateX(phase*0.2); rotateY(phase*0.3)
         const x1=x*cosY+z*sinY, z1=-x*sinY+z*cosY;
         const y2=y*cosX-z1*sinX, z2=y*sinX+z1*cosX;
-        const perspective=900/(900-z2);
+        const perspective=flat?1:900/(900-z2);
         const px=w/2+x1*unit*perspective;
         const py=h/2+y2*unit*perspective;
         if(px<-2||px>w+2||py<-2||py>h+2)continue;

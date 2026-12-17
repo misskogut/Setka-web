@@ -265,7 +265,9 @@ function render(ctx,width,height,c,frame){
  const mode=Math.round(clamp(c.colorModeIndex,0,8));
  const shape=Math.round(clamp(c.shapeIndex,0,2));
  const line=clamp(c.lineWidth,.3,3);
- const angleY=clamp(c.yaw,-3.1416,3.1416),angleX=clamp(c.pitch,-1.48,1.48);
+ const view=ctx.setkaView;
+ if(view)view.native=true;
+ const angleY=clamp(c.yaw,-3.1416,3.1416)+(view?.yaw||0),angleX=clamp(c.pitch,-1.48,1.48)+(view?.pitch||0);
  const cy=Math.cos(angleY),sy=Math.sin(angleY),cp=Math.cos(angleX),sp=Math.sin(angleX);
  // A real camera-axis translation; at large manualDepth the view crosses
  // multiple lattice planes. The analytic spring is independent and optional.

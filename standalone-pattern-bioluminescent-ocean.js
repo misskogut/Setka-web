@@ -189,7 +189,7 @@ function makeShader(gl,type,source){const s=gl.createShader(type);gl.shaderSourc
 function create(ctx){const canvas=document.createElement("canvas");const gl=canvas.getContext("webgl",{alpha:false,antialias:false,preserveDrawingBuffer:true,powerPreference:"low-power"});if(!gl)return null;const prog=gl.createProgram();gl.attachShader(prog,makeShader(gl,gl.VERTEX_SHADER,vertex));gl.attachShader(prog,makeShader(gl,gl.FRAGMENT_SHADER,fragment));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))return null;gl.useProgram(prog);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(prog,"a");gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);const u={};for(const k of ["res","origin","impact","t","waves","refraction","depth","brightness","zoom","mode","impulse"])u[k]=gl.getUniformLocation(prog,k);return{canvas,gl,u};}
 function render(ctx,width,height,c,frame,preview){
  const w=Math.max(1,Number(width)||1),h=Math.max(1,Number(height)||1),f=Math.max(0,Number(frame)||0);
- if(typeof document!=="undefined"&&typeof document.createElement==="function"&&typeof ctx.drawImage==="function"){
+ if(!ctx.setkaView&&typeof document!=="undefined"&&typeof document.createElement==="function"&&typeof ctx.drawImage==="function"){
   let cache=caches.get(ctx);
   if(!cache){try{cache=create(ctx);}catch(_){cache=null;}if(cache)caches.set(ctx,cache);}
   if(cache){
