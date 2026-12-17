@@ -280,10 +280,8 @@ function frameContext(ctx,w,h,f){
   back=local.inverse()
  }
  refresh()
- function point(x,y){
-  if((!space||view.native)&&motion<0)return [x,y]
-  let X=local.a*x+local.c*y+local.e-w/2,Y=local.b*x+local.d*y+local.f-h/2
-  const r=Math.sqrt(X*X+Y*Y)/rad
+ // Release 127 field. A renderer can move a centre and draw a rigid mark there.
+ function move(X,Y,r=Math.hypot(X,Y)/rad){
   if(motion>=0){
    const wave=sin(t*2-r*8)
    let a=0,k=1
@@ -299,6 +297,14 @@ function frameContext(ctx,w,h,f){
    }
    const c=k*cos(a),s=k*sin(a),xx=X*c-Y*s;Y=X*s+Y*c;X=xx
   }
+  return [X,Y]
+ }
+ Object.assign(view,{move,mark,projectLocal:point})
+ function point(x,y){
+  if((!space||view.native)&&motion<0)return [x,y]
+  let X=local.a*x+local.c*y+local.e-w/2,Y=local.b*x+local.d*y+local.f-h/2
+  const r=Math.sqrt(X*X+Y*Y)/rad
+  if(motion>=0)[X,Y]=move(X,Y,r)
   if(space&&!view.native){
    // A continuous corrugated surface for planar renderers, evaluated at
    // each vertex, including transformed branches and individual particles.
@@ -311,7 +317,7 @@ function frameContext(ctx,w,h,f){
  }
  function mark(x,y,r,a=0,len=r*2){
   const n=marks++,k=glyph===15?n%4:glyph
-  if(n>=3600&&n%4)return
+  if(!view.managed&&n>=3600&&n%4)return
   r=Math.max(.85,r)
   const dx=len*cos(a),dy=len*sin(a),X=x+dx,Y=y+dy
   function dot(x,y,d){ctx.moveTo(x+d,y);ctx.arc(x,y,d,0,T)}
@@ -363,7 +369,7 @@ function frameContext(ctx,w,h,f){
   arc(x,y,r,...args){
    const p=point(x,y)
    // Concentric families have no moving centre. Transform their circumference.
-   if(r>9&&(motion>=0||space&&!view.native)){
+   if(!view.rigid&&r>9&&(motion>=0||space&&!view.native)){
     if(custom){
      const edge=point(x+r,y)
      const radius=Math.hypot(edge[0]-p[0],edge[1]-p[1])

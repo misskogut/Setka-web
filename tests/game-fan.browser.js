@@ -65,5 +65,43 @@ async function testGameplayFan(){
  choose('glyph',9);choose('motion',4);check('combined')
  choose('glyph',9);choose('motion',4);click('#hub');click('#depth');click('#hub')
  if(F.getState().space||F.getState().motion!==-1||F.getState().glyph!==-1)throw Error('reset failed')
+ // Sample drawing operations in the same units as the shared key settings.
+ function probe(id,params={}){
+  const c={...R.defaults(id),...params},counts={arc:[],lineTo:[],moveTo:[]}
+  ctx.reset()
+  for(const op of Object.keys(counts))ctx[op]=function(...args){
+   counts[op].push(args);return CanvasRenderingContext2D.prototype[op].apply(this,args)
+  }
+  try{R.render(F.context(ctx,300,460,137),300,460,c,137,false,id)}
+  finally{for(const op of Object.keys(counts))delete ctx[op]}
+  return counts
+ }
+ const cube=()=>{click('#hub');click('#depth');click('#hub')}
+ const recipe={numTentacles:11,tentacleLength:113,segmentStep:4,circleSize:5}
+ for(const space of [false,true]){
+  if(space)cube()
+  const before=probe('tentacle-orbit',recipe).arc
+  if(before.length!==11*Math.ceil(113/4))throw Error('arm count or segment step')
+  choose('motion',4)
+  const after=probe('tentacle-orbit',recipe).arc
+  if(after.length!==before.length||after.some((a,i)=>Math.abs(a[2]-before[i][2])>.00001))throw Error('motion distorted circles')
+  const flow=probe('rain',{density:50})
+  if(flow.lineTo.length<300)throw Error('flow is straight')
+  choose('motion',4)
+  if(space)cube()
+ }
+ choose('glyph',0)
+ const marksOnRings=probe('rgb-glitch-rings',{numRings:20,baseSpacing:20,waveAmplitude:0,colorModeIndex:0}).arc
+ if(!marksOnRings.some(a=>Math.hypot(a[0],a[1])>100))throw Error('collapsed concentric marks')
+ choose('glyph',0)
+ choose('motion',6);cube()
+ const dna=probe('stereo-dna',{numPoints:40}).arc
+ if(dna.length!==160||dna.slice(0,80).some((a,i)=>Math.abs(a[1]-dna[i+80][1])>.001))throw Error('stereo drift')
+ choose('motion',6)
+ const rain=probe('rain',{density:50})
+ if(rain.lineTo.length!==50)throw Error('rain plane')
+ const tree=probe('breathing-fractal-growth',{branches:9,maxDepth:1})
+ if(tree.lineTo.length!==9||tree.moveTo.some(([x,y])=>Math.hypot(x,y)>.001))throw Error('radial origins')
+ cube()
  return {count:patterns.length,issues}
 }

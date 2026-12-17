@@ -13,7 +13,21 @@ if(!registry)throw new Error("pattern_registry_required");
   const GRID_ID="breathing-grid";
 
   const FIRST_LEVEL_FACTOR=2,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),mod=(n,m)=>((n%m)+m)%m,rad=d=>d*Math.PI/180;
-  function circle(t,x,d){if(!(d>0))return;t.beginPath();t.arc(x,0,d/2,0,Math.PI*2);t.stroke()}
+  function circle(t,x,d){
+    if(!(d>0))return
+    const v=t.setkaView
+    if(!v?.custom||[1,2,5,6,7,10,12].includes(v.glyph)){
+      t.beginPath();t.arc(x,0,d/2,0,Math.PI*2);t.stroke();return
+    }
+    const pen=v.ctx,r=d/2,n=clamp(Math.round(Math.PI*d/13),4,72)
+    pen.beginPath()
+    for(let i=0;i<n;i++){
+      const a=i*2*Math.PI/n
+      const [px,py]=v.projectLocal(x+r*Math.cos(a),r*Math.sin(a))
+      v.mark(px,py,Math.min(4.6,r*.4),a+Math.PI/2)
+    }
+    pen.stroke()
+  }
   // Explicit spatial coordinates for paired orbits and spiral arms.
   function projection(t){
     const v=t.setkaView;if(!v?.space)return null;
@@ -25,11 +39,8 @@ if(!registry)throw new Error("pattern_registry_required");
   // Resolve the published SETKA sliders relative to the mother recipe at runtime.
   function spatialArms(view,W,H,c,frame){
     const {sin,cos,hypot,min,max,PI,abs}=Math,T=2*PI
-    const pen=view.ctx,base=registry.defaults(TENTACLE_ID)
-    const arms=max(3,min(72,Math.round(14*c.numTentacles/base.numTentacles)))
-    const steps=max(3,min(240,Math.round(44*base.segmentStep/c.segmentStep)))
-    const zoom=c.tentacleLength/base.tentacleLength,scale=.58
-    const kind=view.glyph<0?1:view.glyph,rate=max(0,view.motion)
+    const pen=view.ctx,arms=c.numTentacles,steps=Math.ceil(c.tentacleLength/c.segmentStep)
+    const zoom=c.tentacleLength/100,kind=view.glyph<0?1:view.glyph
     const phase=frame/60*.88*c.movementSpeed,spin=view.spinTime*.256
     const yaw=.51+(view.yaw-.4)+(spin-view.startTime*.256)*.55
     const tilt=.52+(view.pitch-.31)+.18*sin(spin),az=.112+.16*sin(phase*.35)+spin*.48
@@ -38,8 +49,8 @@ if(!registry)throw new Error("pattern_registry_required");
     const unit=min(W*.01,H*.0125,4.8)
     const lift=H>W?-view.rise*unit*.5:0
     const fit=1+view.expansion*(max(.25,min(1,.465*W/R,(H-125-(view.rise+16)*unit)/(2*R)))-1)
-    const size=R*zoom*fit*.755,seed=342*T/997,depth=.48+.65*.52
-    const rows=[],width=(.54+.23*1.48)*Math.sqrt(zoom*fit)*c.lineWeight/base.lineWeight
+    const size=R*fit*.755,depth=.48+.65*.52
+    const rows=[],width=c.lineWeight
     const a=.43,freq=.473
     const shift=frame*c.colorSpeed*.5
     const audio=window.SetkaAudioReactiveV1?.offsets?.(TENTACLE_ID,W,H)
@@ -48,28 +59,21 @@ if(!registry)throw new Error("pattern_registry_required");
     pen.lineCap=pen.lineJoin='round'
     function project(x,y,z){
       const X=x*cy+z*sy,Z=z*cy-x*sy,Y=y*cx-Z*sx,D=y*sx+Z*cx
-      const f=size/(1-.26*D)
+      const f=size/(1-.26*D/Math.max(1,zoom))
       return [(X*ca-Y*sa)*f,(X*sa+Y*ca)*f,D,f]
     }
-    function emit(x,y,z,X,Y,Z,u,r,arm){
- let wave=sin(phase*2-u*T*2+seed),rad=hypot(x,y),k=1,j=0
- if(rate===1)k=.82+.18*cos(phase*2+rad*3)
- if(rate===2)j=.65*sin(phase+u*T)*cos(u*PI*6)
- if(rate===3){y+=.16*wave;Y+=.16*wave;z+=.25*wave}
- if(rate===4)j=.96*sin(phase*.8+rad*4)
- if(rate===5){k=.83+.17*wave;j=.32*wave}
- if(rate===6){let pulse=((wave+1)*.5)**4;r*=.48+1.35*pulse;k=.91+.18*pulse}
- if(rate===7){x+=.13*sin(y*6+phase);X+=.13*sin(Y*6+phase);j=.24*cos(phase*2)}
- const c=k*cos(j),s=k*sin(j)
- const P=project(x*c-y*s,x*s+y*c,z*depth),Q=project(X*c-Y*s,X*s+Y*c,Z*depth)
- rows.push([P,Q,r*P[3]*(.32+1.36*scale),u,arm])
- }
- for(let j=0;j<arms;j++)for(let i=0;i<steps;i++){
- let u=i/steps,h=T*j/arms,m=(1.08+1.55*a)*u*cos((1-u)*(1.35+2*freq)+phase),v=.065*c.baseRadius/base.baseRadius+.86*u
- let x=v*cos(h-m),y=v*sin(h-m),z=.55*u*sin(phase+u*4+h*2)
- let w=.018+.12*(1-u)
- emit(x,y,z,x+w*cos(h-m+.65),y+w*sin(h-m+.65),z+.09,u,w*.78*c.circleSize/base.circleSize,j)}
-
+    // Use the very same arm and segment indices as in the flat recipe.
+    for(let j=0;j<arms;j++)for(let i=0;i<steps;i++){
+      const q=i*c.segmentStep,u=q/c.tentacleLength,h=T*j/arms
+      const m=(1.08+1.55*a)*u*cos((1-u)*(1.35+2*freq)+phase)
+      const v=(3*q+c.baseRadius)/300
+      const P=project(v*cos(h-m),v*sin(h-m),depth*.55*q/100*sin(phase+u*4+h*2))
+      const radius=max(.075,(c.tentacleLength-q)*c.circleSize/20)*P[3]/300
+      const angle=h-m+.65+az
+      if(view.motion>=0)[P[0],P[1]]=view.move(P[0],P[1])
+      const len=2*radius
+      rows.push([P,[P[0]+len*cos(angle),P[1]+len*sin(angle)],radius,u,j])
+    }
  rows.sort((a,b)=>a[0][2]-b[0][2])
  for(let [P,Q,r,u,arm] of rows){
  pen.strokeStyle=pen.fillStyle=tentacleColor(c.colorModeIndex,360*arm/arms,u*c.tentacleLength,P[0],P[1],shift,frame)
@@ -82,8 +86,8 @@ if(!registry)throw new Error("pattern_registry_required");
  function circle(x,y,r){pen.moveTo(x+r,y);pen.arc(x,y,r,0,T)}
  function path(x,y,X,Y){pen.moveTo(x,y);pen.lineTo(X,Y)}
  function polygon(n,outer,inner=outer){for(let j=0;j<n;j++){let a=h+T*j/n,R=j%2?inner:outer;pen.lineTo(x+R*cos(a),y+R*sin(a))}pen.closePath()}
- if(k===0){circle(x,y,min(r*.48,4.3*zoom)*Math.sqrt(width));pen.fill();continue}
- if(k===1||k===12)pen.ellipse(x,y,r,r*(1-.32*abs(sin(yaw+u*2))),h,0,T)
+ if(k===0){circle(x,y,min(r*.48,4.3)*Math.sqrt(width));pen.fill();continue}
+ if(k===1||k===12)circle(x,y,r)
  if(k===2)polygon(3,r*1.22)
  if(k===3||k===4||k===11)path(x,y,X,Y)
  if(k===4){for(let j=-2;j<=2;j++){let a=h+PI+j*.47;path(x,y,x+r*cos(a),y+r*sin(a))}}
@@ -96,11 +100,11 @@ if(!registry)throw new Error("pattern_registry_required");
  if(k===11)for(let j=1;j<5;j++)for(let s of [-1,1]){let f=j/6;path(x+dx*f,y+dy*f,x+dx*(f+.19)-dy*.13*s,y+dy*(f+.19)+dx*.13*s)}
  if(k===14){for(let j=0;j<6;j++)circle(x+dx*j/6,y+dy*j/6,max(.6,width*.74));pen.fill();continue}
  pen.stroke()
- if(k===3||k===12){pen.beginPath();circle(x,y,k===12?D:max(.6,width*(.4+scale*1.25)));if(k===3)circle(X,Y,width*(.35+scale*.9));pen.fill()}
+ if(k===3||k===12){pen.beginPath();circle(x,y,k===12?D:max(.6,width*1.125));if(k===3)circle(X,Y,width*.872);pen.fill()}
  }
  pen.restore()
  }
-  function renderTentacle(t,w,h,c,f,thumb){if(!thumb&&t.setkaView?.space)return spatialArms(t.setkaView,w,h,c,f);t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("tentacle-orbit",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));if(thumb){const ext=Math.max(40,c.tentacleLength*3+c.baseRadius+c.tentacleLength*c.circleSize/20),s=Math.min(.95,(Math.min(w,h)/2-5)/ext);t.scale(s,s)}const shift=f*c.colorSpeed*.5;for(let i=0;i<360;i+=360/c.numTentacles){const x0=Math.sin(rad(i))*c.baseRadius,y0=Math.cos(rad(i))*c.baseRadius;for(let q=0;q<c.tentacleLength;q+=c.segmentStep){const a=Math.cos(rad(c.tentacleLength-q+f*c.movementSpeed))*q,x=Math.sin(rad(i-a))*(q*3),y=Math.cos(rad(i-a))*(q*3),d=(c.tentacleLength-q)*c.circleSize/10;t.strokeStyle=tentacleColor(c.colorModeIndex,i,q,x,y,shift,f);t.lineWidth=c.lineWeight;t.beginPath();t.arc(x0+x,y0+y,Math.max(.075,d/2),0,Math.PI*2);t.stroke()}}t.restore()}
+  function renderTentacle(t,w,h,c,f,thumb){if(!thumb&&t.setkaView?.space)return spatialArms(t.setkaView,w,h,c,f);if(t.setkaView)t.setkaView.rigid=t.setkaView.managed=true;t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("tentacle-orbit",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));if(thumb){const ext=Math.max(40,c.tentacleLength*3+c.baseRadius+c.tentacleLength*c.circleSize/20),s=Math.min(.95,(Math.min(w,h)/2-5)/ext);t.scale(s,s)}const shift=f*c.colorSpeed*.5;for(let arm=0;arm<c.numTentacles;arm++){const i=arm*360/c.numTentacles,x0=Math.sin(rad(i))*c.baseRadius,y0=Math.cos(rad(i))*c.baseRadius;for(let q=0;q<c.tentacleLength;q+=c.segmentStep){const a=Math.cos(rad(c.tentacleLength-q+f*c.movementSpeed))*q,x=Math.sin(rad(i-a))*(q*3),y=Math.cos(rad(i-a))*(q*3),d=(c.tentacleLength-q)*c.circleSize/10;t.strokeStyle=tentacleColor(c.colorModeIndex,i,q,x,y,shift,f);t.lineWidth=c.lineWeight;t.beginPath();t.arc(x0+x,y0+y,Math.max(.075,d/2),0,Math.PI*2);t.stroke()}}t.restore()}
   function tentacleColor(m,i,q,x,y,s,f){switch(m){case 0:return"#fff";case 1:return`hsl(${mod(i+q*2+s,360)} 100% 50%)`;case 2:return`hsl(${mod(f+q*2,360)} 100% 50%)`;case 3:return"hsl(200 100% 50%)";case 4:return"hsl(330 100% 50%)";case 5:return`hsl(${mod(Math.atan2(y,x)*180/Math.PI+180+s,360)} 100% 50%)`;case 6:return`hsl(${mod(i+s,360)} 100% 50%)`;case 7:return`hsl(${mod(q*5+s,360)} 100% 50%)`;case 8:return`hsl(${mod(x+y+s,360)} 100% 50%)`;default:return"#fff"}}
   const dx1=(z,v)=>Math.sin(z/10)*100+Math.cos(z/v)*100,dy1=(z,v)=>Math.cos(z/10)*100+Math.sin(z/v)*100,dx2=(z,v)=>Math.sin(z/10)*10+Math.cos(z/v)*100,dy2=(z,v)=>Math.cos(z/10)*10+Math.sin(z/v)*100;
   function renderDandelion(t,w,h,c,f,thumb){t.save();t.fillStyle=thumb||c.backgroundAlpha>=254?"#000":`rgba(0,0,0,${clamp(c.backgroundAlpha/255,0,1)})`; t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("dandelion",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));if(thumb){const ext=Math.max(220,220*c.zoom),s=Math.min(.95,(Math.min(w,h)/2-6)/ext);t.scale(s,s)}t.scale(c.zoom,c.zoom);t.rotate(Math.sin(f*c.angleSpeed));const project=projection(t),tv=f*c.tSpeed,shift=f*.5;for(let i=1;i<c.numShapes;i++){const z=tv+i;let x1=dx1(z,c.v1),y1=dy1(z,c.v1),x2=dx2(z,c.v1),y2=dy2(z,c.v1);
@@ -117,8 +121,79 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
   function totalWeight(c){let s=c.firstLevelFactor;for(let i=2;i<=c.maxDepth;i++)s+=Math.pow(c.levelSpeedRatio,i-1);return Math.max(.00001,s)}
   function levelStart(d,c){if(d===1)return 0;let s=c.firstLevelFactor;for(let i=2;i<d;i++)s+=Math.pow(c.levelSpeedRatio,i-1);return s}
   function branchGrowth(t,len,d,g,c,f,sum){if(d>c.maxDepth)return;const w=levelWeight(d,c),from=levelStart(d,c)/sum,to=(levelStart(d,c)+w)/sum;if(g<from)return;const p=clamp((g-from)/Math.max(.00001,to-from),0,1),x2=len*p;t.strokeStyle=c.colorModeIndex===1?"rgb(170,190,255)":c.colorModeIndex===2?`hsl(${mod(f*c.hueRate*100+x2*.4,360)} 80% 55%)`:"#fff";t.lineWidth=c.strokeW;t.beginPath();t.moveTo(0,0);t.lineTo(x2,0);t.stroke();if(p>=1&&d<c.maxDepth){t.save();t.translate(len,0);t.save();t.rotate(Math.PI/6);branchGrowth(t,len*.6,d+1,g,c,f,sum);t.restore();t.save();t.rotate(-Math.PI/6);branchGrowth(t,len*.6,d+1,g,c,f,sum);t.restore();t.restore()}}
-  function renderGrowth(t,w,h,c,f,thumb){t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("breathing-fractal-growth",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));const g=Math.max(.055,growthAt(f,c.pulseSpeed));if(thumb){const ext=Math.max(60,c.baseLen*2.6),s=Math.min(.95,(Math.min(w,h)/2-5)/ext);t.scale(s*c.zoom,s*c.zoom)}else t.scale(c.zoom,c.zoom);const sum=totalWeight(c);for(let i=0;i<c.branches;i++){t.save();t.rotate(Math.PI*2/c.branches*i);branchGrowth(t,c.baseLen,1,g,c,f,sum);t.restore()}t.restore()}
-  function renderRgb(t,w,h,c,f,thumb){t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("rgb-glitch-rings",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));const tt=f*c.waveSpeed;if(thumb){const maxD=c.numRings*c.baseSpacing+Math.abs(c.waveAmplitude),ext=maxD/2+c.glitchOffset+4,s=Math.min(1,(Math.min(w,h)/2-5)/Math.max(1,ext));t.scale(s,s)}const a=c.ringAlpha/255;for(let i=1;i<=c.numRings;i++){const phase=c.invertDirection?-i:i,off=Math.sin(tt+phase*.3)*c.waveAmplitude,d=i*c.baseSpacing+off;if(c.glitchEnabled&&c.colorModeIndex!==0){t.lineWidth=c.strokeW;t.strokeStyle=`rgba(255,0,0,${a})`;circle(t,-c.glitchOffset,d);t.strokeStyle=`rgba(0,255,0,${a})`;circle(t,0,d);t.strokeStyle=`rgba(0,100,255,${a})`;circle(t,c.glitchOffset,d)}if(c.colorModeIndex===0){t.lineWidth=c.strokeW;t.strokeStyle=`rgba(255,255,255,${a})`;circle(t,0,d)}else if(c.colorModeIndex===1){t.lineWidth=.6;t.strokeStyle=`rgba(255,100,180,${a})`;circle(t,0,d)}else if(c.colorModeIndex===2){t.lineWidth=.6;t.strokeStyle=`hsla(${mod(tt*100+i*5,360)},100%,50%,${a})`;circle(t,0,d)}}t.restore()}
+  function renderGrowth(t,w,h,c,f,thumb){
+    if(!thumb&&t.setkaView&&(t.setkaView.space||t.setkaView.custom))return radialGrowth(t.setkaView,w,h,c,f)
+    t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("breathing-fractal-growth",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));const g=Math.max(.055,growthAt(f,c.pulseSpeed));if(thumb){const ext=Math.max(60,c.baseLen*2.6),s=Math.min(.95,(Math.min(w,h)/2-5)/ext);t.scale(s*c.zoom,s*c.zoom)}else t.scale(c.zoom,c.zoom);const sum=totalWeight(c);for(let i=0;i<c.branches;i++){t.save();t.rotate(Math.PI*2/c.branches*i);branchGrowth(t,c.baseLen,1,g,c,f,sum);t.restore()}t.restore()}
+  // Project a tree once per generation. The cached local directions survive
+  // style changes. Growth only changes the fraction of the last generation.
+  let treeKey='',levels=[]
+  function radialGrowth(v,w,h,c,f){
+    const {cos,sin,sqrt,PI}=Math,pen=v.ctx,T=2*PI
+    const key=[c.branches,c.maxDepth,v.space].join('/')
+    if(key!==treeKey){
+      levels=Array.from({length:c.maxDepth},()=>[])
+      function fork(d,x,y,z,a,b,k){
+        const L=.6**d,dx=L*a,dy=L*b,dz=L*k
+        levels[d].push([x,y,z,dx,dy,dz])
+        if(d+1===c.maxDepth)return
+        // Pick a perpendicular in the local tangent plane. Rotate the
+        // plane around the branch from one fork to the next in 3D.
+        const n=Math.hypot(a,b)||1,u=-b/n,V=a/n
+        const angle=v.space?d*2.39996323:0,C=cos(angle),S=sin(angle)
+        const tx=u*C-k*V*S,ty=V*C+k*u*S,tz=n*S
+        for(const sign of [-.5,.5])fork(d+1,x+dx,y+dy,z+dz,
+          .8660254*a+sign*tx,.8660254*b+sign*ty,.8660254*k+sign*tz)
+      }
+      for(let j=0;j<c.branches;j++){
+        const z=v.space?1-2*(j+.5)/c.branches:0,r=sqrt(1-z*z),a=v.space?j*2.39996323:j*T/c.branches
+        fork(0,0,0,0,r*cos(a),r*sin(a),z)
+      }
+      treeKey=key
+    }
+    const yaw=v.space?v.yaw:0,tilt=v.space?v.pitch:0
+    const cy=cos(yaw),sy=sin(yaw),cp=cos(tilt),sp=sin(tilt)
+    const L=c.baseLen*c.zoom,g=Math.max(.055,growthAt(f,c.pulseSpeed)),sum=totalWeight(c)
+    const off=window.SetkaAudioReactiveV1?.offsets?.(GROWTH_ID,w,h)
+    function project(x,y,z){
+      const Z=z*cy-x*sy,Y=y*cp-Z*sp,D=y*sp+Z*cp
+      const X=x*cy+z*sy,k=L/(1-D*.085)
+      return v.motion<0?[X*k,Y*k]:v.move(X*k,Y*k)
+    }
+    v.managed=v.native=true
+    pen.save();pen.fillStyle='#000';pen.fillRect(0,0,w,h);pen.translate(w/2+(off?.x||0),h/2+(off?.y||0))
+    pen.lineWidth=c.strokeW*c.zoom;pen.lineCap='round';pen.lineJoin='round'
+    for(let d=0;d<levels.length;d++){
+      const p=clamp((g*sum-levelStart(d+1,c))/levelWeight(d+1,c),0,1)
+      if(!p)break
+      const length=L*.6**d*p
+      const color=c.colorModeIndex===1?'rgb(170,190,255)':c.colorModeIndex===2?'hsl('+mod(f*c.hueRate*100+length*.4/c.zoom,360)+' 80% 55%)':'#fff'
+      pen.strokeStyle=color
+      // Keep fine twigs thin when several thousand leaf symbols coincide.
+      const nodes=levels[d],stride=Math.max(1,Math.ceil(nodes.length/1200))
+      const symbols=v.custom&&length>1.35
+      for(let pass=0;pass<=(symbols?1:0);pass++){
+        pen.globalAlpha=pass?.92:(symbols?.34:.86)
+        pen.beginPath()
+        let count=0
+        for(let i=0;i<nodes.length;i+=pass?stride:1){
+          const [x,y,z,dx,dy,dz]=nodes[i],A=project(x,y,z),B=project(x+p*dx,y+p*dy,z+p*dz)
+          if(!pass){pen.moveTo(...A);pen.lineTo(...B)}
+          else{
+            const angle=Math.atan2(B[1]-A[1],B[0]-A[0])
+            const r=clamp(length*.23,1.2,9)
+            const back=[3,4,8,9,11,13,14].includes(v.glyph)?2*r:0
+            v.mark(B[0]-back*cos(angle),B[1]-back*sin(angle),r,angle)
+          }
+          if(++count===128){pen.stroke();pen.beginPath();count=0}
+        }
+        if(count)pen.stroke()
+      }
+      if(p<1)break
+    }
+    pen.restore()
+  }
+
+  function renderRgb(t,w,h,c,f,thumb){if(t.setkaView)t.setkaView.managed=true;t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("rgb-glitch-rings",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));const tt=f*c.waveSpeed;if(thumb){const maxD=c.numRings*c.baseSpacing+Math.abs(c.waveAmplitude),ext=maxD/2+c.glitchOffset+4,s=Math.min(1,(Math.min(w,h)/2-5)/Math.max(1,ext));t.scale(s,s)}const a=c.ringAlpha/255;for(let i=1;i<=c.numRings;i++){const phase=c.invertDirection?-i:i,off=Math.sin(tt+phase*.3)*c.waveAmplitude,d=i*c.baseSpacing+off;if(c.glitchEnabled&&c.colorModeIndex!==0){t.lineWidth=c.strokeW;t.strokeStyle=`rgba(255,0,0,${a})`;circle(t,-c.glitchOffset,d);t.strokeStyle=`rgba(0,255,0,${a})`;circle(t,0,d);t.strokeStyle=`rgba(0,100,255,${a})`;circle(t,c.glitchOffset,d)}if(c.colorModeIndex===0){t.lineWidth=c.strokeW;t.strokeStyle=`rgba(255,255,255,${a})`;circle(t,0,d)}else if(c.colorModeIndex===1){t.lineWidth=.6;t.strokeStyle=`rgba(255,100,180,${a})`;circle(t,0,d)}else if(c.colorModeIndex===2){t.lineWidth=.6;t.strokeStyle=`hsla(${mod(tt*100+i*5,360)},100%,50%,${a})`;circle(t,0,d)}}t.restore()}
 
   function dnaPoint(t,x,y,size,color){t.fillStyle=color;t.beginPath();t.arc(x,y,Math.max(.5,size/2),0,Math.PI*2);t.fill()}
   function drawDnaSpiral(t,xOffset,angleShift,c,phase,pointLimit=c.numPoints){
@@ -145,19 +220,57 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
         left=`hsla(${mod(h+drift,360)},86%,72%,${alpha})`;
         right=`hsla(${mod(h+55+drift,360)},85%,74%,${alpha})`;
       }
-      dnaPoint(t,x1,y,c.pointSize,left);
-      dnaPoint(t,x2,y,c.pointSize,right);
+      if(!t.setkaView){
+        dnaPoint(t,x1,y,c.pointSize,left);dnaPoint(t,x2,y,c.pointSize,right)
+      }else{
+        const v=t.setkaView,pen=v.ctx
+        // Both eyes share the same helix, motion phase and sample index.
+        for(let j=0;j<2;j++){
+          const [x,Y,z]=v.helix[2*i+j]
+          const px=x*Math.cos(angleShift)-z*Math.sin(angleShift)
+          const k=v.space?1+.19*clamp(z/c.amplitude,-1,1):1
+          if(v.custom){
+            const r=Math.max(3.4,c.pointSize*1.38)*k
+            pen.strokeStyle=j?right:left;pen.lineWidth=Math.max(1.05,c.pointSize*.41)
+            pen.beginPath();v.mark(px,Y,r,angle+j*Math.PI);pen.stroke()
+          }else dnaPoint(pen,px,Y,c.pointSize*k,j?right:left)
+        }
+      }
     }
     t.restore();
   }
   function renderDna(t,w,h,c,f,thumb){
     t.save();
-    if(thumb||f<2){t.fillStyle="#000";t.fillRect(0,0,w,h)}else{t.fillStyle=window.SetkaAudioReactiveV1?.isActive?.()?"rgba(0,0,0,0.36)":"rgba(0,0,0,0.1176470588)";t.fillRect(0,0,w,h)}
+    if(thumb||f<2||t.setkaView){t.fillStyle="#000";t.fillRect(0,0,w,h)}else{t.fillStyle=window.SetkaAudioReactiveV1?.isActive?.()?"rgba(0,0,0,0.36)":"rgba(0,0,0,0.1176470588)";t.fillRect(0,0,w,h)}
     const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("stereo-dna",w,h):null;
     t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));
     const previewPoints=thumb?Math.min(72,c.numPoints):c.numPoints;
     let scale=c.zoom;
     if(thumb){const vertical=(previewPoints/2)*c.spacing,horizontal=c.eyeSeparation/2+c.amplitude+8,ext=Math.max(vertical,horizontal);scale=Math.min(.96,(Math.min(w,h)/2-5)/Math.max(1,ext))*c.zoom}
+    const v=t.setkaView
+    if(v){
+      v.native=v.managed=true
+      const yaw=v.space?v.yaw:0,pitch=v.space?v.pitch:0
+      const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
+      v.helix=[]
+      for(let i=0;i<c.numPoints;i++)for(let j=0;j<2;j++){
+        const u=i-c.numPoints/2,tau=f/60,ph=i*c.angleStep+f*c.timeSpeed+j*Math.PI
+        let a=ph,r=c.amplitude,y=u*c.spacing,x0=0
+        const wave=Math.sin(2*tau-u*.25)
+        switch(v.motion){
+          case 0:x0=.17*r*wave;break
+          case 1:r*=.84+.16*Math.cos(1.8*tau);break
+          case 2:a+=.48*wave*(j?-1:1);break
+          case 3:y+=.7*c.spacing*wave;break
+          case 4:a+=.92*Math.sin(.8*tau+u*.12);break
+          case 5:r*=.83+.17*wave;a+=.32*wave;break
+          case 6:r*=.85+.32*((wave+1)*.5)**4;break
+          case 7:x0=.14*r*Math.sin(tau+u*.14);a+=.24*Math.cos(tau*2)
+        }
+        const x=x0+r*Math.cos(a),z=r*Math.sin(a),Z=z*cy-x*sy
+        v.helix.push([x*cy+z*sy,y*cp-Z*sp,Z])
+      }
+    }
     t.scale(scale,scale);
     // A normal-size DNA dot becomes subpixel at 180px; never let thumbnails disappear.
     const previewConfig=thumb?{...c,pointSize:Math.max(c.pointSize,3.4/Math.max(.01,scale))}:c;

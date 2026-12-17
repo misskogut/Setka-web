@@ -65,6 +65,11 @@ function render(ctx,width,height,c,frame,preview){
  const count=preview
    ?Math.min(c.density,Math.max(48,Math.round(w*h/500)))
    :c.density;
+ const view=ctx.setkaView
+ const pen=view?.ctx||ctx
+ if(view)view.native=view.managed=true
+ const yaw=view?.space?view.yaw:0,pitch=view?.space?view.pitch:0
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
  const tick=Math.max(0,Number(frame)||0);
  const mode=c.motionMode;
  const [r,g,b]=palette[c.colorModeIndex]||palette[0];
@@ -98,6 +103,50 @@ function render(ctx,width,height,c,frame,preview){
   }
   const breath=mode===3?clamp(.68+.32*Math.sin(tick*.045+np*TAU),.18,1):1;
   const alpha=baseAlpha*breath;
+  if(view){
+   // Sample the path upstream of the head. All drops flow through the
+   // same continuous field on a rigid, two-sided sheet.
+   const time=tick/60,unit=Math.min(vw,vh),m=view.motion
+   function sample(u){
+    let X=x+(tailX-x)*u,Y=tip-len*u
+    const t=time
+    const a=Y/unit,b=X/unit,flow=Math.sin(9*a-2*t+2*b)
+    switch(m){
+     case 0:X+=unit*.09*Math.sin(10*a-1.8*t+2*b);break
+     case 1:X*=.84+.16*Math.cos(t*1.8+a*2);break
+     case 2:X+=unit*.105*Math.sin(t+5*a)*Math.cos(6*b);break
+     case 3:X+=unit*.08*flow;Y+=unit*.07*flow;break
+     case 4:{const ang=.86*Math.sin(4*a-.85*t),d=unit*.10
+       X=X*Math.cos(ang)+d*Math.sin(ang);Y+=unit*.095*Math.sin(ang+4*b);break}
+     case 5:X=X*(.86+.14*flow)+unit*.074*flow;break
+     case 6:X*=.94+.19*((flow+1)*.5)**4;Y+=unit*.055*flow;break
+     case 7:X+=unit*.13*Math.sin(6*a+t)+unit*.035*Math.cos(2*t+b)
+    }
+    if(m>=0){
+     // Smaller coherent eddies curve the tail through the same stream.
+     X+=unit*.033*Math.sin(16*a-2.6*t+3*b+1.4*flow)
+    }
+    const Z=-X*sy,k=1/(1-.36*(Y*sp+Z*cp)/Math.hypot(vw,vh))
+    return [X*cy*k,(Y*cp-Z*sp)*k]
+   }
+   const head=sample(0),tail=sample(1)
+   const gradient=pen.createLinearGradient(...tail,...head)
+   gradient.addColorStop(0,'rgba('+r+','+g+','+b+',0)')
+   gradient.addColorStop(.55,'rgba('+r+','+g+','+b+','+(alpha*.42)+')')
+   gradient.addColorStop(1,'rgba('+r+','+g+','+b+','+(alpha*.96)+')')
+   pen.lineWidth=1+1.5*np;pen.strokeStyle=gradient
+   pen.beginPath();pen.moveTo(...tail)
+   const steps=m<0?1:Math.max(6,Math.min(30,Math.ceil(len/5)))
+   let prev=tail
+   for(let j=steps-1;j>0;j--){prev=sample(j/steps);pen.lineTo(...prev)}
+   pen.lineTo(...head);pen.stroke()
+   if(view.custom){
+    pen.beginPath();pen.strokeStyle='rgba('+r+','+g+','+b+','+alpha+')'
+    view.mark(...head,2+np*2,Math.atan2(head[1]-prev[1],head[0]-prev[0]))
+    pen.stroke()
+   }
+   continue
+  }
   // One interpolated gradient stroke replaces up to 40 p5 line calls/drop.
   // This preserves the bright falling head and transparent upper tail.
   const gradient=ctx.createLinearGradient(tailX,tip-len,x,tip);
