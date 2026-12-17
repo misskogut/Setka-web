@@ -2,6 +2,11 @@
 async function testGameplayFan(){
  const R=window.SetkaPatternRegistryV1,F=window.SetkaFanV1
  const root=document.querySelector('#setkaFan').shadowRoot
+ if(!root.querySelector('#motion .pendulum rect')||!root.querySelector('#depth svg path'))throw Error('missing vector controls')
+ const eye=document.getElementById('st34Eye').getBoundingClientRect()
+ const dots=[...document.querySelectorAll('#colorDots .color-dot')].map(dot=>dot.getBoundingClientRect())
+ if(!dots.length||dots.some(d=>Math.hypot(d.x+d.width/2-eye.x-eye.width/2,d.y+d.height/2-eye.y-eye.height/2)<(eye.width+d.width)/2+2))throw Error('color dots touch eye')
+ if(getComputedStyle(root.querySelector('#hub')).backgroundColor!==getComputedStyle(document.querySelector('#colorButton')).backgroundColor)throw Error('hub opacity')
  function click(s){const button=root.querySelector(s);if(!button||button.inert)throw Error(s);button.click()}
  function choose(group,i){
   click('#hub');click('#'+group)

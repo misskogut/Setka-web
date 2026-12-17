@@ -4,13 +4,20 @@
    300ms bottom slide, shared resize handle and scroll behavior.
    No changes to native SETKA or pattern state/saving. */
 body.setka-game-sheet-unified{
-  --setka-game-sheet-bottom:calc(114px + env(safe-area-inset-bottom,0px) + var(--setka-keyboard-inset,0px));
+
   --setka-game-sheet-width:min(calc(100% - 22px),520px);
   --setka-game-sheet-radius:30px;
   --setka-game-sheet-fill:#0a0a0a;
   --setka-game-sheet-outline:1px solid rgba(255,255,255,.21);
   --setka-game-sheet-shadow:0 -12px 50px rgba(0,0,0,.38),0 12px 40px rgba(0,0,0,.6);
   --setka-game-sheet-ease:cubic-bezier(.22,.8,.25,1);
+}
+/* Dock base + half dock + rise + dots + air. Both panels share the same limit. */
+body.setka-game-sheet-unified #gameScreen{
+  --game-base:calc(24px + env(safe-area-inset-bottom,0px));
+  --game-clearance:calc(var(--game-base) + 26.5 * var(--fan-unit,3.9px) + 14px);
+  --setka-game-sheet-bottom:calc(var(--game-clearance) + var(--setka-keyboard-inset,0px));
+  --game-available:max(0px,calc(var(--setka-visible-height,100dvh) - var(--game-clearance) - max(8px,env(safe-area-inset-top,0px))));
 }
 /* The navigation dock is not part of gameplay; it does not appear
    even when an in-pattern note temporarily opens the native sheet. */
@@ -35,8 +42,8 @@ body.setka-game-note-mounted #gameScreen #st34Layer{
   bottom:var(--setka-game-sheet-bottom)!important;
   width:var(--setka-game-sheet-width)!important;
   height:min(415px,45dvh);
-  max-height:calc(var(--setka-visible-height,100dvh) - 150px)!important;
-  min-height:160px;
+  max-height:var(--game-available)!important;
+  min-height:min(160px,var(--game-available));
   display:flex!important;
   flex-direction:column!important;
   overflow:hidden!important;
@@ -55,7 +62,7 @@ body.setka-game-note-mounted #gameScreen #st34Layer.hidden{
   opacity:0!important;
   visibility:hidden!important;
   pointer-events:none!important;
-  transform:translate(-50%,calc(100% + 160px))!important;
+  transform:translate(-50%,calc(100% + var(--setka-game-sheet-bottom)))!important;
   transition:transform .28s cubic-bezier(.4,0,.8,.4),opacity .2s,visibility 0s .28s!important;
 }
 body.setka-game-note-mounted #gameScreen #st34Layer>.st-wrap{
@@ -116,8 +123,8 @@ body.setka-game-sheet-unified #gameScreen #st34KeySheet{
   bottom:var(--setka-game-sheet-bottom)!important;
   width:var(--setka-game-sheet-width)!important;
   height:min(560px,62dvh);
-  max-height:calc(var(--setka-visible-height,100dvh) - 150px)!important;
-  min-height:180px;
+  max-height:var(--game-available)!important;
+  min-height:min(180px,var(--game-available));
   display:flex!important;
   flex-direction:column!important;
   padding:0!important;
@@ -126,7 +133,7 @@ body.setka-game-sheet-unified #gameScreen #st34KeySheet{
   opacity:0!important;
   visibility:hidden!important;
   pointer-events:none!important;
-  transform:translate(-50%,calc(100% + 160px))!important;
+  transform:translate(-50%,calc(100% + var(--setka-game-sheet-bottom)))!important;
   transition:transform .28s cubic-bezier(.4,0,.8,.4),opacity .2s,visibility 0s .28s!important;
 }
 /* The SETKA card skin applies ONLY at rest, never when a native key
@@ -225,7 +232,7 @@ body.setka-game-sheet-unified #gameScreen #st34KeyBackdrop.open:not(.sk-adjustin
 }
 body.setka-game-sheet-unified #gameScreen .bottom-controls{
   z-index:1300!important;
-  bottom:calc(24px + env(safe-area-inset-bottom,0px) + var(--setka-keyboard-inset,0px))!important;
+  bottom:calc(var(--game-base) + var(--setka-keyboard-inset,0px))!important;
 }
 body.setka-game-sheet-unified #gameScreen #favoriteButton,
 body.setka-game-sheet-unified #gameScreen #libraryButton,

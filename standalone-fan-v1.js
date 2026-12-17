@@ -4,7 +4,8 @@ const dock=document.querySelector('#gameScreen .bottom-controls')
 if(!dock)return
 const style=document.createElement('style')
 style.textContent=`
-#gameScreen .bottom-controls{--u:min(1vw,1.25dvh,4.8px);height:calc(16 * var(--u));font-size:var(--u)}
+#gameScreen{--fan-unit:min(1vw,1.25dvh,4.8px)}
+#gameScreen .bottom-controls{--u:var(--fan-unit);height:calc(16 * var(--u));font-size:var(--u)}
 #gameScreen .bottom-controls>.round-control[id]{
  position:absolute!important;inset:50% auto auto 50%!important;
  translate:calc(-50% + var(--offset) * var(--u)) calc(-50% - var(--rise) * var(--u));
@@ -12,6 +13,8 @@ style.textContent=`
  min-width:0!important;min-height:0!important;--diam:11;--rise:4.1}
 #gameScreen .bottom-controls>#colorButton[id]{--offset:-39;--diam:13;--rise:10}
 #gameScreen .bottom-controls>#st34Note[id]{--offset:39;--diam:13;--rise:10}
+#gameScreen #colorDots .color-dot{transform:rotate(var(--bearing)) translateY(calc(-7.85 * var(--u)))!important;width:1.22em;height:1.22em;margin:-.61em;font-size:var(--u)}
+${Array.from({length:9},(_,i)=>'#colorDots .color-dot:nth-child('+(i+1)+'){--bearing:'+40*i+'deg}').join('')}
 #st34Eye{--offset:-25}
 #instructionsButton{--offset:25}
 #gameScreen #instructionsButton .key-icon{width:55%;height:55%}
@@ -31,11 +34,14 @@ button:focus-visible{outline:2px solid white;outline-offset:3px}
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
 #smile button{position:absolute;left:0;top:0;width:var(--dia,11em);height:var(--dia,11em);font-size:inherit;transform:translate(-50%,-50%) translate(var(--x,0em),var(--y,0em));color:#fff}
 #smile svg{width:50%;height:50%}
-#smile #hub{--dia:16em;box-shadow:inset 0 0 0 2px black,inset 0 0 0 3px #aaa;z-index:3}
+#smile #hub{--dia:16em;background:rgba(0,0,0,.44);border-color:rgba(255,255,255,.74);z-index:3}
+#smile #hub::before{content:"";position:absolute;inset:2px;border:1px solid #aaa;border-radius:50%;pointer-events:none}
 #hub svg{width:62%;height:62%;stroke-width:1}
-#smile #hub[aria-expanded=true]{box-shadow:0 0 10px #fff6,inset 0 0 0 2px black,inset 0 0 0 3px white}
+#smile #hub[aria-expanded=true]{box-shadow:0 0 10px #fff6;border-color:white}#smile #hub[aria-expanded=true]::before{border-color:white}
 #smile .branch,#smile .leaf{--x:0em;--y:0em;--s:.12;opacity:0;pointer-events:none;transform:translate(-50%,-50%) translate(var(--x),var(--y)) scale(var(--s));transition:transform .29s cubic-bezier(.22,.83,.24,1.12),opacity .2s,background .14s}
 #smile .branch{--dia:12em;z-index:2}
+#smile .branch:not(.visible){transition:transform .29s cubic-bezier(.76,-.12,.78,.17) var(--return),opacity .2s ease-in calc(.09s + var(--return)),background .14s}
+#smile .branch.visible{transition-delay:var(--launch),var(--launch),0s;transition-timing-function:cubic-bezier(.22,.83,.24,1.12),ease-out,ease}
 #smile #glyph svg{width:78%;height:78%}
 #smile .branch.visible,#smile .leaf.visible{--s:1;opacity:1;pointer-events:auto}
 #smile .branch.chosen{box-shadow:0 0 9px #fff6; border-color:white}
@@ -78,10 +84,11 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.55;strok
 #smile .clear svg{stroke-width:3;width:76%;height:76%}
 @media(prefers-reduced-motion:reduce){#smile .selection{animation:none}}
 #smile .branch.active{border-color:white;box-shadow:0 0 6px #fff5}
-#depth{perspective:32em}
-.cube{width:41%;height:41%;transform-style:preserve-3d;animation:cube 6s linear infinite}
-.cube i{position:absolute;inset:0;border:1px solid currentColor;backface-visibility:hidden}
-@keyframes cube{from{transform:rotateX(-24deg) rotateY(25deg)}to{transform:rotateX(-24deg) rotateY(385deg)}}
+#smile #motion svg,#smile #depth svg{width:64%;height:64%;stroke-width:1.18;shape-rendering:geometricPrecision}
+@media(prefers-reduced-motion:no-preference){
+ .pendulum{transform-origin:12px 17px;animation:tick .68s ease-in-out infinite alternate}
+ @keyframes tick{from{transform:rotate(-33deg)}to{transform:rotate(33deg)}}
+}
 </style><div id="smile"><button id="hub" aria-label="Настроить сквиш"></button><button id="glyph" class="branch"></button><button id="motion" class="branch"></button><button id="depth" class="branch"></button></div>`
 const {sin,cos,PI,abs}=Math,T=2*PI
 const state={glyph:-1,motion:-1,space:false,yaw:.4,pitch:.31}
@@ -130,6 +137,7 @@ function menu(level=''){
 
  const prev=opened
  opened=level
+ wakeCube()
  for(let el of leaves){
  el.style.setProperty('--lag','0ms')
  el.style.transitionDelay='0ms'
@@ -141,7 +149,8 @@ function menu(level=''){
  let main=level==='main',only=id===level,el=$(id)
  el.classList.toggle('chosen',only)
  if(id!=='depth')el.setAttribute('aria-expanded',String(only))
- el.style.transitionDelay=main?(i*30)+'ms':'0ms'
+ el.style.setProperty('--launch',main?(i*30)+'ms':'0ms')
+ el.style.setProperty('--return',!level&&prev==='main'?((2-i)*30)+'ms':'0ms')
  place(el,main?(i-1)*16:0,main?(i===1?-20:-15.8):only?-17:0,main||only)
  })
  sync()
@@ -172,7 +181,10 @@ function menu(level=''){
  }
 
 }
-$('motion').innerHTML=svg('<path class="wave" d="M-10 12Q-7 2 -4 12T2 12 8 12 14 12 20 12 26 12 32 12 38 12"/>')
+$('motion').innerHTML=svg(`
+ <path d="M3.5 21.5 9 3.5h6l5.5 18zM5 17.4h14"/>
+ <g class="pendulum"><path d="M12 17V1.5"/><rect x="10" y="5" width="4" height="2.5" rx=".5" stroke="none" fill="currentColor"/></g>
+ <circle cx="12" cy="17" r="1.35" fill="currentColor" stroke="none"/>`)
 for(const id of ['glyph','motion']){
  const group=document.createElement('div')
  group.id=id+'Selection';group.className='selection';group.hidden=true
@@ -185,7 +197,31 @@ for(const id of ['glyph','motion']){
  clear.onclick=()=>{state[id]=-1;sync();$(id).focus({preventScroll:true})}
  group.append(badge,clear);$('smile').append(group)
 }
-$('depth').innerHTML='<span class="cube">'+['Y0','Y90','Y180','Y270','X90','X-90'].map(a=>'<i style="transform:rotate'+a[0]+'('+a.slice(1)+'deg) translateZ(2.35em)"></i>').join('')+'</span>'
+// One projected SVG path, so adjacent faces share a single antialiased edge.
+$('depth').innerHTML=pathIcon('')
+const wire=$('depth').querySelector('path'),reduce=matchMedia('(prefers-reduced-motion: reduce)')
+let cubeFrame=0,cubeTime=0,lastTick
+function projectCube(t){
+ const a=.52+t*T/6000,c=cos(a),s=sin(a)
+ const point=(i,y)=>{
+  const x=i&1?1:-1,z=i&2?1:-1
+  return (12+6.15*(x*c+z*s)).toFixed(3)+' '+(12+6.15*(y*.914+(z*c-x*s)*.407)).toFixed(3)
+ }
+ const front=(s<0?1:0)|(c>0?2:0),left=front^1,right=front^2
+ const top=i=>point(i,-1),base=i=>point(i,1)
+ wire.setAttribute('d','M'+[top(front),top(left),top(front^3),top(right)].join('L')+'ZM'+[top(left),base(left),base(front),base(right),top(right)].join('L')+'M'+top(front)+'L'+base(front))
+}
+function animateCube(now){
+ cubeFrame=0
+ if(opened!=='main'||reduce.matches||document.hidden){lastTick=null;return}
+ if(lastTick!=null)cubeTime+=Math.min(now-lastTick,80)
+ lastTick=now;projectCube(cubeTime)
+ cubeFrame=requestAnimationFrame(animateCube)
+}
+function wakeCube(){if(!cubeFrame&&opened==='main')cubeFrame=requestAnimationFrame(animateCube)}
+projectCube(0)
+reduce.addEventListener('change',wakeCube)
+document.addEventListener('visibilitychange',wakeCube)
 function sync(){
  for(const id of ['glyph','motion']){
   const i=state[id],shape=id==='glyph',btn=$(id)
