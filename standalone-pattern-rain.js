@@ -111,16 +111,10 @@ function render(ctx,width,height,c,frame,preview){
     let X=x+(tailX-x)*u,Y=tip-len*u
     const t=time
     const a=Y/unit,b=X/unit,flow=Math.sin(9*a-2*t+2*b)
-    switch(m){
-     case 0:X+=unit*.09*Math.sin(10*a-1.8*t+2*b);break
-     case 1:X*=.84+.16*Math.cos(t*1.8+a*2);break
-     case 2:X+=unit*.105*Math.sin(t+5*a)*Math.cos(6*b);break
-     case 3:X+=unit*.08*flow;Y+=unit*.07*flow;break
-     case 4:{const ang=.86*Math.sin(4*a-.85*t),d=unit*.10
-       X=X*Math.cos(ang)+d*Math.sin(ang);Y+=unit*.095*Math.sin(ang+4*b);break}
-     case 5:X=X*(.86+.14*flow)+unit*.074*flow;break
-     case 6:X*=.94+.19*((flow+1)*.5)**4;Y+=unit*.055*flow;break
-     case 7:X+=unit*.13*Math.sin(6*a+t)+unit*.035*Math.cos(2*t+b)
+    if(m===0)X+=unit*.09*Math.sin(10*a-1.8*t+2*b)
+    if(m>0){
+     const e=view.flow(Y/vh+.5,Math.hypot(X,Y)*2/unit)
+     ;[X,Y]=view.applyFlow(X,Y,e,unit*.5)
     }
     if(m>=0){
      // Smaller coherent eddies curve the tail through the same stream.
@@ -129,12 +123,12 @@ function render(ctx,width,height,c,frame,preview){
     const Z=-X*sy,k=1/(1-.36*(Y*sp+Z*cp)/Math.hypot(vw,vh))
     return [X*cy*k,(Y*cp-Z*sp)*k]
    }
-   const head=sample(0),tail=sample(1)
+   const head=sample(0),tail=sample(1),weight=m===6?view.flow(tip/vh+.5,0).size:1
    const gradient=pen.createLinearGradient(...tail,...head)
    gradient.addColorStop(0,'rgba('+r+','+g+','+b+',0)')
    gradient.addColorStop(.55,'rgba('+r+','+g+','+b+','+(alpha*.42)+')')
    gradient.addColorStop(1,'rgba('+r+','+g+','+b+','+(alpha*.96)+')')
-   pen.lineWidth=1+1.5*np;pen.strokeStyle=gradient
+   pen.lineWidth=weight*(1+1.5*np);pen.strokeStyle=gradient
    pen.beginPath();pen.moveTo(...tail)
    const steps=m<0?1:Math.max(6,Math.min(30,Math.ceil(len/5)))
    let prev=tail
@@ -142,7 +136,7 @@ function render(ctx,width,height,c,frame,preview){
    pen.lineTo(...head);pen.stroke()
    if(view.custom){
     pen.beginPath();pen.strokeStyle='rgba('+r+','+g+','+b+','+alpha+')'
-    view.mark(...head,2+np*2,Math.atan2(head[1]-prev[1],head[0]-prev[0]))
+    view.mark(...head,(2+np*2)*weight,Math.atan2(head[1]-prev[1],head[0]-prev[0]))
     pen.stroke()
    }
    continue

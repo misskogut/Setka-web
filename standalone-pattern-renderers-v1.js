@@ -13,7 +13,7 @@ if(!registry)throw new Error("pattern_registry_required");
   const GRID_ID="breathing-grid";
 
   const FIRST_LEVEL_FACTOR=2,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),mod=(n,m)=>((n%m)+m)%m,rad=d=>d*Math.PI/180;
-  function circle(t,x,d){
+  function circle(t,x,d,u=d/Math.max(1,t.canvas.width)){
     if(!(d>0))return
     const v=t.setkaView
     if(!v?.custom||[1,2,5,6,7,10,12].includes(v.glyph)){
@@ -24,7 +24,7 @@ if(!registry)throw new Error("pattern_registry_required");
     for(let i=0;i<n;i++){
       const a=i*2*Math.PI/n
       const [px,py]=v.projectLocal(x+r*Math.cos(a),r*Math.sin(a))
-      v.mark(px,py,Math.min(4.6,r*.4),a+Math.PI/2)
+      v.mark(px,py,Math.min(4.6,r*.4)*(v.motion===6?v.flow(u,u).size:1),a+Math.PI/2)
     }
     pen.stroke()
   }
@@ -67,10 +67,11 @@ if(!registry)throw new Error("pattern_registry_required");
       const q=i*c.segmentStep,u=q/c.tentacleLength,h=T*j/arms
       const m=(1.08+1.55*a)*u*cos((1-u)*(1.35+2*freq)+phase)
       const v=(3*q+c.baseRadius)/300
-      const P=project(v*cos(h-m),v*sin(h-m),depth*.55*q/100*sin(phase+u*4+h*2))
-      const radius=max(.075,(c.tentacleLength-q)*c.circleSize/20)*P[3]/300
-      const angle=h-m+.65+az
-      if(view.motion>=0)[P[0],P[1]]=view.move(P[0],P[1])
+      const e=view.flow(u,.065+.86*u,phase)
+      const [x,y]=view.applyFlow(v*cos(h-m),v*sin(h-m),e)
+      const P=project(x,y,depth*(.55*q/100*sin(phase+u*4+h*2)+e.dz))
+      const radius=max(.075,(c.tentacleLength-q)*c.circleSize/20)*P[3]/300*e.size
+      const angle=h-m+.65+az+e.angle
       const len=2*radius
       rows.push([P,[P[0]+len*cos(angle),P[1]+len*sin(angle)],radius,u,j])
     }
@@ -104,16 +105,32 @@ if(!registry)throw new Error("pattern_registry_required");
  }
  pen.restore()
  }
-  function renderTentacle(t,w,h,c,f,thumb){if(!thumb&&t.setkaView?.space)return spatialArms(t.setkaView,w,h,c,f);if(t.setkaView)t.setkaView.rigid=t.setkaView.managed=true;t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("tentacle-orbit",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));if(thumb){const ext=Math.max(40,c.tentacleLength*3+c.baseRadius+c.tentacleLength*c.circleSize/20),s=Math.min(.95,(Math.min(w,h)/2-5)/ext);t.scale(s,s)}const shift=f*c.colorSpeed*.5;for(let arm=0;arm<c.numTentacles;arm++){const i=arm*360/c.numTentacles,x0=Math.sin(rad(i))*c.baseRadius,y0=Math.cos(rad(i))*c.baseRadius;for(let q=0;q<c.tentacleLength;q+=c.segmentStep){const a=Math.cos(rad(c.tentacleLength-q+f*c.movementSpeed))*q,x=Math.sin(rad(i-a))*(q*3),y=Math.cos(rad(i-a))*(q*3),d=(c.tentacleLength-q)*c.circleSize/10;t.strokeStyle=tentacleColor(c.colorModeIndex,i,q,x,y,shift,f);t.lineWidth=c.lineWeight;t.beginPath();t.arc(x0+x,y0+y,Math.max(.075,d/2),0,Math.PI*2);t.stroke()}}t.restore()}
+  function renderTentacle(t,w,h,c,f,thumb){if(!thumb&&t.setkaView?.space)return spatialArms(t.setkaView,w,h,c,f);const view=t.setkaView
+    if(view)view.rigid=view.managed=view.localFlow=true
+    t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("tentacle-orbit",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));if(thumb){const ext=Math.max(40,c.tentacleLength*3+c.baseRadius+c.tentacleLength*c.circleSize/20),s=Math.min(.95,(Math.min(w,h)/2-5)/ext);t.scale(s,s)}const shift=f*c.colorSpeed*.5;for(let arm=0;arm<c.numTentacles;arm++){const i=arm*360/c.numTentacles,x0=Math.sin(rad(i))*c.baseRadius,y0=Math.cos(rad(i))*c.baseRadius;for(let q=0;q<c.tentacleLength;q+=c.segmentStep){const a=Math.cos(rad(c.tentacleLength-q+f*c.movementSpeed))*q,x=Math.sin(rad(i-a))*(q*3),y=Math.cos(rad(i-a))*(q*3),d=(c.tentacleLength-q)*c.circleSize/10;t.strokeStyle=tentacleColor(c.colorModeIndex,i,q,x,y,shift,f);t.lineWidth=c.lineWeight;t.beginPath();if(view&&view.motion>=0){
+      const u=q/c.tentacleLength,e=view.flow(u,.065+.86*u,f/60*.88*c.movementSpeed)
+      const [X,Y]=view.applyFlow(x0+x,y0+y,e,3*c.tentacleLength)
+      t.arc(X,Y,Math.max(.075,d/2)*e.size,0,Math.PI*2)
+    }else t.arc(x0+x,y0+y,Math.max(.075,d/2),0,Math.PI*2);t.stroke()}}t.restore()}
   function tentacleColor(m,i,q,x,y,s,f){switch(m){case 0:return"#fff";case 1:return`hsl(${mod(i+q*2+s,360)} 100% 50%)`;case 2:return`hsl(${mod(f+q*2,360)} 100% 50%)`;case 3:return"hsl(200 100% 50%)";case 4:return"hsl(330 100% 50%)";case 5:return`hsl(${mod(Math.atan2(y,x)*180/Math.PI+180+s,360)} 100% 50%)`;case 6:return`hsl(${mod(i+s,360)} 100% 50%)`;case 7:return`hsl(${mod(q*5+s,360)} 100% 50%)`;case 8:return`hsl(${mod(x+y+s,360)} 100% 50%)`;default:return"#fff"}}
   const dx1=(z,v)=>Math.sin(z/10)*100+Math.cos(z/v)*100,dy1=(z,v)=>Math.cos(z/10)*100+Math.sin(z/v)*100,dx2=(z,v)=>Math.sin(z/10)*10+Math.cos(z/v)*100,dy2=(z,v)=>Math.cos(z/10)*10+Math.sin(z/v)*100;
   function renderDandelion(t,w,h,c,f,thumb){t.save();t.fillStyle=thumb||c.backgroundAlpha>=254?"#000":`rgba(0,0,0,${clamp(c.backgroundAlpha/255,0,1)})`; t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("dandelion",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));if(thumb){const ext=Math.max(220,220*c.zoom),s=Math.min(.95,(Math.min(w,h)/2-6)/ext);t.scale(s,s)}t.scale(c.zoom,c.zoom);t.rotate(Math.sin(f*c.angleSpeed));const project=projection(t),tv=f*c.tSpeed,shift=f*.5;for(let i=1;i<c.numShapes;i++){const z=tv+i;let x1=dx1(z,c.v1),y1=dy1(z,c.v1),x2=dx2(z,c.v1),y2=dy2(z,c.v1);
+const v=t.setkaView
+let factor=1,offsetZ=0
+if(v&&v.motion>=0){
+ v.localFlow=true
+ const unit=100/.47
+ const e=v.flow(i/c.numShapes,Math.hypot(x1,y1)/unit)
+ ;[x1,y1]=v.applyFlow(x1,y1,e,unit)
+ ;[x2,y2]=v.applyFlow(x2,y2,e,unit)
+ factor=e.size;offsetZ=e.dz*unit
+}
 if(project){
  const depth=2*Math.sin((z/c.v1+z/10-Math.PI/2)/2);
- [x1,y1]=project(x1,y1,100*depth);
+ [x1,y1]=project(x1,y1,100*depth+offsetZ);
  [x2,y2]=project(x2,y2,Math.sqrt(1000)*depth);
 }
-const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i*.8+shift,360);t.strokeStyle=[1,3,4].includes(c.colorModeIndex)?`hsl(${coord} 100% 50%)`:[5,6,8].includes(c.colorModeIndex)?`hsl(${idx} 100% 50%)`:"#fff";t.lineWidth=c.lineWeight;t.beginPath();t.moveTo(x1,y1);t.lineTo(x2,y2);t.stroke();t.fillStyle=[1,2].includes(c.colorModeIndex)?`hsl(${coord} 100% 50%)`:[5,7].includes(c.colorModeIndex)?`hsl(${idx} 100% 50%)`:[4,8].includes(c.colorModeIndex)?"#000":"#fff";const r=Math.max(.25,c.pointSize/2);t.beginPath();t.arc(x1,y1,r,0,Math.PI*2);t.fill();t.beginPath();t.arc(x2,y2,r,0,Math.PI*2);t.fill()}t.restore()}
+const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i*.8+shift,360);t.strokeStyle=[1,3,4].includes(c.colorModeIndex)?`hsl(${coord} 100% 50%)`:[5,6,8].includes(c.colorModeIndex)?`hsl(${idx} 100% 50%)`:"#fff";t.lineWidth=c.lineWeight;t.beginPath();t.moveTo(x1,y1);t.lineTo(x2,y2);t.stroke();t.fillStyle=[1,2].includes(c.colorModeIndex)?`hsl(${coord} 100% 50%)`:[5,7].includes(c.colorModeIndex)?`hsl(${idx} 100% 50%)`:[4,8].includes(c.colorModeIndex)?"#000":"#fff";const r=Math.max(.25,c.pointSize/2)*factor;t.beginPath();t.arc(x1,y1,r,0,Math.PI*2);t.fill();t.beginPath();t.arc(x2,y2,r,0,Math.PI*2);t.fill()}t.restore()}
   function renderFish(t,w,h,c,f,thumb){t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("fish-wave",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));if(thumb){const md=c.baseRadius+Math.max(0,c.numLayers-1)*c.ringSpacing,ext=md/2+c.waveAmplitude+c.glitchOffset*2+4,s=Math.min(1,(Math.min(w,h)/2-5)/Math.max(1,ext));t.scale(s,s)}const tt=f*c.waveSpeed,a=c.ringAlpha/255;t.lineWidth=c.strokeW;for(let i=0;i<c.numLayers;i++){const side=Math.sin(tt-i*.2)*c.waveAmplitude,d=c.baseRadius+i*c.ringSpacing;if(c.glitchEnabled&&c.colorModeIndex!==0){t.strokeStyle=`rgba(255,0,0,${a})`;circle(t,side,d);t.strokeStyle=`rgba(0,255,0,${a})`;circle(t,c.glitchOffset+side,d);t.strokeStyle=`rgba(0,100,255,${a})`;circle(t,c.glitchOffset*2+side,d)}t.strokeStyle=c.colorModeIndex===1?`rgba(255,255,255,${a})`:c.colorModeIndex===2?`hsla(${mod(tt*100+i*5,360)},100%,50%,${a})`:`rgba(255,255,255,${a})`;circle(t,side,d)}t.restore()}
   function branchBreath(t,len,d,c,f){if(!d)return;t.strokeStyle=c.colorModeIndex===1?"rgb(170,190,255)":c.colorModeIndex===2?`hsl(${mod(f*c.hueRate*100+len*.4,360)} 80% 55%)`:"#fff";t.lineWidth=c.strokeW;t.beginPath();t.moveTo(0,0);t.lineTo(len,0);t.stroke();t.save();t.translate(len,0);t.save();t.rotate(Math.PI/6);branchBreath(t,len*.6,d-1,c,f);t.restore();t.save();t.rotate(-Math.PI/6);branchBreath(t,len*.6,d-1,c,f);t.restore();t.restore()}
   function renderBreath(t,w,h,c,f,thumb){t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("breathing-fractal",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));const sm=1+Math.sin(f*c.pulseSpd)*c.pulseAmp;if(thumb){const ext=Math.max(50,c.baseLen*(1+Math.abs(c.pulseAmp))*2.5),s=Math.min(.96,(Math.min(w,h)/2-5)/ext);t.scale(s,s)}for(let i=0;i<c.branches;i++){t.save();t.rotate(Math.PI*2/c.branches*i);branchBreath(t,c.baseLen*sm,c.layers,c,f);t.restore()}t.restore()}
@@ -154,10 +171,11 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
     const cy=cos(yaw),sy=sin(yaw),cp=cos(tilt),sp=sin(tilt)
     const L=c.baseLen*c.zoom,g=Math.max(.055,growthAt(f,c.pulseSpeed)),sum=totalWeight(c)
     const off=window.SetkaAudioReactiveV1?.offsets?.(GROWTH_ID,w,h)
-    function project(x,y,z){
+    function project(x,y,z,u){
+      if(v.motion>=0){const e=v.flow(u,Math.hypot(x,y)/2.5);[x,y]=v.applyFlow(x,y,e,2.5);z+=e.dz}
       const Z=z*cy-x*sy,Y=y*cp-Z*sp,D=y*sp+Z*cp
       const X=x*cy+z*sy,k=L/(1-D*.085)
-      return v.motion<0?[X*k,Y*k]:v.move(X*k,Y*k)
+      return [X*k,Y*k]
     }
     v.managed=v.native=true
     pen.save();pen.fillStyle='#000';pen.fillRect(0,0,w,h);pen.translate(w/2+(off?.x||0),h/2+(off?.y||0))
@@ -166,6 +184,8 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
       const p=clamp((g*sum-levelStart(d+1,c))/levelWeight(d+1,c),0,1)
       if(!p)break
       const length=L*.6**d*p
+      const u=(d+p)/c.maxDepth,weight=v.motion===6?v.flow(u,u).size:1
+      pen.lineWidth=c.strokeW*c.zoom*weight
       const color=c.colorModeIndex===1?'rgb(170,190,255)':c.colorModeIndex===2?'hsl('+mod(f*c.hueRate*100+length*.4/c.zoom,360)+' 80% 55%)':'#fff'
       pen.strokeStyle=color
       // Keep fine twigs thin when several thousand leaf symbols coincide.
@@ -176,11 +196,11 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
         pen.beginPath()
         let count=0
         for(let i=0;i<nodes.length;i+=pass?stride:1){
-          const [x,y,z,dx,dy,dz]=nodes[i],A=project(x,y,z),B=project(x+p*dx,y+p*dy,z+p*dz)
+          const [x,y,z,dx,dy,dz]=nodes[i],A=project(x,y,z,d/c.maxDepth),B=project(x+p*dx,y+p*dy,z+p*dz,u)
           if(!pass){pen.moveTo(...A);pen.lineTo(...B)}
           else{
             const angle=Math.atan2(B[1]-A[1],B[0]-A[0])
-            const r=clamp(length*.23,1.2,9)
+            const r=clamp(length*.23,1.2,9)*weight
             const back=[3,4,8,9,11,13,14].includes(v.glyph)?2*r:0
             v.mark(B[0]-back*cos(angle),B[1]-back*sin(angle),r,angle)
           }
@@ -193,7 +213,7 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
     pen.restore()
   }
 
-  function renderRgb(t,w,h,c,f,thumb){if(t.setkaView)t.setkaView.managed=true;t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("rgb-glitch-rings",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));const tt=f*c.waveSpeed;if(thumb){const maxD=c.numRings*c.baseSpacing+Math.abs(c.waveAmplitude),ext=maxD/2+c.glitchOffset+4,s=Math.min(1,(Math.min(w,h)/2-5)/Math.max(1,ext));t.scale(s,s)}const a=c.ringAlpha/255;for(let i=1;i<=c.numRings;i++){const phase=c.invertDirection?-i:i,off=Math.sin(tt+phase*.3)*c.waveAmplitude,d=i*c.baseSpacing+off;if(c.glitchEnabled&&c.colorModeIndex!==0){t.lineWidth=c.strokeW;t.strokeStyle=`rgba(255,0,0,${a})`;circle(t,-c.glitchOffset,d);t.strokeStyle=`rgba(0,255,0,${a})`;circle(t,0,d);t.strokeStyle=`rgba(0,100,255,${a})`;circle(t,c.glitchOffset,d)}if(c.colorModeIndex===0){t.lineWidth=c.strokeW;t.strokeStyle=`rgba(255,255,255,${a})`;circle(t,0,d)}else if(c.colorModeIndex===1){t.lineWidth=.6;t.strokeStyle=`rgba(255,100,180,${a})`;circle(t,0,d)}else if(c.colorModeIndex===2){t.lineWidth=.6;t.strokeStyle=`hsla(${mod(tt*100+i*5,360)},100%,50%,${a})`;circle(t,0,d)}}t.restore()}
+  function renderRgb(t,w,h,c,f,thumb){if(t.setkaView)t.setkaView.managed=true;t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("rgb-glitch-rings",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));const tt=f*c.waveSpeed;if(thumb){const maxD=c.numRings*c.baseSpacing+Math.abs(c.waveAmplitude),ext=maxD/2+c.glitchOffset+4,s=Math.min(1,(Math.min(w,h)/2-5)/Math.max(1,ext));t.scale(s,s)}const a=c.ringAlpha/255;for(let i=1;i<=c.numRings;i++){const phase=c.invertDirection?-i:i,off=Math.sin(tt+phase*.3)*c.waveAmplitude,d=i*c.baseSpacing+off;if(c.glitchEnabled&&c.colorModeIndex!==0){t.lineWidth=c.strokeW;t.strokeStyle=`rgba(255,0,0,${a})`;circle(t,-c.glitchOffset,d,i/c.numRings);t.strokeStyle=`rgba(0,255,0,${a})`;circle(t,0,d,i/c.numRings);t.strokeStyle=`rgba(0,100,255,${a})`;circle(t,c.glitchOffset,d,i/c.numRings)}if(c.colorModeIndex===0){t.lineWidth=c.strokeW;t.strokeStyle=`rgba(255,255,255,${a})`;circle(t,0,d,i/c.numRings)}else if(c.colorModeIndex===1){t.lineWidth=.6;t.strokeStyle=`rgba(255,100,180,${a})`;circle(t,0,d,i/c.numRings)}else if(c.colorModeIndex===2){t.lineWidth=.6;t.strokeStyle=`hsla(${mod(tt*100+i*5,360)},100%,50%,${a})`;circle(t,0,d,i/c.numRings)}}t.restore()}
 
   function dnaPoint(t,x,y,size,color){t.fillStyle=color;t.beginPath();t.arc(x,y,Math.max(.5,size/2),0,Math.PI*2);t.fill()}
   function drawDnaSpiral(t,xOffset,angleShift,c,phase,pointLimit=c.numPoints){
@@ -226,9 +246,9 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
         const v=t.setkaView,pen=v.ctx
         // Both eyes share the same helix, motion phase and sample index.
         for(let j=0;j<2;j++){
-          const [x,Y,z]=v.helix[2*i+j]
+          const [x,Y,z,weight]=v.helix[2*i+j]
           const px=x*Math.cos(angleShift)-z*Math.sin(angleShift)
-          const k=v.space?1+.19*clamp(z/c.amplitude,-1,1):1
+          const k=weight*(v.space?1+.19*clamp(z/c.amplitude,-1,1):1)
           if(v.custom){
             const r=Math.max(3.4,c.pointSize*1.38)*k
             pen.strokeStyle=j?right:left;pen.lineWidth=Math.max(1.05,c.pointSize*.41)
@@ -256,19 +276,14 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
       for(let i=0;i<c.numPoints;i++)for(let j=0;j<2;j++){
         const u=i-c.numPoints/2,tau=f/60,ph=i*c.angleStep+f*c.timeSpeed+j*Math.PI
         let a=ph,r=c.amplitude,y=u*c.spacing,x0=0
-        const wave=Math.sin(2*tau-u*.25)
-        switch(v.motion){
-          case 0:x0=.17*r*wave;break
-          case 1:r*=.84+.16*Math.cos(1.8*tau);break
-          case 2:a+=.48*wave*(j?-1:1);break
-          case 3:y+=.7*c.spacing*wave;break
-          case 4:a+=.92*Math.sin(.8*tau+u*.12);break
-          case 5:r*=.83+.17*wave;a+=.32*wave;break
-          case 6:r*=.85+.32*((wave+1)*.5)**4;break
-          case 7:x0=.14*r*Math.sin(tau+u*.14);a+=.24*Math.cos(tau*2)
-        }
+        // Common phase for the two eyes. Turn around the helix axis.
+        const e=v.flow(i/c.numPoints,Math.abs(u)*2/c.numPoints)
+        a+=e.angle;r*=e.k
+        if(v.motion===0)x0=.17*r*Math.sin(2*tau-u*.25)
+        if(v.motion===7)x0=.13*r*Math.sin(y*6/r+e.clock)
+        y+=e.dy*c.amplitude
         const x=x0+r*Math.cos(a),z=r*Math.sin(a),Z=z*cy-x*sy
-        v.helix.push([x*cy+z*sy,y*cp-Z*sp,Z])
+        v.helix.push([x*cy+z*sy,y*cp-Z*sp,Z,e.size])
       }
     }
     t.scale(scale,scale);

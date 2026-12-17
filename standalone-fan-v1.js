@@ -280,31 +280,50 @@ function frameContext(ctx,w,h,f){
   back=local.inverse()
  }
  refresh()
- // Release 127 field. A renderer can move a centre and draw a rigid mark there.
- function move(X,Y,r=Math.hypot(X,Y)/rad){
-  if(motion>=0){
-   const wave=sin(t*2-r*8)
-   let a=0,k=1
+ // GENESIS 07 emit(): u is the position along a strand. Keep it
+ // independent of the distance to the camera and the on-screen radius.
+ const phase=.88*t,seed=342*T/997
+ function flow(u,r,clock=phase){
+   let angle=0,k=1,size=1,dy=0,dz=0
    switch(motion){
-    case 0:Y+=rad*.08*sin(t*2+X*5/rad);break
-    case 1:k=.83+.17*cos(t*1.8+r*3);break
-    case 2:a=.52*sin(t+Y*3/rad)*cos(X*4/rad);break
-    case 3:Y+=rad*.15*sin(t*2-X*3/rad-Y*3/rad);break
-    case 4:a=.96*sin(t*.8+r*4);break
-    case 5:k=.83+.17*wave;a=.32*wave;break
-    case 6:k=.91+.22*((wave+1)*.5)**4;break
-    case 7:X+=rad*.13*sin(Y*6/rad+t);a=.24*cos(t*2)
+    case 1:k=.82+.18*cos(clock*2+r*3);break
+    case 2:angle=.65*sin(clock+u*T)*cos(u*PI*6);break
+    case 3:case 5:case 6:{
+     const wave=sin(clock*2-u*T*2+seed)
+     if(motion===3){dy=.16*wave;dz=.25*wave}
+     if(motion===5){k=.83+.17*wave;angle=.32*wave}
+     if(motion===6){const pulse=((wave+1)*.5)**4;size=.48+1.35*pulse;k=.91+.18*pulse}
+     break
+    }
+    case 4:angle=.96*sin(clock*.8+r*4);break
+    case 7:angle=.24*cos(clock*2);break
    }
-   const c=k*cos(a),s=k*sin(a),xx=X*c-Y*s;Y=X*s+Y*c;X=xx
-  }
-  return [X,Y]
+   return {angle,k,size,dy,dz,clock,c:k*cos(angle),s:k*sin(angle)}
  }
- Object.assign(view,{move,mark,projectLocal:point})
+ function applyFlow(x,y,e,unit=1){
+   if(motion===0)y+=unit*.08*sin(t*2+x*5/unit)
+   if(motion===7)x+=unit*.13*sin(y*6/unit+e.clock)
+   y+=unit*e.dy
+   return [x*e.c-y*e.s,x*e.s+y*e.c]
+ }
+ function move(x,y,r=Math.hypot(x,y)/rad,u=r){
+   return applyFlow(x,y,flow(u,r),rad)
+ }
+ function pair(x,y,z,X,Y,Z,u,clock=phase){
+   const e=flow(u,Math.hypot(x,y),clock)
+   return [[...applyFlow(x,y,e),z+e.dz],[...applyFlow(X,Y,e),Z],e.size]
+ }
+ Object.assign(view,{move,mark,flow,applyFlow,pair,phase,projectLocal:point})
+ let pulseSize=1
  function point(x,y){
-  if((!space||view.native)&&motion<0)return [x,y]
+  if(view.localFlow||((!space||view.native)&&motion<0))return [x,y]
   let X=local.a*x+local.c*y+local.e-w/2,Y=local.b*x+local.d*y+local.f-h/2
   const r=Math.sqrt(X*X+Y*Y)/rad
-  if(motion>=0)[X,Y]=move(X,Y,r)
+  if(motion>=0){
+   const e=flow(r,r)
+   pulseSize=e.size
+   ;[X,Y]=applyFlow(X,Y,e,rad)
+  }
   if(space&&!view.native){
    // A continuous corrugated surface for planar renderers, evaluated at
    // each vertex, including transformed branches and individual particles.
@@ -318,6 +337,7 @@ function frameContext(ctx,w,h,f){
  function mark(x,y,r,a=0,len=r*2){
   const n=marks++,k=glyph===15?n%4:glyph
   if(!view.managed&&n>=3600&&n%4)return
+  if(!view.localFlow&&!view.managed&&motion===6){r*=pulseSize;len*=pulseSize}
   r=Math.max(.85,r)
   const dx=len*cos(a),dy=len*sin(a),X=x+dx,Y=y+dy
   function dot(x,y,d){ctx.moveTo(x+d,y);ctx.arc(x,y,d,0,T)}
@@ -356,6 +376,7 @@ function frameContext(ctx,w,h,f){
  }
  function particle(x,y,a,b){
   const p=point(x+a/2,y+b/2)
+  if(!custom&&motion===6&&!view.localFlow){a*=pulseSize;b*=pulseSize}
   if(!custom)return ctx.fillRect(p[0]-a/2,p[1]-b/2,a,b)
   const before=ctx.strokeStyle
   ctx.strokeStyle=ctx.fillStyle;ctx.beginPath();mark(...p,Math.max(1.9,Math.min(28,(abs(a)+abs(b))/4)),t);ctx.stroke();ctx.strokeStyle=before
@@ -369,7 +390,7 @@ function frameContext(ctx,w,h,f){
   arc(x,y,r,...args){
    const p=point(x,y)
    // Concentric families have no moving centre. Transform their circumference.
-   if(!view.rigid&&r>9&&(motion>=0||space&&!view.native)){
+   if(!view.localFlow&&!view.rigid&&r>9&&(motion>=0||space&&!view.native)){
     if(custom){
      const edge=point(x+r,y)
      const radius=Math.hypot(edge[0]-p[0],edge[1]-p[1])
@@ -381,7 +402,7 @@ function frameContext(ctx,w,h,f){
       if(i)ctx.lineTo(...v);else ctx.moveTo(...v)
      }
     }
-   }else if(custom)mark(...p,r,args[0]||t);else ctx.arc(...p,r,...args)
+   }else if(custom)mark(...p,r,args[0]||t);else ctx.arc(...p,view.localFlow?r:r*pulseSize,...args)
   },
   strokeRect(x,y,a,b){
    if(custom){
@@ -397,11 +418,11 @@ function frameContext(ctx,w,h,f){
    const color=ctx.strokeStyle
    ctx.strokeStyle=ctx.fillStyle;ctx.stroke();ctx.strokeStyle=color
   },
-  ellipse(x,y,a,b,...args){const p=point(x,y);if(custom)mark(...p,(a+b)/2,args[0]);else ctx.ellipse(...p,a,b,...args)},
+  ellipse(x,y,a,b,...args){const p=point(x,y);if(custom)mark(...p,(a+b)/2,args[0]);else ctx.ellipse(...p,a*pulseSize,b*pulseSize,...args)},
   quadraticCurveTo(x,y,X,Y){if(custom)segment(point(X,Y));else ctx.quadraticCurveTo(...point(x,y),...point(X,Y))},
   bezierCurveTo(x,y,a,b,X,Y){if(custom)segment(point(X,Y));else ctx.bezierCurveTo(...point(x,y),...point(a,b),...point(X,Y))},
   fillRect(x,y,a,b){if(abs(a)>=w*.97&&abs(b)>=h*.97)return ctx.fillRect(x,y,a,b);particle(x,y,a,b)},
-  drawImage(img,x,y,a,b){if(custom)return particle(x,y,a,b);const p=point(x+a/2,y+b/2);ctx.drawImage(img,p[0]-a/2,p[1]-b/2,a,b)}
+  drawImage(img,x,y,a,b){if(custom)return particle(x,y,a,b);const p=point(x+a/2,y+b/2);a*=pulseSize;b*=pulseSize;ctx.drawImage(img,p[0]-a/2,p[1]-b/2,a,b)}
  }
  for(const key of ['scale','translate','rotate','restore','setTransform','resetTransform','transform']){
   hooks[key]=(...args)=>{ctx[key](...args);refresh()}

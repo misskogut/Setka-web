@@ -72,7 +72,13 @@ async function testGameplayFan(){
   for(const op of Object.keys(counts))ctx[op]=function(...args){
    counts[op].push(args);return CanvasRenderingContext2D.prototype[op].apply(this,args)
   }
-  try{R.render(F.context(ctx,300,460,137),300,460,c,137,false,id)}
+  try{
+   const target=F.context(ctx,300,460,137),view=target.setkaView
+   // Compare physical radii looking down the twist axis. With a tilted
+   // camera the same turn changes depth, perspective and painter order.
+   if(id==='tentacle-orbit'&&view?.space)Object.assign(view,{spinTime:0,startTime:0,yaw:.4-.51,pitch:.31-.52})
+   R.render(target,300,460,c,137,false,id)
+  }
   finally{for(const op of Object.keys(counts))delete ctx[op]}
   return counts
  }
@@ -85,6 +91,8 @@ async function testGameplayFan(){
   choose('motion',4)
   const after=probe('tentacle-orbit',recipe).arc
   if(after.length!==before.length||after.some((a,i)=>Math.abs(a[2]-before[i][2])>.00001))throw Error('motion distorted circles')
+  if(!after.some(([x,y],i)=>Math.hypot(x-before[i][0],y-before[i][1])>2))throw Error('twist missing')
+  if(after.some(a=>a[3]!==0||Math.abs(a[4]-2*Math.PI)>.00001))throw Error('incomplete circle')
   const flow=probe('rain',{density:50})
   if(flow.lineTo.length<300)throw Error('flow is straight')
   choose('motion',4)
@@ -103,5 +111,35 @@ async function testGameplayFan(){
  const tree=probe('breathing-fractal-growth',{branches:9,maxDepth:1})
  if(tree.lineTo.length!==9||tree.moveTo.some(([x,y])=>Math.hypot(x,y)>.001))throw Error('radial origins')
  cube()
+ // Fixed sample positions and times from GENESIS 07. Test motion, not just a changed bitmap.
+ const close=(a,b)=>{if(!(Math.abs(a-b)<1e-7))throw Error('motion '+a+' vs '+b)}
+ for(const motion of [1,2,3,4,5,6,7]){
+  choose('motion',motion)
+  for(const frame of [0,45,137,201,380]){
+   const v=F.context(ctx,300,460,frame).setkaView,t=frame*.88/60,T=2*Math.PI
+   for(const u of [.02,.19,.43,.68,.82]){
+    const r=.065+.86*u,wave=Math.sin(t*2-u*T*2+342*T/997)
+    const fx=v.flow(u,r)
+    if(motion===1)close(fx.k,.82+.18*Math.cos(t*2+r*3))
+    if(motion===2)close(fx.angle,.65*Math.sin(t+u*T)*Math.cos(u*Math.PI*6))
+    if(motion===3){close(fx.dy,.16*wave);close(fx.dz,.25*wave)}
+    if(motion===4)close(fx.angle,.96*Math.sin(t*.8+r*4))
+    if(motion===5){close(fx.k,.83+.17*wave);close(fx.angle,.32*wave)}
+    if(motion===6){
+     const pulse=((wave+1)*.5)**4
+     close(fx.k,.91+.18*pulse);close(fx.size,.48+1.35*pulse)
+    }
+    if(motion===7)close(fx.angle,.24*Math.cos(t*2))
+   }
+  }
+  if(motion===6){
+   const arcs=probe('tentacle-orbit',{...recipe,movementSpeed:1}).arc
+   for(const i of [0,4,12,18,27]){
+    const u=i*4/113,w=Math.sin(137*.88/30-u*Math.PI*4+342*Math.PI*2/997)
+    close(arcs[i][2],(113-i*4)*5/20*(.48+1.35*((w+1)*.5)**4))
+   }
+  }
+  choose('motion',motion)
+ }
  return {count:patterns.length,issues}
 }

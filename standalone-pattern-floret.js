@@ -138,7 +138,7 @@ registry.bindInteraction(id,(c,e)=>{
 });
 function render(ctx,w,h,c,f){
  const view=ctx.setkaView,space=!!view?.space;
- if(view)view.native=true;
+ if(view){view.native=true;view.localFlow=view.motion>=0}
  const phase=f*c.speed*.88/60,spin=f*c.speed*.256/60;
  const size=Math.min(w,h)*c.zoom*(space?.43:.49);
  const yaw=space?view.yaw+spin*.55:0,tilt=space?view.pitch+.18*sin(spin):0;
@@ -158,8 +158,9 @@ function render(ctx,w,h,c,f){
   const y=1-2*(i-.5)/c.count,belt=sqrt(1-y*y);
   const a=i*PI*(3-sqrt(5))+.21*phase+.18*sin(phase+4*y)*(.5+c.frequency);
   const core=.24+.14*sin(i/c.frequency+phase*.84),lag=.4232*(.74+.26*sin(phase+y*6));
-  rows.push([project(.955*belt*cos(a),.955*y,.955*belt*sin(a)),
-   project(core*belt*cos(a-lag),core*y,core*belt*sin(a-lag)),i]);
+  const A=[.955*belt*cos(a),.955*y,.955*belt*sin(a)],B=[core*belt*cos(a-lag),core*y,core*belt*sin(a-lag)]
+  const [P,Q,weight]=view?.localFlow?view.pair(...A,...B,i/c.count,phase):[A,B,1]
+  rows.push([project(...P),project(...Q),i,weight])
 
  }
  if(space)rows.sort((a,b)=>a[0][2]-b[0][2]);
@@ -170,7 +171,7 @@ function render(ctx,w,h,c,f){
   ctx.beginPath();
 
   ctx.globalAlpha=space?Math.min(.96,.96*(.54+.52*z)):.82;
-  if(space)ctx.lineWidth*=.75;
+  ctx.lineWidth*=r*(space?.75:1);
   ctx.moveTo(x,y);ctx.lineTo(X,Y);
   if(!view?.custom){
    for(let j=-1;j<=1;j++){const b=a+PI+.84*j;ctx.moveTo(x,y);ctx.lineTo(x+.0369*k*cos(b),y+.0369*k*sin(b))}

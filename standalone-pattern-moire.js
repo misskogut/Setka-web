@@ -138,7 +138,7 @@ registry.bindInteraction(id,(c,e)=>{
 });
 function render(ctx,w,h,c,f){
  const view=ctx.setkaView,space=!!view?.space;
- if(view)view.native=true;
+ if(view){view.native=true;view.localFlow=view.motion>=0}
  const phase=f*c.speed*.88/60,spin=f*c.speed*.256/60;
  const size=Math.min(w,h)*c.zoom*(space?.43:.49);
  const yaw=space?view.yaw+spin*.55:0,tilt=space?view.pitch+.18*sin(spin):0;
@@ -156,8 +156,9 @@ function render(ctx,w,h,c,f){
 
   const a=(i-1)*T/c.count,j=i%2?-1:1,l=a*c.waves+phase,b=sin(l);
   const r=.47+.27*sin(l*2+(342*T/997+phase*.38)*j);
-  rows.push([project(r*cos(a+j*.13),r*sin(a+j*.13),.38*b),
-   project(.84*cos(a+j*.31),.84*sin(a+j*.31),.5*cos(l)),i,.06+.035*b]);
+  const A=[r*cos(a+j*.13),r*sin(a+j*.13),.38*b],B=[.84*cos(a+j*.31),.84*sin(a+j*.31),.5*cos(l)]
+  const [P,Q,weight]=view?.localFlow?view.pair(...A,...B,(i-1)/c.count,phase):[A,B,1]
+  rows.push([project(...P),project(...Q),i,(.06+.035*b)*weight])
 
  }
  if(space)rows.sort((a,b)=>a[0][2]-b[0][2]);
