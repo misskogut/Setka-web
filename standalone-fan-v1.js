@@ -4,7 +4,7 @@ const dock=document.querySelector('#gameScreen .bottom-controls')
 if(!dock)return
 const style=document.createElement('style')
 style.textContent=`
-#gameScreen .bottom-controls{--u:min(1vw,1.25dvh,4.8px);height:calc(16 * var(--u));font-size:var(--u)}
+#gameScreen .bottom-controls{--u:min(1vw,calc((100dvh - 32px - env(safe-area-inset-bottom,0px)) / 88),4.8px);height:calc(16 * var(--u));font-size:var(--u)}
 #gameScreen .bottom-controls>.round-control[id]{
  position:absolute!important;inset:50% auto auto 50%!important;
  translate:calc(-50% + var(--offset) * var(--u)) calc(-50% - var(--rise) * var(--u));
@@ -68,7 +68,22 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.55;strok
 
 #smile .leaf svg{width:56%;height:56%;overflow:hidden}
 #smile .branch:not(.visible) *,#smile .leaf:not(.visible) *{animation-play-state:paused}
-#smile #glyph.active svg{width:56%;height:56%}
+
+#smile #motion svg{width:62%;height:62%}
+#smile .badge{--dia:6.4em;z-index:5;background:#fff;color:#000;border:1px solid #000;box-shadow:0 0 0 1px #fff9}
+#smile .badge[hidden]{display:none}
+#smile .badge svg{width:72%;height:72%;overflow:hidden}
+#smile .badge::before{content:"";position:absolute;inset:-2em -3em -0.7em -1.8em;border-radius:50%}
+#smile .badge .clear{display:grid;place-items:center;position:absolute;top:-1.25em;right:-2.3em;width:3.65em;height:3.65em;border:1px solid #ddd;border-radius:50%;background:#060606;color:white}
+#smile .badge .clear svg{stroke-width:3;width:76%;height:76%}
+#smile .leaf{box-shadow:0 0 0 .45em #000,0 0 3em 1em #000c}
+#smile .leaf[aria-pressed=true]{box-shadow:0 0 0 1px #000,0 0 0 2px #fffc,0 0 3em #fff8}
+#smile .leaf.visible{transition-delay:var(--lag),var(--lag),0ms}
+.meter{transform-origin:12px 12px;animation:meter .76s ease-in-out infinite alternate}
+@keyframes meter{from{transform:scaleY(.22)}to{transform:scaleY(1)}}
+.echo{transform-origin:12px 12px;animation:echo 2s ease-out infinite}
+@keyframes echo{0%{transform:scale(.22);opacity:1}85%,100%{transform:scale(1);opacity:0}}
+
 #smile .branch.active{border-color:white;box-shadow:0 0 6px #fff5}
 #depth{perspective:32em}
 .cube{width:41%;height:41%;transform-style:preserve-3d;animation:cube 6s linear infinite}
@@ -78,7 +93,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.55;strok
 const {sin,cos,PI,abs}=Math,T=2*PI
 const state={glyph:-1,motion:-1,space:false,yaw:.4,pitch:.31}
 const glyphs=['Точки','Окружности','Треугольники','Линии','Кисточки','Квадраты','Ромбы','Дуги','Лепестки','Пружины','Звёзды','Перья','Кольца с ядром','Ломаные','Пунктир','Сплетение']
-const flows=['Волна','Дыхание','Встречный ход','Каскад','Закручивание','Прилив','Бегущий импульс','Колебания']
+const flows=['Волна','Дыхание','Встречный ход','Каскад','Закручивание','Прилив','Бегущий импульс','Колебания','Эхо']
 
 const svg=html=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+html+'</svg>'
 const pathIcon=d=>svg('<path d="'+d+'"/>')
@@ -105,6 +120,7 @@ const moveIcons=[
  [6,12,18].map((y,i)=>'<path class="tide" style="animation-delay:-'+(i*.33)+'s" d="M4 '+y+'q4-4 8 0t8 0"/>').join(''),
  '<path opacity=".32" d="M1 13H7L10 5 14 20 17 13H23"/><path class="pulse" d="M1 13H7L10 5 14 20 17 13H23"/>',
  '<g class="swing"><path d="M12 4V17"/><circle cx="12" cy="18" r="3" fill="currentColor"/></g><path d="M8 3H16"/>'
+ ,'<circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="6" opacity=".52"/><circle cx="12" cy="12" r="10" opacity=".5"/><circle class="echo" cx="12" cy="12" r="10"/><circle class="echo" style="animation-delay:-.67s" cx="12" cy="12" r="10"/>'
 ].map(svg)
 let opened='',leaves=[]
 const branches=['glyph','motion','depth']
@@ -130,59 +146,75 @@ function menu(level=''){
  leaves=[]
  $('hub').setAttribute('aria-expanded',String(!!level))
  branches.forEach((id,i)=>{
- let main=level==='main',only=id===level,el=$(id)
+ let only=id===level,el=$(id)
  el.classList.toggle('chosen',only)
- el.style.transitionDelay=main?(i*30)+'ms':'0ms'
- place(el,main?(i-1)*16:0,main?(i===1?-20:-15.8):only?-17:0,main||only)
+ el.style.transitionDelay=level&&!prev?(i*30)+'ms':'0ms'
+ place(el,level?(i-1)*16:0,level?(i===1?-20:-15.8):0,!!level)
+ if(id!=='depth')el.setAttribute('aria-expanded',String(only))
  })
+ sync()
  if(!level||level==='main')return
  let isShape=level==='glyph',values=isShape?glyphs:flows,icons=isShape?shapes:moveIcons
- let arcs=isShape?[[4,18,58],[5,31,57],[7,44,60]]:[[3,18,48],[5,32,60]]
+ let arcs=isShape?[[4,21,58],[5,34,57],[7,47,60]]:[[4,21,58],[5,34,57]]
  let index=0
  for(let [count,radius,spread] of arcs)for(let j=0;j<count;j++){
  let i=index++,ang=(j*2/(count-1)-1)*spread*PI/180
  let b=document.createElement('button')
  b.className='leaf';b.innerHTML=icons[i];b.title=b.ariaLabel=values[i];b.dataset.index=i
 
- b.refresh=()=>{
-  const reset=state[level]===i
-  b.innerHTML=reset?standard[level]:icons[i]
-  b.title=b.ariaLabel=reset?(isShape?'Родные фигуры':'Родное движение'):values[i]
-  b.setAttribute('aria-pressed',String(reset))
- }
+ b.refresh=()=>b.setAttribute('aria-pressed',String(state[level]===i))
  b.refresh()
  b.style.setProperty('--lag',((prev==='main'?140:40)+(radius-18)*2+abs(ang)*28)+'ms')
  b.onclick=()=>{
   if(opened!==level||b.inert)return
-  const old=state[level]
-  state[level]=old===i?-1:i
+  state[level]=i
   sync()
-  if(old>=0)leaves[old].refresh()
-  if(old!==i)b.refresh()
  }
  $('smile').append(b);leaves.push(b)
  place(b,0,-17,false)
  b.getBoundingClientRect()
- place(b,radius*sin(ang),-17-radius*cos(ang),true)
+ place(b,radius*sin(ang),-27-radius*cos(ang),true)
  }
 
 }
-const standard={glyph:$('glyph').innerHTML,motion:svg('<path class="wave" d="M-10 12Q-7 2 -4 12T2 12 8 12 14 12 20 12 26 12 32 12 38 12"/>')}
+$('motion').innerHTML=svg([6,13,18,13,6].map((h,i)=>{
+ const x=4+i*4
+ return '<path stroke-width="2.3" class="meter" style="animation-delay:-'+[.32,.78,.03,.51,1.15][i]+'s" d="M'+x+' '+(12-h/2)+'v'+h+'"/>'
+}).join(''))
+for(const id of ['glyph','motion']){
+ const badge=document.createElement('button')
+ badge.id=id+'Clear';badge.className='badge';badge.hidden=true
+ badge.style.setProperty('--x',id==='glyph'?'-16em':'0em')
+ badge.style.setProperty('--y',id==='glyph'?'-26em':'-30.2em')
+ badge.onclick=()=>{
+  state[id]=-1
+  sync()
+  $(id).focus({preventScroll:true})
+ }
+ $('smile').append(badge)
+}
 $('depth').innerHTML='<span class="cube">'+['Y0','Y90','Y180','Y270','X90','X-90'].map(a=>'<i style="transform:rotate'+a[0]+'('+a.slice(1)+'deg) translateZ(2.35em)"></i>').join('')+'</span>'
 function sync(){
  for(const id of ['glyph','motion']){
   const i=state[id],shape=id==='glyph',btn=$(id)
-  btn.innerHTML=i<0?standard[id]:(shape?shapes:moveIcons)[i]
+  const badge=$(id+'Clear')
+  badge.hidden=!opened||i<0
+  if(i>=0&&badge.dataset.index!==String(i)){
+   badge.dataset.index=i
+   badge.innerHTML=(shape?shapes:moveIcons)[i]+'<span class="clear">'+pathIcon('M5 5L19 19M19 5L5 19')+'</span>'
+   badge.title=badge.ariaLabel=(shape?'Сбросить фигуру «':'Сбросить движение «')+(shape?glyphs:flows)[i]+'»'
+  }
   btn.classList.toggle('active',i>=0)
   btn.title=btn.ariaLabel=(shape?'Фигуры':'Стиль движения')+(i<0?'':' · '+(shape?glyphs:flows)[i])
  }
+ for(const b of leaves)b.refresh()
  $('depth').setAttribute('aria-pressed',String(state.space))
  $('depth').title=$('depth').ariaLabel=state.space?'Вернуть 2D':'Включить 3D'
 }
 $('hub').onclick=()=>menu(opened?'':'main')
 for(const id of ['glyph','motion'])$(id).onclick=()=>menu(opened===id?'main':id)
 $('depth').onclick=()=>{
- if(opened!=='main')return
+ if(!opened)return
  state.space=!state.space;startFrame=null
  sync()
 }
@@ -199,6 +231,11 @@ let rise=0,expansion=0,holdFrame=null,pausedFrames=0,startFrame=null,lastFrame=0
 document.getElementById('patternCanvas').addEventListener('pointerdown',e=>touches.add(e.pointerId))
 for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,e=>touches.delete(e.pointerId),true)
 window.addEventListener('blur',()=>touches.clear())
+// Two travelling crests on the same radius, separated by 380 ms.
+function echo(time,radius){
+ const a=time*2.6-radius*5.8
+ return ((1+cos(a))*.5)**18+.47*((1+cos(a-.988))*.5)**18
+}
 function frameContext(ctx,w,h,f){
  const {glyph,motion,space,yaw,pitch}=state
  const custom=glyph>=0, view={space,yaw,pitch,custom,native:false}
@@ -206,12 +243,12 @@ function frameContext(ctx,w,h,f){
   startFrame=space?f:null;pausedFrames=0;holdFrame=null
  }
  const amount=1-Math.exp(-Math.max(0,f-lastFrame)*.2)
- rise+=((opened==='glyph'?60:opened==='motion'?48:opened?19:0)-rise)*amount
+ rise+=((opened==='glyph'?74:opened==='motion'?62:opened?31:0)-rise)*amount
  expansion+=((opened?1:0)-expansion)*amount
  lastFrame=f
  if(touches.size)holdFrame??=f
  else if(holdFrame!==null){pausedFrames+=f-holdFrame;holdFrame=null}
- Object.assign(view,{ctx,glyph,motion,rise,expansion,spinTime:((holdFrame??f)-pausedFrames)/60,startTime:startFrame/60})
+ Object.assign(view,{ctx,echo,glyph,motion,rise,expansion,spinTime:((holdFrame??f)-pausedFrames)/60,startTime:startFrame/60})
  const t=f/60,rad=Math.min(w,h)/2,sy=sin(yaw),cy=cos(yaw),sx=sin(pitch),cx=cos(pitch)
  const base=ctx.getTransform(),inverse=base.inverse()
  let local,back,last,marks=0
@@ -235,7 +272,8 @@ function frameContext(ctx,w,h,f){
     case 4:a=.96*sin(t*.8+r*4);break
     case 5:k=.83+.17*wave;a=.32*wave;break
     case 6:k=.91+.22*((wave+1)*.5)**4;break
-    case 7:X+=rad*.13*sin(Y*6/rad+t);a=.24*cos(t*2)
+    case 7:X+=rad*.13*sin(Y*6/rad+t);a=.24*cos(t*2);break
+    case 8:{const e=echo(t,r);k=1+.17*e;a=.10*e;break}
    }
    const c=k*cos(a),s=k*sin(a),xx=X*c-Y*s;Y=X*s+Y*c;X=xx
   }

@@ -6,7 +6,7 @@ async function testGameplayFan(){
  function choose(group,i){
   click('#hub');click('#'+group)
   const leaf='.leaf.visible[data-index="'+i+'"]'
-  click(leaf)
+  if(F.getState()[group]===i)click('#'+group+'Clear');else click(leaf)
   if(!root.querySelector(leaf)||root.querySelector('#hub').getAttribute('aria-expanded')!=='true')throw Error('fan collapsed')
   click('#hub')
  }
@@ -15,9 +15,17 @@ async function testGameplayFan(){
  if(!root.querySelector('#depth.visible'))throw Error('cube collapsed')
  click('#depth');click('#glyph')
  const first='.leaf.visible[data-index="2"]',second='.leaf.visible[data-index="5"]'
- click(first);click(second)
- if(F.getState().glyph!==5||root.querySelector(first).ariaLabel!=='Треугольники'||root.querySelector(second).ariaLabel!=='Родные фигуры')throw Error('selection swap')
- click(second);click('#hub')
+ const initial=['#glyph','#motion',first,second].map(s=>root.querySelector(s).innerHTML)
+ click(first);click(second);click(second)
+ if(['#glyph','#motion',first,second].some((s,i)=>root.querySelector(s).innerHTML!==initial[i]))throw Error('icon changed')
+ if(F.getState().glyph!==5||root.querySelector(first).ariaLabel!=='Треугольники'||root.querySelector(second).ariaLabel!=='Квадраты'||root.querySelector('#glyphClear').hidden)throw Error('selection swap')
+ click('#motion')
+ if(root.querySelectorAll('.leaf.visible').length!==9)throw Error('motion count')
+ click('.leaf.visible[data-index="8"]');click('#hub');click('#hub');click('#glyph')
+ if(root.querySelector(second).getAttribute('aria-pressed')!=='true')throw Error('lost selection')
+ click('#glyphClear')
+ if(F.getState().glyph!==-1||F.getState().motion!==8)throw Error('reset leaked')
+ click('#motionClear');click('#hub')
  const canvas=document.createElement('canvas');canvas.width=300;canvas.height=460;canvas.id='patternCanvas'
  const ctx=canvas.getContext('2d',{willReadFrequently:true})
  const patterns=R.list()
@@ -40,6 +48,7 @@ async function testGameplayFan(){
   })
  }
  choose('glyph',2);check('glyph');choose('glyph',2)
+ choose('motion',8);check('echo');choose('motion',8)
  choose('motion',6);check('motion');choose('motion',6)
  click('#hub');click('#depth');click('#hub');check('space')
  choose('glyph',9);choose('motion',4);check('combined')

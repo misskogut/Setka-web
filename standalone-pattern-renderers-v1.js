@@ -60,6 +60,7 @@ if(!registry)throw new Error("pattern_registry_required");
  if(rate===5){k=.83+.17*wave;j=.32*wave}
  if(rate===6){let pulse=((wave+1)*.5)**4;r*=.48+1.35*pulse;k=.91+.18*pulse}
  if(rate===7){x+=.13*sin(y*6+phase);X+=.13*sin(Y*6+phase);j=.24*cos(phase*2)}
+ if(rate===8){const e=view.echo(frame/60,u);k=1+.17*e;j=.10*e;r*=1+.45*e}
  const c=k*cos(j),s=k*sin(j)
  const P=project(x*c-y*s,x*s+y*c,z*depth),Q=project(X*c-Y*s,X*s+Y*c,Z*depth)
  rows.push([P,Q,r*P[3]*(.32+1.36*scale),u,arm])
