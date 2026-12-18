@@ -1,3 +1,4 @@
+import {decodePolarFrame,hrvWindows} from './polar-h10.mjs?v=3';
 // Phone/timeline playback ported from admin-replay-first-v34.js.
 // Uses the production multipattern renderer and recorded states; no default state.
 import {rendererVersion} from './renderer.mjs?v=1.1.2';
@@ -8,12 +9,12 @@ import {paintInterface} from './interface.mjs?v=1.2.0';
 import {canvasGeometry,drawRecordedCanvas} from './replay-geometry.mjs?v=1.1.2';
 import {realHeartRates} from './physiology.mjs?v=1.4.0';
 export const COVERAGE={full:'Полная',partial:'Частичная',summary:'Только сводка',none:'Данных нет'};
-export const EVENT_NAMES={ui_snapshot:'Сохранён экран',replay_consent:'Изменено согласие на Replay',instructions_close:'Закрыта инструкция',game_back:'Возврат в библиотеку',pattern_open:'Открыт паттерн',pattern_state:'Изменены настройки',app_state:'Слепок экрана',screen:'Открыт экран',session_screen:'Экран сессии',session_view:'Смена экрана',view:'Смена экрана',nav:'Переход',color:'Изменён цвет',color_change:'Изменён цвет',favorite_save:'Сохранена конфигурация',favorite_remove:'Снято сохранение',note_create:'Создана заметка',session_start:'Начало сессии',session_end:'Конец сессии',feedback_submit:'Самооценка после',session_feedback:'Самооценка после',feedback_prompt:'Запрос самооценки',screen_pointer_down:'Касание',screen_pointer_move:'Движение пальца',screen_pointer_up:'Конец касания',screen_pointer_cancel:'Отмена касания',gesture_start:'Начало жеста',gesture_end:'Конец жеста',visibility:'Видимость приложения',library_page:'Раздел библиотеки',session_library_page:'Раздел библиотеки',ui_tap:'Нажата кнопка',screen_scroll:'Прокрутка',note_snapshot:'Слепок заметки',continuation_start:'Просмотр после оценки',instructions_open:'Инструкция',exit:'Выход'};
+export const EVENT_NAMES={polar_protocol_stage_start:'Начало этапа Polar',polar_protocol_stage_end:'Конец этапа Polar',polar_protocol_finish:'Протокол завершён',polar_protocol_cancel:'Протокол прерван',polar_bio_start:'Биоуправление включено',polar_bio_stop:'Биоуправление выключено',polar_bio_change:'Параметр изменён биосигналом',ui_snapshot:'Сохранён экран',replay_consent:'Изменено согласие на Replay',instructions_close:'Закрыта инструкция',game_back:'Возврат в библиотеку',pattern_open:'Открыт паттерн',pattern_state:'Изменены настройки',app_state:'Слепок экрана',screen:'Открыт экран',session_screen:'Экран сессии',session_view:'Смена экрана',view:'Смена экрана',nav:'Переход',color:'Изменён цвет',color_change:'Изменён цвет',favorite_save:'Сохранена конфигурация',favorite_remove:'Снято сохранение',note_create:'Создана заметка',session_start:'Начало сессии',session_end:'Конец сессии',feedback_submit:'Самооценка после',session_feedback:'Самооценка после',feedback_prompt:'Запрос самооценки',screen_pointer_down:'Касание',screen_pointer_move:'Движение пальца',screen_pointer_up:'Конец касания',screen_pointer_cancel:'Отмена касания',gesture_start:'Начало жеста',gesture_end:'Конец жеста',visibility:'Видимость приложения',library_page:'Раздел библиотеки',session_library_page:'Раздел библиотеки',ui_tap:'Нажата кнопка',screen_scroll:'Прокрутка',note_snapshot:'Слепок заметки',continuation_start:'Просмотр после оценки',instructions_open:'Инструкция',exit:'Выход'};
 export const eventName=t=>EVENT_NAMES[t]||'Другое зарегистрированное действие';
 export const clock=ms=>{const s=Math.max(0,(num(ms,0)||0)/1000);return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}.${Math.floor((s%1)*10)}`;};
 export function stateAt(states,t){let best=null;for(const s of states){if(s.tMs>t)break;best=s;}return best;}
 function esc(v){return String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));}
-export function mountReplay(root,data,{title='Воспроизведение сессии',onNote=null}={}) {
+export function mountReplay(root,data,{title='Воспроизведение сессии',onNote=null,loadPolarWindow=null}={}) {
   const events=(data.events||[]).filter(e=>num(e.tMs)!==null).sort((a,b)=>a.tMs-b.tMs);
   const states=(data.states||[]).filter(x=>num(x.tMs)!==null&&x.state).sort((a,b)=>a.tMs-b.tMs);
   const duration=Math.max(num(data.durationMs,0),...events.map(e=>e.tMs),...states.map(s=>s.tMs),1);
@@ -31,12 +32,43 @@ export function mountReplay(root,data,{title='Воспроизведение с�
   const patternSurface=document.createElement('canvas');
   const pulseAt=document.createElement('p');pulseAt.className='muted small';pulseAt.setAttribute('aria-live','polite');root.querySelector('.timeline').append(pulseAt);
   const sessionStart=Date.parse(data.session?.started_at||data.session?.startedAt),pulse=realHeartRates(data.physio).map(x=>({...x,offset:Date.parse(x.observedAt)-sessionStart})).filter(x=>Number.isFinite(x.offset)).sort((a,b)=>a.offset-b.offset);
+  // Same time cursor as visual playback; no interpolated measurements across missing data.
+  const rrWindows=hrvWindows(data.physio||[]).map(w=>({...w,offset:Date.parse(w.end)-sessionStart})).filter(w=>Number.isFinite(w.offset)&&w.offset>=0&&w.offset<=duration);
+  const realPulse=pulse.filter(x=>x.offset>=0&&x.offset<=duration);
+  const stageEvents=events.filter(e=>e.type==='polar_protocol_stage_start'||e.type==='polar_protocol_stage_end'||e.type==='polar_protocol_cancel'||e.type==='polar_protocol_finish');
+  const track=document.createElement('div');track.className='polar-replay-track';
+  const label=document.createElement('p');label.className='muted small';
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 640 124');svg.setAttribute('width','100%');svg.setAttribute('role','img');svg.setAttribute('aria-label','Биометрическая дорожка ЧСС и RMSSD');
+  function elem(name,attrs){const el=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));svg.append(el);return el}
+  const tx=ms=>40+590*Math.max(0,Math.min(duration,ms))/duration;
+  function series(rows,value,y0,y1,maxGap,color){if(!rows.length)return;const vals=rows.map(value),lo=Math.min(...vals),hi=Math.max(...vals);let prev=null,d='';for(const row of rows){const v=value(row),y=y1-(v-lo)/Math.max(1,hi-lo)*(y1-y0),x=tx(row.offset);d+=(prev===null||row.offset-prev>maxGap?'M':'L')+x.toFixed(1)+' '+y.toFixed(1)+' ';prev=row.offset;elem('circle',{cx:x,cy:y,r:1.3,fill:color})}elem('path',{d,stroke:color,'stroke-width':1.5,fill:'none'})}
+  for(const [name,y] of [['ЧСС',24],['HRV',78],['Этап',112]]){const v=elem('text',{x:0,y,fill:'currentColor','font-size':10});v.textContent=name}
+  series(realPulse,x=>Number(x.value),8,43,15000,'#bc7090');series(rrWindows,x=>x.rmssd,60,94,90000,'#479e91');
+  for(const e of stageEvents.filter(e=>e.type==='polar_protocol_stage_start'))elem('line',{x1:tx(e.tMs),x2:tx(e.tMs),y1:99,y2:121,stroke:'#9276bf','stroke-width':3});
+  const cursor=elem('line',{x1:40,x2:40,y1:0,y2:124,stroke:'currentColor','stroke-dasharray':'3 3'});
+  if(realPulse.length||rrWindows.length||stageEvents.length){track.append(svg,label);root.querySelector('.timeline').append(track);svg.addEventListener('click',e=>{const box=svg.getBoundingClientRect();if(!box.width)return;pause();paint((640*(e.clientX-box.left)/box.width-40)/590*duration,true)})}
+  let rawBucket=null,rawRows=[],rawStatus='',rawSerial=0,rawLast=null;
+  const rawTrack=document.createElement('div');rawTrack.className='muted small';
+  if(loadPolarWindow&&Number.isFinite(sessionStart))root.querySelector('.timeline').append(rawTrack);
+  function rawPaint(t){
+   if(!loadPolarWindow||!Number.isFinite(sessionStart))return;
+   const bucket=Math.floor(t/10000),absolute=sessionStart+t;
+   if(bucket!==rawBucket){rawBucket=bucket;rawRows=[];rawLast=null;rawStatus='Загрузка исходных сигналов…';const serial=++rawSerial,from=sessionStart+bucket*10000-2000,to=from+12000;
+    Promise.resolve(loadPolarWindow(new Date(from).toISOString(),new Date(to).toISOString())).then(r=>{if(serial!==rawSerial||!root.isConnected)return;rawRows=(r.items||[]).map(row=>{try{const bytes=Uint8Array.from(atob(row.raw_b64),c=>c.charCodeAt(0));return {...row,at:Date.parse(row.received_at),decoded:decodePolarFrame(new DataView(bytes.buffer))}}catch(_){return null}}).filter(Boolean);rawStatus=r.unconfirmed?'Связь с аккаунтной сессией не подтверждена':r.truncated?'Окно усечено сервером':'';rawLast=null;rawPaint(Number(range.value))}).catch(()=>{if(serial===rawSerial){rawStatus='Исходные сигналы недоступны';rawLast=null;rawPaint(Number(range.value))}});
+   }
+   const ecg=rawRows.filter(r=>r.decoded?.metric==='ecg'&&r.at<=absolute&&absolute-r.at<=2000).at(-1),acc=rawRows.filter(r=>r.decoded?.metric==='accelerometer'&&r.at<=absolute&&absolute-r.at<=2000).at(-1);
+   const key=[ecg?.id,acc?.id,rawStatus].join('|');if(key===rawLast)return;rawLast=key;
+   const v=ecg?.decoded.samples||[],a=acc?.decoded.samples?.at(-1),peak=Math.max(1,...v.map(Math.abs));
+   rawTrack.innerHTML='<b>Исходные сигналы Polar</b><p>'+esc(rawStatus||'Привязка по времени получения Bluetooth-пакета; часы датчика сохранены отдельно.')+'</p>'+(v.length>1?'<svg viewBox="0 0 640 80" width="100%" role="img" aria-label="ЭКГ блока"><polyline fill="none" stroke="currentColor" points="'+v.map((x,i)=>[i*640/(v.length-1),40-x/peak*37].join(',')).join(' ')+'"/></svg><p>ЭКГ: '+esc(clock(ecg.at-sessionStart))+'</p>':'<p>ЭКГ: нет блока для этой точки</p>')+'<p>XYZ: '+(a?esc(a.join(' / ')+' mg · '+clock(acc.at-sessionStart)):'нет блока для этой точки')+'</p>';
+  }
+  function updatePolarTrack(t){cursor.setAttribute('x1',tx(t));cursor.setAttribute('x2',tx(t));const w=rrWindows.filter(x=>x.offset<=t).at(-1),stage=stageEvents.filter(x=>x.tMs<=t).at(-1);label.textContent=(w&&t-w.offset<=90000?'RMSSD: '+w.rmssd.toFixed(1)+' мс · окно завершено '+clock(w.offset):'RMSSD: нет завершённого окна')+(stage?.type==='polar_protocol_stage_start'?' · этап: '+({baseline:'покой',visual:'визуальный',audiovisual:'аудиовизуальный',recovery:'восстановление'}[stage.payload?.stage]||'неизвестен'):'');}
   function showEvents(){const page=root.querySelector('.events-page'),rows=meaningful.slice(eventPage*30,eventPage*30+30);page.innerHTML=rows.map((e,i)=>`<button class="event-item" data-index="${eventPage*30+i}"><time>${clock(e.tMs)}</time><span>${esc(eventName(e.type))}</span></button>`).join('')||'<p class="muted">Действия не записаны.</p>';if(meaningful.length>30)page.insertAdjacentHTML('beforeend',`<div class="row"><button class="events-prev" ${eventPage===0?'disabled':''}>Назад</button><span>${eventPage+1} / ${Math.ceil(meaningful.length/30)}</span><button class="events-next" ${(eventPage+1)*30>=meaningful.length?'disabled':''}>Далее</button></div>`);page.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>{const e=meaningful[Number(b.dataset.index)];pause();paint(e.tMs,true);if(e.type==='note_create'&&onNote)onNote(e);});const prev=page.querySelector('.events-prev'),next=page.querySelector('.events-next');if(prev)prev.onclick=()=>{eventPage--;showEvents();};if(next)next.onclick=()=>{eventPage++;showEvents();};}
   showEvents();
   // Markers use real event offsets. Dense RAW events stay in the paged list.
   meaningful.slice(0,500).forEach(e=>{const b=document.createElement('button');b.className='event-marker';b.style.left=`${Math.min(100,e.tMs/duration*100)}%`;b.title=`${clock(e.tMs)} · ${eventName(e.type)}`;b.setAttribute('aria-label',b.title);b.onclick=()=>{pause();paint(e.tMs,true);};root.querySelector('.event-rail').append(b);});
   function paint(ms,seek=false){
     t=Math.max(0,Math.min(duration,ms));range.value=String(Math.round(t));root.querySelector('.replay-current').textContent=clock(t);
+    updatePolarTrack(t);rawPaint(t);
     const entry=stateAt(states,t),state=entry?.state;
     const sample=pulse.filter(x=>x.offset<=t).at(-1);pulseAt.textContent=sample&&t-sample.offset<15000?`Пульс: ${sample.value} уд/мин · измерение ${clock(sample.offset)}${sample.patternId?` · ${patternName(sample.patternId)}`:''}`:'Пульс для этой точки не зарегистрирован';
     const screen=screenAt(events,entry,t),{visible,view,overlay,ui}=screen;

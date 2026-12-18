@@ -1,0 +1,17 @@
+name: Polar branch checks
+on:
+  push:
+    branches: [polar]
+permissions:
+  contents: read
+jobs:
+  polar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check standalone-pulse-v1.mjs && node --check research-v1/polar-h10.mjs && node --check research-v1/pulse-ui.mjs
+      - run: node --test tests/setka-polar-h10.test.mjs
+      - run: node scripts/build-pattern-manifest.mjs && node scripts/build-standalone-release.mjs

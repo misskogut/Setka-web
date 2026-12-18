@@ -77,7 +77,7 @@ function initialize(){
  if(!signedIn()&&!activeVisit)startVisit();
  schedule(2500);
 }
-window.addEventListener("setka:pattern-open",e=>{
+window.addEventListener("setka:pattern-open",e=>{if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__)return;
  const p=e.detail?.state?.patternId||e.detail?.patternId||window.SetkaApp?.getState?.()?.patternId;
  if(validId(p))append("pattern_open",{patternId:p});
 });
@@ -88,7 +88,7 @@ for(const [event,type] of [["setka:favorite-saved","favorite_save"],["setka:favo
   append(type,{patternId:validId(p)?p:null});
  });
 }
-window.addEventListener("setka:music-play",e=>{
+window.addEventListener("setka:music-play",e=>{if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__)return;
  const trackId=e.detail?.trackId;
  if(validId(trackId))append("music_play",{trackId});
 });

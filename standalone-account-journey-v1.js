@@ -72,7 +72,7 @@ async function flush(){
  }catch(_){retries=Math.min(6,retries+1);schedule(Math.min(60000,1500*2**retries))}
  finally{busy=false}
 }
-window.addEventListener("setka:pattern-open",e=>{
+window.addEventListener("setka:pattern-open",e=>{if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__)return;
  const id=e.detail?.state?.patternId||e.detail?.patternId||window.SetkaApp?.getState?.()?.patternId;
  if(valid(id))append("pattern_open",{patternId:id});
 });
@@ -82,7 +82,7 @@ for(const [name,type] of [["setka:favorite-saved","favorite_save"],["setka:favor
   append(type,{patternId:valid(p)?p:null});
  });
 }
-window.addEventListener("setka:music-play",e=>{if(valid(e.detail?.trackId))append("music_play",{trackId:e.detail.trackId})});
+window.addEventListener("setka:music-play",e=>{if(window.__SETKA_SYNTHETIC_GAMEPLAY_V1__)return;if(valid(e.detail?.trackId))append("music_play",{trackId:e.detail.trackId})});
 window.addEventListener("setka:v40-account",()=>{
  const a=account();
  if(visit&&(!a||owner!==a.testerId))end();

@@ -1,0 +1,2 @@
+# AI local quota fix v72
+Screenshot shows quota exceeded at pair creation. Pair and journal previously directly used localStorage. Use namespaced records in existing IndexedDB archives, scope bound, migration from old keys once, no removal of other records. All UI writes await transaction completion. Null tombstone prevents reimport on disconnect/reset. Existing history is not cleared by upgrade. Quota is browser-local, not a GitHub or Supabase API quota; actual device storage availability must be verified. Browser tests pending.

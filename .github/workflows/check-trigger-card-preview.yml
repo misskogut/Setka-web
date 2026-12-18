@@ -1,0 +1,45 @@
+name: SETKA trigger cards preview acceptance
+on:
+  push:
+    branches: [feature/trigger-linked-observations-20261208]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: trigger-card-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for f in standalone-observations-v1.js standalone-user-ui-v34.js standalone-states-v34.js standalone-sheets-v1.js standalone-core-v34.js standalone-private-corpus-v40.js standalone-alma-cycle-link-v1.js standalone-tester-community-v34.js research-v1/app.mjs; do node --check "$f"; done
+          node --test tests/setka-day-clock-v1.test.mjs tests/setka-trigger-links-v1.test.mjs tests/setka-unified-observations-v1.test.mjs tests/setka-cycle-dock-rotation.test.mjs tests/setka-cycle-account-link.test.mjs tests/setka-note-lifecycle.test.mjs
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node scripts/build-pattern-manifest.mjs
+      - run: node tests/standalone-sheets-v1-browser-smoke.mjs
+        env:
+          SETKA_BROWSER: ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: card-preview-${{ matrix.browser }}
+          path: tests/visual-smoke/
+          if-no-files-found: ignore

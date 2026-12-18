@@ -323,7 +323,7 @@
         if (!await C.inlineConfirm(currentCard(),{title:"Предложить заметку сообществу?",body:"После одобрения будут видны текст и паттерн, если он прикреплён. Аккаунт и личная история публично не показываются.",accept:"Отправить на модерацию"})) return;
         await C.sandbox?.sync?.();
         if(!sameAccount())return;
-        const out = await noteApi("submit", {note:clone(note)});
+        const publicNote=clone(note);delete publicNote.cycleContextV1;if(publicNote.noteContextV1?.kind==="cycle")delete publicNote.noteContextV1;const out = await noteApi("submit", {note:publicNote});
         if(!sameAccount())return;
         const next = {id:out.id, sourceNoteKey:note.id, status:out.status || "pending", isPublic:false, submittedAt:out.submittedAt || new Date().toISOString()};
         pub.set(String(note.id), next);

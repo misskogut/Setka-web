@@ -1,4 +1,5 @@
 import './setka-cycle-contract-v1.js';
+import '../standalone-observations-v1.js?v=20261209-play-periods-60';
 const cycleContract=globalThis.SETKA_ALMA_CYCLE_CONTRACT_V1;
 import {isRealPhysio,physioKind} from './physiology.mjs';
 // Shared, pure data contract. The server supplies rows; this module never makes up rows.
@@ -37,7 +38,7 @@ function exposureRow(x, participantId, source, deviceId=null) {
   const pid=x.pattern_id || x.patternId || x.config?.patternId;
   if (!xid || !pid) return null;
   const sid=x.session_id || x.sessionId;
-  return { id:`${participantId}::${xid}`, originalId:String(xid), participantId,deviceId,source,visitId:x.visit_id||x.visitId||null,patternVersion:x.pattern_version??x.patternVersion??null,
+  return { id:`${participantId}::${xid}`, originalId:String(xid), participantId,deviceId,source,visitId:x.visit_id||x.visitId||null,playPeriodIdV1:x.playPeriodIdV1||null,closeReason:x.closeReason||null,localOffsetMinutes:x.localOffsetMinutes,patternVersion:x.pattern_version??x.patternVersion??null,
     current:source==='account'||source==='account-archive',sessionId:sid ? `${participantId}::${sid}` : null, patternId:pid,
     configKey:x.config_key || x.configKey || null,config:x.config || null,
     startedAt:x.started_at || x.startedAt || null,endedAt:x.ended_at || x.endedAt || null,
@@ -119,7 +120,7 @@ export function buildData(raw, sources=[], now=new Date().toISOString()) {
   const canonicalAccounts=new Set(ARRAY(raw.accountExposures).map(x=>`account:${x.tester_id}`));
   const kept=exposures.filter(x=>!canonicalAccounts.has(x.participantId));exposures.length=0;exposures.push(...kept);
   for(const x of ARRAY(raw.deviceExposures)){const id=participantForDevice(x.device_id);if(canonicalAccounts.has(id))continue;const e=exposureRow(x,id,'legacy-device',x.device_id);if(e)exposures.push(e);}
-  for(const x of ARRAY(raw.accountExposures)){const e=exposureRow(x,`account:${x.tester_id}`,'account');if(e){const meta=exposureMetadata.get(e.id);exposures.push({...meta,...e,config:meta?.config||null,phase:meta?.phase||null,visitId:meta?.visitId||e.visitId,patternVersion:meta?.patternVersion??e.patternVersion});}}
+  for(const x of ARRAY(raw.accountExposures)){const e=exposureRow(x,`account:${x.tester_id}`,'account');if(e){const meta=exposureMetadata.get(e.id);exposures.push({...meta,...e,config:meta?.config||null,phase:meta?.phase||null,visitId:meta?.visitId||e.visitId,playPeriodIdV1:meta?.playPeriodIdV1||e.playPeriodIdV1,closeReason:meta?.closeReason||e.closeReason,localOffsetMinutes:meta?.localOffsetMinutes??e.localOffsetMinutes,patternVersion:meta?.patternVersion??e.patternVersion});}}
   for(const x of ARRAY(raw.legacyUsage)){const sid=`legacy:${x.participant_id}::${x.session_id}`;exposures.push({id:`legacy-usage:${x.id}`,participantId:`legacy:${x.participant_id}`,sessionId:sid,source:'legacy-usage',current:false,patternId:x.pattern_id,configKey:x.config_hash,config:x.config||null,durationMs:num(x.duration_ms),startedAt:sessions.find(s=>s.id===sid)?.startedAt||null,phase:null});}
   const canonicalFavoriteAccounts=new Set((sources.some(s=>s.key==='accountFavorites'&&s.ok&&!s.truncated)?ARRAY(raw.accounts):ARRAY(raw.accountFavorites)).map(x=>`account:${x.tester_id}`));
   const favKept=favorites.filter(x=>!canonicalFavoriteAccounts.has(x.participantId));favorites.length=0;favorites.push(...favKept);
@@ -127,6 +128,11 @@ export function buildData(raw, sources=[], now=new Date().toISOString()) {
   for(const x of ARRAY(raw.deviceFavorites)){const id=participantForDevice(x.device_id);if(canonicalFavoriteAccounts.has(id))continue;favorites.push({id:`${id}::${x.config_key}`,participantId:id,current:false,source:'legacy-device',patternId:x.pattern_id,configKey:x.config_key,config:x.config,savedAt:x.saved_at});}
   for(const x of ARRAY(raw.legacyNotes))notes.push({...x,id:`legacy:${x.participant_id}::${x.id}`,originalId:x.id,participantId:`legacy:${x.participant_id}`,sessionId:x.session_id?`legacy:${x.participant_id}::${x.session_id}`:null,current:false,source:'legacy-research',text:x.note_text,observedAt:x.observed_at,snapshot:exactSnapshot({...x,patternId:x.pattern_id,patternVersion:x.pattern_version,frame:x.preview_frame})});
   const ds=unique(sessions,x=>x.id),es=unique(exposures,x=>x.id),fs=unique(favorites,x=>`${x.participantId}|${x.configKey||x.id}`),ns=unique(notes,x=>x.id).filter(n=>!deletedNoteKeys.has(n.id));
+  const projectedChecks=[];
+  for(const p of participants.values()){
+    const scopedChecks=unique(checkins.filter(x=>x.participantId===p.id),x=>x.id), scopedEvents=unique(archiveEvents.filter(x=>x.participantId===p.id),x=>x.id);
+    for(const x of globalThis.SetkaObservationsV1.stateObservations({checkins:scopedChecks,events:scopedEvents}))projectedChecks.push({...x,participantId:p.id,current:p.current,source:x.source||'archive'});
+  }
   const visits=ARRAY(raw.visits).map(x=>({...x,id:`visit:${x.device_id}:${x.visit_id}`,participantId:participantForDevice(x.device_id),startedAt:x.started_at,endedAt:x.ended_at,lastAt:x.last_seen_at,current:false,source:'legacy-visit'}));
   const digests=ARRAY(raw.digests).map(x=>({...x,id:`replay:${x.device_id}:${x.replay_key}`,participantId:participantForDevice(x.device_id),source:'legacy-digest',current:false}));
   for(const p of participants.values()){
@@ -140,13 +146,13 @@ export function buildData(raw, sources=[], now=new Date().toISOString()) {
     let cycle=null;
     if(owner?.startsWith('tester:'))for(const row of ar)cycle=cycleContract.merge(cycle,row.payload?.settings?.almaCycleV1,owner);
     if(owner?.startsWith('device:'))for(const row of ARRAY(raw.guestArchives))if(owner==='device:'+row.device_id)cycle=cycleContract.merge(cycle,row.cycle,owner);
-    p.cycle=owner?cycleContract.summary(cycle,owner):null;
+    p.cycle=owner?cycleContract.summary(cycle,owner):null;const demos=new Map();for(const row of ar)for(const x of ARRAY(row.payload?.settings?.bioDemoArchiveV1)){if(x?.synthetic!==true||x.sourceType!=='synthetic_bio_demo'||!x.id||!Number.isFinite(x.start)||!Number.isFinite(x.end)||x.end<x.start||!Array.isArray(x.events)||x.events.length>3601)continue;const old=demos.get(x.id);if(!old||x.end>=old.end)demos.set(x.id,x)}p.bioDemos=[...demos.values()];
     p.archiveAt=dateMax(ar.map(x=>x.updated_at));p.syncState=ar.length?'cloud-archive':p.current?'no-cloud-archive':'historical';
   }
   return {version:VERSION,projectId:'gfchgaphzhxufwdhrcis',updatedAt:now,sources,
     participants:[...participants.values()],sessions:ds,exposures:es,favorites:fs,notes:ns,visits,digests,
     activityIntervals:unique(activityIntervals,x=>`${x.participantId}:${x.id}`),patternCatalog:ARRAY(raw.patternCatalog),patternNameHistory:ARRAY(raw.patternNameHistory),issuedInvites:ARRAY(raw.issuedInvites),inviteBatches:ARRAY(raw.inviteBatches),
-    symptoms:unique(symptoms,x=>`${x.participantId}:${x.id}`),checkins:unique(checkins,x=>`${x.participantId}:${x.id}`),physio:unique(physio.filter(isRealPhysio),x=>`${x.participantId}:${x.id||x.observedAt}`),excludedSimulatedPhysio:physio.filter(x=>physioKind(x)==='simulated').length,excludedUnverifiedPhysio:physio.filter(x=>['unverified','invalid'].includes(physioKind(x))).length,invites:unique(invites,x=>`${x.participantId}:${x.id}`),archiveEvents,
+    symptoms:unique(symptoms,x=>`${x.participantId}:${x.id}`),checkins:unique(projectedChecks,x=>`${x.participantId}:${x.id}`),physio:unique(physio.filter(isRealPhysio),x=>`${x.participantId}:${x.id||x.observedAt}`),excludedSimulatedPhysio:physio.filter(x=>physioKind(x)==='simulated').length,excludedUnverifiedPhysio:physio.filter(x=>['unverified','invalid'].includes(physioKind(x))).length,invites:unique(invites,x=>`${x.participantId}:${x.id}`),archiveEvents,
     communityMetrics:raw.serviceMetrics?.[0]||null,patternMetrics:ARRAY(raw.patternMetrics),configMetrics:ARRAY(raw.configMetrics),
     experiments:ARRAY(raw.experiments),experimentRevisions:ARRAY(raw.experimentRevisions),contributions:ARRAY(raw.contributions),consents:ARRAY(raw.consents),diagnostics:ARRAY(raw.diagnostics),publicNotes:ARRAY(raw.publicNotes),
     warnings:[{code:'guest-local-only',message:'Гостевые личные архивы могут сохраняться в облаке, но их содержимое не является исследовательской телеметрией и не включено в показатели использования без отдельного основания.'},{code:'identity',message:'Исторические гостевые устройства не объединены в людей. Число устройств не равно числу людей.'},...sources.filter(s=>!s.ok||s.truncated).map(s=>({code:'source-incomplete',message:`Источник «${s.label}» ${s.truncated?'загружен не полностью':'недоступен'}.`}))]};

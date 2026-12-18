@@ -22,8 +22,10 @@ try{
   await page.locator('body.setka-sheet-layout').waitFor();
   const dock=page.locator('#st34Nav'),card=page.locator('#st34Layer');
   const tab=key=>dock.locator(`[data-p="${key}"]`);
-  assert.deepEqual(await dock.locator('.st-dock-label').allTextContents(),['Сегодня','Заметки','Пульс','Состояния','Я']);
+  assert.deepEqual(await dock.locator('.st-dock-label').allTextContents(),['Сегодня','Заметки','Пульс','Состояния','События','Я']);
   assert.equal(await dock.locator('[data-p="patterns"]').count(),0);
+  assert.equal(await dock.locator('button[data-p]').count(),6);
+  assert.equal(await dock.locator('[data-p="events"]').count(),1);
   assert.equal(await page.locator('#st34SensorQuick').isVisible(),false);
   assert.equal(await page.locator('#allPatternsPanel .pattern-tile').count(),await page.evaluate(()=>window.SetkaPatternRegistryV1.ids().length));
   await tab('today').click();
@@ -36,9 +38,75 @@ try{
   await tab('today').click();await card.waitFor({state:'hidden'});
   assert.equal(await tab('today').getAttribute('aria-expanded'),'false');
   await tab('today').click();await card.waitFor({state:'visible'});
+  const fixedHeader=page.locator('#stTodayFixedHeader');await fixedHeader.waitFor();const topBefore=(await fixedHeader.boundingBox()).y;
+  const grip=page.locator('#st34SheetGrip'),layerBefore=(await card.boundingBox()).height;
+  await grip.press('ArrowDown');assert.ok(Math.abs((await fixedHeader.boundingBox()).y-topBefore)<1);
+  assert.ok((await card.boundingBox()).height<layerBefore);
+  await grip.press('End');
+  await page.waitForFunction(()=>document.querySelector('#st34Layer>.st-wrap').getBoundingClientRect().top>=document.querySelector('#stTodayFixedHeader').getBoundingClientRect().bottom);
+  await card.locator('.st-wrap').evaluate(el=>el.scrollTop=250);
+  assert.ok(Math.abs((await fixedHeader.boundingBox()).y-topBefore)<1);
+  assert.ok(await card.locator('.st-wrap').evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('#stTodayFixedHeader').getBoundingClientRect().bottom));
+  const gripRect=await grip.boundingBox();await page.mouse.move(gripRect.x+gripRect.width/2,gripRect.y+gripRect.height/2);await page.mouse.down();await page.mouse.move(gripRect.x+gripRect.width/2,gripRect.y+gripRect.height/2+110,{steps:8});await page.mouse.up();
+  assert.ok(Math.abs((await fixedHeader.boundingBox()).y-topBefore)<1);
+  await grip.press('End');await card.locator('.st-wrap').evaluate(el=>el.scrollTop=0);
+  // Test the ring while dates overlap it in both directions, not just when snapped.
+  const ring=card.locator('.st-day-carousel-center'),calendarViewport=card.locator('.st-day-carousel-viewport');
+  const readRing=()=>ring.evaluate(el=>{const c=getComputedStyle(el),r=el.getBoundingClientRect(),lane=el.previousElementSibling;return {x:r.x,y:r.y,w:r.width,h:r.height,color:c.borderTopColor,opacity:c.opacity,z:Number(c.zIndex),laneZ:Number(getComputedStyle(lane).zIndex),laneIsolation:getComputedStyle(lane).isolation,filter:c.filter,pointer:c.pointerEvents}});
+  const baseline=await readRing();assert.equal(baseline.opacity,'1');assert.equal(baseline.laneIsolation,'isolate');assert.equal(baseline.filter,'none');assert.equal(baseline.pointer,'none');assert.ok(baseline.z>baseline.laneZ);
+  for(const direction of [-1,1]){
+    const v=await calendarViewport.boundingBox(),x=v.x+v.width/2,y=baseline.y+baseline.h/2;
+    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+direction*v.width/7*.40,y,{steps:6});
+    assert.deepEqual(await readRing(),baseline);
+    assert.ok(await ring.evaluate(el=>{const r=el.getBoundingClientRect();el.style.pointerEvents='auto';try{for(const sign of [-1,1]){const x=r.x+r.width/2+sign*(r.width/2-1),y=r.y+r.height/2;const stack=document.elementsFromPoint(x,y);const date=stack.find(e=>e.closest('.st-day-carousel-lane'));if(date&&stack.indexOf(el)>stack.indexOf(date))return false}return true}finally{el.style.removeProperty('pointer-events')}}));
+    await sleep(150);await page.mouse.up();await sleep(400);assert.deepEqual(await readRing(),baseline);
+  }
+  await page.getByRole('button',{name:'Информация о вкладке Сегодня'}).click();
+  const guide=page.getByRole('dialog',{name:'Информация о вкладке Сегодня'});await guide.waitFor();
+  assert.deepEqual(await guide.locator('.st-guide-block h3').allTextContents(),['Календарь','Сквиш дня','Начать сессию','Эмодзи-сквиш','Мои состояния','Что было сегодня?','Заметки','Итоги дня','Пульс','Журнал дня','Что ты узнаёшь о себе']);
+  assert.equal(await guide.locator('.st-guide-block').first().locator('h4').textContent(),'Развёрнутый календарь');
+  assert.equal(await guide.locator('.st-guide-mood-key>div').count(),5);
+  assert.equal(await guide.locator('.st-guide-growth>.st-day-guide-example').count(),7);
+  assert.equal(await guide.locator('.st-guide-play-only').count(),1);
+  assert.ok((await guide.innerText()).includes('У каждого настроения свой цвет, который отражается на сквише дня.'));
+  await guide.getByRole('button',{name:'Закрыть'}).click();
+  await page.getByRole('button',{name:'Настройки сквиша дня'}).click();
+  const daySettings=page.getByRole('dialog',{name:'Настройки сквиша дня'});await daySettings.waitFor();
+  assert.equal(await daySettings.locator('.st-day-guide-colors,.st-day-guide-flags').count(),0);
+  const preview=daySettings.locator('.st-day-guide-demo');const originalOrbits=await preview.locator('.st-footprint-layer').evaluateAll(els=>els.map(e=>e.outerHTML));const originalDots=await preview.locator('.st-day-mark-lit').evaluateAll(els=>els.map(e=>e.outerHTML));
+  await preview.locator('[data-demo-body-host] svg').evaluate(el=>{el.dataset.testIdentity='fixed'});const beforeColors=await preview.locator('[data-demo-body-host] .st-footprint-layer ellipse').evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke));assert.ok(new Set(beforeColors).size>1);
+  for(const minute of ['0','180','1080','1440']){await daySettings.getByRole('slider',{name:'Время дня в примере'}).fill(minute);assert.equal(await preview.locator('[data-demo-body-host] svg').getAttribute('data-test-identity'),'fixed');assert.deepEqual(await preview.locator('[data-demo-body-host] .st-footprint-layer ellipse').evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke)),beforeColors);}
+  await daySettings.getByRole('slider',{name:'Время дня в примере'}).fill('180');
+  assert.deepEqual(await preview.locator('.st-footprint-layer').evaluateAll(els=>els.map(e=>e.outerHTML)),originalOrbits);
+  assert.deepEqual(await preview.locator('.st-day-mark-lit').evaluateAll(els=>els.map(e=>e.outerHTML)),originalDots);
+  assert.equal(await daySettings.locator('.st-day-frame-preview-cell').count(),7);
+  await daySettings.getByRole('button',{name:'Ледяной голубой'}).click();
+  await daySettings.getByRole('slider',{name:'Насыщенность кольца выбранного дня'}).fill('100');
+  for(const name of ['Серебро','Стальной']){const c=await daySettings.getByRole('button',{name,exact:true}).locator('i').evaluate(el=>getComputedStyle(el).borderTopColor);const [r,g,b]=c.match(/\d+/g).map(Number);assert.equal(r,g);assert.equal(g,b)}
+  await daySettings.getByRole('slider',{name:'Насыщенность кольца выбранного дня'}).fill('83');
+  assert.deepEqual(await preview.locator('.st-footprint-layer').evaluateAll(els=>els.map(e=>e.outerHTML)),originalOrbits);
+  await daySettings.getByRole('slider',{name:'Насыщенность цветов сквиша дня'}).fill('37');
+  // Force only preference localStorage writes to fail; IndexedDB must still persist them.
+  await page.evaluate(()=>{const original=Storage.prototype.setItem;window.__restoreDayStorage=()=>Storage.prototype.setItem=original;Storage.prototype.setItem=function(k,v){if(String(k).includes('setka:day-squish-settings:v2'))throw new DOMException('Quota','QuotaExceededError');return original.call(this,k,v)}});
+  await daySettings.getByRole('button',{name:'Сохранить настройки',exact:true}).click();
+  await daySettings.getByRole('button',{name:'✓ Настройки сохранены'}).waitFor();
+  await page.evaluate(()=>window.__restoreDayStorage());
+  await daySettings.getByRole('button',{name:'Закрыть'}).click();
+  await page.getByRole('button',{name:'Настройки сквиша дня'}).click();
+  await daySettings.waitFor();assert.equal(await daySettings.getByRole('slider',{name:'Насыщенность цветов сквиша дня'}).inputValue(),'37');
+  assert.equal(await daySettings.getByRole('button',{name:'Ледяной голубой'}).getAttribute('aria-pressed'),'true');
+  assert.equal(await daySettings.getByRole('slider',{name:'Насыщенность кольца выбранного дня'}).inputValue(),'83');
+  await daySettings.getByRole('button',{name:'Закрыть'}).click();
+  await card.locator('.st-day-toggle').click();
+  const selected=card.locator('.st-day-month-panel:not([aria-hidden]) button[data-day]').first();const selectedKey=await selected.getAttribute('data-day');await selected.click();
+  assert.equal(await card.locator('.st-day-toggle').getAttribute('aria-expanded'),'true');
+  assert.equal(await card.locator('.st-day-month-panel:not([aria-hidden]) button[data-day="'+selectedKey+'"]').getAttribute('aria-pressed'),'true');
+  await card.locator('.st-day-toggle').click();
+  await card.getByRole('button',{name:'Вернуться к сегодня'}).click().catch(()=>{});
   await tab('notes').click();assert.match(await card.innerText(),/Заметки/);
   const plain=card.locator('#stPlainNoteText');await plain.waitFor();assert.equal(await plain.evaluate(el=>document.activeElement===el),false);
   assert.equal(await card.getByRole('button',{name:'Написать заметку',exact:true}).count(),0);
+  await plain.fill('Черновик оборота');await card.getByRole('button',{name:'Перевернуть карточку: аналитика'}).click();await card.locator('.st-section-reverse').waitFor();await card.getByRole('button',{name:'Вернуть лицевую сторону'}).click();await plain.waitFor();assert.equal(await plain.inputValue(),'Черновик оборота');await plain.fill('');
   await plain.focus();
   await page.evaluate(()=>{
     Object.defineProperties(visualViewport,{height:{configurable:true,value:340},offsetTop:{configurable:true,value:64}});
@@ -102,24 +170,27 @@ try{
   await page.waitForFunction(()=>document.getElementById('stPlainNoteText').value===''&&document.querySelector('#stNotesFeed .st34-note-text')?.textContent==='Черновик простой заметки');
   assert.equal(await feed.locator('[data-note-id]').count(),4);
   await tab('pulse').click();assert.match(await card.innerText(),/Пульс/);
-  const bluetooth=await page.evaluate(()=>!!navigator.bluetooth);
-  assert.equal(await page.getByRole('button',{name:/Подключить пульсометр/}).count(),bluetooth?1:0);
-  if(!bluetooth)assert.match(await card.innerText(),/Этот браузер не поддерживает/);
+  const bluetooth=await page.evaluate(()=>typeof navigator.bluetooth?.requestDevice==='function'&&window.isSecureContext);
+  const connect=card.locator('[data-connect]');await connect.waitFor();assert.match(await connect.innerText(),/Подключить устройство/);
+  if(!bluetooth){await connect.click();await card.getByRole('link',{name:'Открыть Bluefy'}).waitFor();}
   await tab('symptoms').click();
   await card.locator('.st34-add-state').click();await page.getByRole('button',{name:'Усталость',exact:true}).click();
   await card.locator('.st34-mark-btn').first().click();
   await card.locator('.st34-mark-editor.open input[type=range]').fill('6');
   await card.locator('.st34-mark-save').first().click();
   assert.ok((await page.evaluate(()=>window.SetkaStandaloneV34.getData().checkins.length))>0);
+  await tab('events').click();assert.match(await card.innerText(),/История событий/);await card.getByRole('button',{name:'Перевернуть карточку: аналитика'}).click();await card.locator('.st-section-reverse').waitFor();await card.getByRole('button',{name:'Вернуть лицевую сторону'}).click();
   await tab('me').click();await page.getByRole('button',{name:/Аккаунт SETKA/}).waitFor();assert.equal(await page.locator('#st40DataSettingsButton').count(),0);
   assert.equal(await card.locator('#stReplaySettings').count(),0);
   mkdirSync('tests/visual-smoke',{recursive:true});
   await page.screenshot({path:'tests/visual-smoke/bottom-card-me.png'});
   await page.getByRole('button',{name:'Свернуть карточку',exact:true}).click();await card.waitFor({state:'hidden'});
-  console.log('FIVE WORKING DOCK SECTIONS AND COLLAPSIBLE CARD PASS');
+  console.log('SIX WORKING DOCK SECTIONS AND COLLAPSIBLE CARD PASS');
 
   // Real UI start, pattern, draft note, final feedback. Every record stays local.
   await tab('today').click();
+  const moodCard=card.locator('.st-day-card').filter({has:page.locator('.st-day-mood-chronology')});
+  await moodCard.getByRole('button',{name:'Хорошо',exact:true}).click();await moodCard.locator('.st-day-mood-cell').first().waitFor();await moodCard.getByRole('button',{name:'Добавить настроение'}).click();await moodCard.getByRole('button',{name:'Хорошо',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('.st-day-mood-cell').length>=2);
   await page.getByRole('button',{name:/^Начать сессию/}).click();
   await page.getByRole('button',{name:'Расслабиться',exact:true}).click();
   await card.locator('.st-face').nth(2).click();
@@ -128,6 +199,7 @@ try{
   await page.getByRole('button',{name:'Открыть паттерн RGB Glitch Rings. Удерживай, чтобы сохранить',exact:true}).click();
   await page.locator('#gameScreen.active').waitFor();
   assert.equal(await dock.isVisible(),false,'immersive pattern viewing must hide the bottom navigation');
+  await page.getByRole('button',{name:'Отметить настроение во время игры'}).click();await page.locator('#st34QuickMarks .st-game-mood-choices button').first().click();assert.ok(await page.evaluate(()=>{const C=window.SetkaStandaloneV34,id=C.getActiveSession()?.id;return C.getData().events.some(e=>e.type==='day_mood_v1'&&e.sessionId===id)}));
   const controls=await page.locator('#gameScreen .bottom-controls').boundingBox();
   assert.ok(controls.y+controls.height<844,'game controls must fit at the bottom of the screen');
   // Saving a favorite must remain functional but be SILENT in immersive mode.
