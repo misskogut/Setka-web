@@ -81,7 +81,7 @@
 
   // During a turn the existing sheet belongs to the reverse face. Never
   // duplicate forms, editors or account subscriptions for the desktop.
-  let reverse=null;
+  let reverse=null,sheetResize=null;
   function prepareDesktop(back){
     if(reverse||desktop==='cycle')return;
     if(visible()&&page!==desktop)close('turn');
@@ -148,6 +148,13 @@
   function sync(){
     if(visible()){page=panelPage()||page;contentPage=page}
     const opened=visible();
+    // On the reverse, only the selected root section is the desktop.
+    // Other dock routes keep their ordinary sheet presentation.
+    const desktopSurface=opened&&!!reverse&&page===reverse;
+    const changed=layer.classList.contains('st-desktop-surface')!==desktopSurface;
+    layer.classList.toggle('st-desktop-surface',desktopSurface);
+    grip.hidden=desktopSurface;
+    if(changed&&!desktopSurface)sheetResize?.refresh();
     layer.setAttribute('aria-hidden',String(!opened));backdrop.classList.toggle('hidden',!opened||!!reverse);
     const heading=wrap.querySelector('.st-title');if(heading){heading.id='st34SheetTitle';layer.setAttribute('aria-labelledby',heading.id)}
     for(const button of nav.querySelectorAll('[data-p]')){
@@ -396,7 +403,7 @@
     e.preventDefault();e.stopImmediatePropagation();activate(button.dataset.p);
   },true);
   grip.onclick=()=>close('handle');backdrop.onclick=()=>close('outside');
-  window.SetkaPanelResizeV1?.attach(layer,{handle:grip,minHeight:160});
+  sheetResize=window.SetkaPanelResizeV1?.attach(layer,{handle:grip,minHeight:160,enabled:()=>!layer.classList.contains('st-desktop-surface')});
   // WebKit can omit the compatibility click after the resize handle
   // captures a touch. Dispatch one tap, never a second click or a drag.
   let gripTouch=null;
@@ -410,7 +417,7 @@
   grip.addEventListener('touchcancel',()=>gripTouch=null);
   grip.addEventListener('touchend',e=>{
     const tap=gripTouch;gripTouch=null;
-    if(!tap||e.touches.length||!e.cancelable)return;
+    if(grip.hidden||!tap||e.touches.length||!e.cancelable)return;
     e.preventDefault();grip.click();
   },{passive:false});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&visible()&&!document.querySelector('#st34InfoOverlay,#st34Choice,.modal-backdrop.active'))close('escape')});
@@ -457,5 +464,5 @@
   }
   wrap.addEventListener('focusin',()=>{viewport();requestAnimationFrame(viewport)});
   window.visualViewport?.addEventListener('resize',viewport);window.visualViewport?.addEventListener('scroll',viewport);window.addEventListener('resize',viewport);
-  window.__SETKA_SHEET_LAYOUT_V1__={version:'1.4.0',close,activate,getScroller,prepareDesktop,restoreFront};if(title()==='Сегодня')C.mountTodayPanoramaFlip(wrap.querySelector('#stBody'));sync();
+  window.__SETKA_SHEET_LAYOUT_V1__={version:'1.4.2',close,activate,getScroller,prepareDesktop,restoreFront};if(title()==='Сегодня')C.mountTodayPanoramaFlip(wrap.querySelector('#stBody'));sync();
 })();

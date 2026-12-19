@@ -254,3 +254,30 @@ body:has(#setkaCycleBack[data-desktop]) .setka-cycle-edge{width:16px}
 .st-desk svg[viewBox="0 0 380 230"] path{stroke:currentColor;stroke-width:1.2px;vector-effect:non-scaling-stroke;fill:transparent}
 .st-desk-options svg[viewBox="0 0 380 230"] path{stroke-width:.85px}
 .st-desk-options button:focus-visible,.st-dock-edit-item:focus-visible{outline:1px solid white;outline-offset:-2px}
+
+/* APP-142: the chosen reverse route is the desktop itself, not a sheet.
+   Keep the existing live content and leave the normal dock below it. */
+body.setka-sheet-layout #setkaCycleBack[data-desktop] > #st34Layer.st-desktop-surface {
+  position:absolute;
+  inset:var(--setka-cycle-card-top, 12px) 0 calc(var(--setka-cycle-card-bottom, var(--setka-dock-space)) + var(--setka-keyboard-inset)) 0;
+  width:100%;
+  max-width:none;
+  height:auto!important;
+  max-height:none!important;
+  min-height:0;
+  box-sizing:border-box;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  transform:none;
+  transition:none;
+  background:#000;
+}
+body.setka-sheet-layout #setkaCycleBack[data-desktop] > #st34Layer.st-desktop-surface > .st-sheet-grip {display:none!important}
+body.setka-sheet-layout #setkaCycleBack[data-desktop] > #st34Layer.st-desktop-surface > .st-wrap {
+  flex:1 1 0;
+  max-height:none;
+  min-height:0;
+  box-sizing:border-box;
+}
+body.setka-sheet-layout #setkaCycleBack[data-desktop] > #st34Layer.st-desktop-surface > .st-wrap:has(>.st-today-panorama-reverse:not([hidden])) > .st-today-header {margin-top:0}

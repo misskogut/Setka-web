@@ -25,8 +25,18 @@ async function testDesktopDock(){
   nav('me');await turn(true);
   check(find('#setkaCycleBack').dataset.desktop===key,'selected surface');
   check(find('#setkaCycleBack #st34Layer:not(.hidden)')&&document.querySelectorAll('#st34Layer').length===1,'single live panel');
+  const panel=find('#st34Layer'),surface=getComputedStyle(panel);
+  check(panel.classList.contains('st-desktop-surface'),'desktop presentation');
+  check(surface.borderTopWidth==='0px'&&surface.borderRadius==='0px'&&surface.transform==='none','no sheet frame or transform');
+  check(getComputedStyle(find('#st34SheetGrip')).display==='none','no resize handle');
+  const bounds=panel.getBoundingClientRect(),back=find('#setkaCycleBack').getBoundingClientRect();
+  check(Math.abs(bounds.width-back.width)<2&&bounds.height>back.height-150,'fills desktop above dock');
+  nav('me');
+  check(!panel.classList.contains('st-desktop-surface')&&getComputedStyle(find('#st34SheetGrip')).display!=='none','ordinary tab remains a sheet');
+  click('#st34SheetGrip');
+  check(panel.classList.contains('st-desktop-surface'),'return restores desktop');
   await turn(false);
-  check(find('body > #st34Layer.hidden'),'front restored');
+  check(find('body > #st34Layer.hidden')&&!panel.classList.contains('st-desktop-surface'),'front restored');
  }
  nav('me');click('.st-desk-current button');nav('me');await turn(true);
  check(getComputedStyle(find('#setkaCycleBack iframe')).display!=='none','cycle');
@@ -51,6 +61,7 @@ async function testDesktopGrip(page){
  await tap('#st34Nav [data-p=events]');
  await tap('#st34SheetGrip');
  await page.waitForFunction(()=>document.querySelector('#st34Layer .st-title').textContent==='Состояния');
- await tap('#st34SheetGrip');
+ await page.waitForFunction(()=>document.querySelector('#st34Layer').classList.contains('st-desktop-surface'));
+ await tap('#st34Nav [data-p=symptoms]');
  await page.waitForFunction(()=>window.SETKA_CYCLE_LAB.getSide()==='setka');
 }

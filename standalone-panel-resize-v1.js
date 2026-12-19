@@ -21,7 +21,7 @@
     .setka-info-grip::after{content:'';width:38px;height:4px;background:#777;border-radius:3px}
   `;
   document.head.append(style);
-  function attach(panel,{handle,minHeight=180,maxHeight}={}){
+  function attach(panel,{handle,minHeight=180,maxHeight,enabled=()=>true}={}){
     if(!panel||!handle)return null;
     if(bindings.has(panel))return bindings.get(panel).api;
     const initialHeight=panel.style.height;
@@ -47,7 +47,7 @@
       const {min,max}=limits(),height=Math.max(min,Math.min(max,value));
       fraction=height/max;panel.style.height=`${height}px`;report(height);return height;
     };
-    const refresh=()=>{if(fraction!==null)setHeight(fraction*maximum());else if(panel.getBoundingClientRect().height)report(panel.getBoundingClientRect().height)};
+    const refresh=()=>{if(!enabled())return;if(fraction!==null)setHeight(fraction*maximum());else if(panel.getBoundingClientRect().height)report(panel.getBoundingClientRect().height)};
     function finish(cancelled=false){
       if(!drag)return;
       const previous=drag;drag=null;
@@ -57,7 +57,7 @@
       if(handle.hasPointerCapture?.(previous.id))handle.releasePointerCapture(previous.id);
     }
     function down(e){
-      if(drag||e.isPrimary===false||(e.pointerType==='mouse'&&e.button!==0))return;
+      if(!enabled()||drag||e.isPrimary===false||(e.pointerType==='mouse'&&e.button!==0))return;
       e.preventDefault();e.stopPropagation();suppressClick=false;
       drag={id:e.pointerId,y:e.clientY,height:panel.getBoundingClientRect().height,heightStyle:panel.style.height,fraction,moved:false};
       try{handle.setPointerCapture(e.pointerId)}catch(_){}
@@ -72,6 +72,7 @@
     function lost(e){if(drag&&e.pointerId===drag.id)finish(true)}
     function click(e){if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false}}
     function keyboard(e){
+      if(!enabled())return;
       const {min,max}=limits(),h=panel.getBoundingClientRect().height;
       const value={ArrowUp:h+32,ArrowDown:h-32,Home:min,End:max}[e.key];
       if(value===undefined)return;e.preventDefault();e.stopPropagation();setHeight(value);
