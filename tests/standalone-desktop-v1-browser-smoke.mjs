@@ -51,4 +51,15 @@ try {
   await page.reload();await page.locator('#allPatternsPanel .pattern-tile').first().waitFor();
   assert.equal((await geometry()).cols,4);
   console.log('DESKTOP / MOBILE / RESIZE / SHEET / FUTURE TILE / RELOAD PASS');
+  // APP-142: exercise the actual three-face entry, including every desktop
+  // choice and the WebKit touch return to the ordinary navigation.
+  const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  await phone.route('**/functions/v1/**',r=>r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({ok:true,items:[],notes:[],sessions:[],metrics:{},profile:{}})}));
+  await installPublicationCatalog(phone);
+  await phone.goto(base+'/standalone-v34-cycle-logo3d.html',{waitUntil:'domcontentloaded'});
+  await phone.waitForFunction(()=>window.SETKA_CYCLE_LAB&&window.SETKA_VERTICAL_LOGO_LAB&&window.__SETKA_SHEET_LAYOUT_V1__&&!document.documentElement.hasAttribute('data-setka-boot'));
+  await phone.addScriptTag({path:'tests/desktop-dock.browser.js'});
+  assert.equal(await phone.evaluate(()=>testDesktopDock()),true);
+  await phone.close();
+  console.log('REVERSE DESKTOP / ORDINARY TAB / SINGLE LIVE PANEL PASS');
 } finally {await browser?.close();server.kill()}
