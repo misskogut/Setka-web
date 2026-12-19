@@ -316,7 +316,7 @@
           if(!canvas.isConnected){previewTiles.delete(canvas);continue}
           const panel=canvas.closest('.pattern-panel');
           if(panel?.classList.contains('hidden-left')||panel?.classList.contains('hidden-right'))continue;
-          const rect=canvas.getBoundingClientRect();
+          const rect=window.SetkaCatalogDepthV1?.previewBounds(canvas)||canvas.getBoundingClientRect();
           if(rect.width<4||rect.height<4||rect.bottom<0||rect.top>innerHeight||rect.right<0||rect.left>innerWidth)continue;
           // Do not spend Canvas rendering work on thumbnails fully obscured
           // by the expanded bottom sheet. Partly exposed cards keep moving.
@@ -350,8 +350,11 @@
   }
   for(const event of ["setka:overlay-visibility","setka:sheet-presentation","setka:view"])window.addEventListener(event,syncLibraryPreviews);
   document.addEventListener("visibilitychange",syncLibraryPreviews);reducedPreviewMotion.addEventListener?.("change",syncLibraryPreviews);
-  function drawThumbnail(el,c,f=BASE_PREVIEW_FRAME,id=null){const t=el.getContext("2d"),pid=inferPatternId(c,id);renderPattern(t,el.width,el.height,cloneConfig(c,pid),Number.isFinite(Number(f))?Number(f):BASE_PREVIEW_FRAME,true,pid)}
+  function drawThumbnail(el,c,f=BASE_PREVIEW_FRAME,id=null){const t=el.getContext("2d"),pid=inferPatternId(c,id),frame=Number.isFinite(Number(f))?Number(f):BASE_PREVIEW_FRAME;const depth=window.SetkaCatalogDepthV1;const pose=depth?.poseFor(el);const context=pose&&window.SetkaFanV1?.previewContext?window.SetkaFanV1.previewContext(t,el.width,el.height,frame,pose):t;renderPattern(context,el.width,el.height,cloneConfig(c,pid),frame,true,pid);depth?.painted(el)}
   function renderPreview(el,c,f=BASE_PREVIEW_FRAME,id=null){drawThumbnail(el,c,f,id)}
+  // Same tile instances, recipes and animation clock; refresh only visible previews.
+  function refreshCatalogPreviews(){for(const [el,item] of previewTiles){const rect=el.getBoundingClientRect();if(el.isConnected&&!el.closest('.hidden-left,.hidden-right')&&rect.width>4&&rect.height>4&&rect.bottom>0&&rect.top<innerHeight)drawThumbnail(el,item.config,previewRenderedFrame(item.frame),item.patternId)}}
+  window.addEventListener('setka:catalog-depth',refreshCatalogPreviews);
   function resizeMainCanvas(){const r=app.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.floor(r.width*dpr));canvas.height=Math.max(1,Math.floor(r.height*dpr));canvas.style.width=`${r.width}px`;canvas.style.height=`${r.height}px`;ctx.setTransform(dpr,0,0,dpr,0,0)}
   function startAnimation(){if(animationFrame)return;const tick=now=>{if(!gameScreen.classList.contains("active")){animationFrame=0;return}const baseFrame=(now-animationStart)/16.6667;
       // Universal audio modulation is applied to the ONE shared animation

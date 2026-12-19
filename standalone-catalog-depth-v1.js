@@ -1,0 +1,109 @@
+(()=>{
+'use strict';
+// A view preference only. One catalogue, one tile canvas/recipe, one renderer clock.
+const button=document.getElementById('setkaCatalogDepth'),app=document.getElementById('app'),library=document.getElementById('libraryScreen');
+if(!button||!app||!library||window.SetkaCatalogDepthV1)return;
+const KEY='setka:catalog-preview-dimension:v1',D=1450,RAD=Math.PI/180;
+let enabled=false,transition=null,angle=0,queued=0;
+try{enabled=localStorage.getItem(KEY)==='3d'}catch(_){}
+const style=document.createElement('style');
+style.textContent=`
+#setkaCatalogDepth{position:absolute;z-index:6;top:calc(var(--safe-top,0px) + 101px);right:14px;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;align-items:center;width:66px;height:26px;padding:2px;box-sizing:border-box;border:1px solid #454348;border-radius:14px;background:#151417;color:#99959f;font:600 10px/1 system-ui;cursor:pointer;touch-action:manipulation}
+#setkaCatalogDepth span{z-index:1;text-align:center;pointer-events:none}
+#setkaCatalogDepth i{position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:12px;background:#414047;transition:transform .18s ease;pointer-events:none}
+#setkaCatalogDepth[aria-checked=true] i{transform:translateX(100%)}
+#setkaCatalogDepth[aria-checked=false] span:first-child,#setkaCatalogDepth[aria-checked=true] span:nth-child(2){color:#fff}
+#setkaCatalogDepth:focus-visible{outline:2px solid #a592bc;outline-offset:2px}
+#libraryScreen.setka-music-open #setkaCatalogDepth,#libraryScreen.setka-music-active #setkaCatalogDepth{display:none}
+#libraryScreen.setka-catalog-depth .pattern-tile .thumb-canvas{border-radius:50%!important;border-color:transparent!important;background:#000;box-shadow:none!important;object-fit:contain}
+#libraryScreen.setka-catalog-depth .pattern-tile:not(.unavailable-pattern){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+#libraryScreen.setka-catalog-depth-turn .pattern-tile .thumb-canvas{opacity:0!important}
+#setkaCatalogDepthLayer{position:fixed;inset:0;width:100%;height:100%;z-index:143;pointer-events:none;mix-blend-mode:screen}
+@media(prefers-reduced-motion:reduce){#setkaCatalogDepth i{transition:none}}
+`;
+document.head.appendChild(style);
+const layer=document.createElement('canvas');layer.id='setkaCatalogDepthLayer';layer.hidden=true;layer.setAttribute('aria-hidden','true');document.body.appendChild(layer);
+const ctx=layer.getContext('2d');
+const isThumb=el=>el?.classList?.contains('thumb-canvas')&&!!el.closest('.pattern-tile');
+const activePanel=()=>library.querySelector('.pattern-panel:not(.hidden-left):not(.hidden-right)');
+const max=(x,y)=>Math.max(x,y);
+function state(){
+ button.setAttribute('aria-checked',String(enabled));
+ library.classList.toggle('setka-catalog-depth',enabled);
+}
+function setMode(value){
+ if(transition)return false;
+ enabled=!!value;state();
+ try{localStorage.setItem(KEY,enabled?'3d':'2d')}catch(_){}
+ window.dispatchEvent(new Event('setka:catalog-depth'));
+ return true;
+}
+button.addEventListener('click',()=>setMode(!enabled));
+state();
+// CSS 3D and the canvas layer use the same perspective and card pivot.
+// A preview is mounted above the front surface, not extruded from its bitmap.
+function project(x,y,z,pivot,axis,degrees){
+ const a=degrees*RAD,c=Math.cos(a),s=Math.sin(a);
+ let X=x-pivot.x,Y=y-pivot.y,Z=z;
+ if(axis==='x'){const nextY=Y*c-Z*s;Z=Y*s+Z*c;Y=nextY}
+ else{const nextX=X*c+Z*s;Z=-X*s+Z*c;X=nextX}
+ const k=D/max(200,D-Z);
+ return {x:pivot.x+X*k,y:pivot.y+Y*k,k,z:Z};
+}
+function poseFor(el){
+ if(!enabled||!isThumb(el))return null;
+ const a=transition&&transition.items.has(el)?angle*RAD:0;
+ return {yaw:.4+(transition?.axis==='y'?a:0),pitch:.31+(transition?.axis==='x'?a:0)};
+}
+function beginTurn(axis,pivotRect){
+ if(!enabled||!ctx||!library.classList.contains('active'))return false;
+ endTurn();
+ const panel=activePanel();if(!panel)return false;
+ const bounds=panel.getBoundingClientRect(),origin=pivotRect||app.getBoundingClientRect();
+ const items=new Map();
+ for(const el of panel.querySelectorAll('.pattern-tile .thumb-canvas')){
+  const r=el.getBoundingClientRect();
+  if(r.width<4||r.height<4||r.bottom<=max(0,bounds.top)||r.top>=Math.min(innerHeight,bounds.bottom)||r.right<=0||r.left>=innerWidth)continue;
+  items.set(el,{rect:r,x:(r.left+r.right)/2,y:(r.top+r.bottom)/2,size:Math.min(r.width,r.height)});
+ }
+ if(!items.size)return false;
+ transition={axis,pivot:{x:(origin.left+origin.right)/2,y:(origin.top+origin.bottom)/2},items};
+ const dpr=Math.min(devicePixelRatio||1,2);layer.width=Math.round(innerWidth*dpr);layer.height=Math.round(innerHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+ angle=0;layer.hidden=false;library.classList.add('setka-catalog-depth-turn');draw();return true;
+}
+function draw(){
+ if(!transition)return;
+ ctx.clearRect(0,0,innerWidth,innerHeight);
+ // The front mounted objects reach edge-on as volumes. Once the card turns
+ // away, only their short near-edge crossover can be visible.
+ const face=Math.abs(angle);
+ if(face>104)return;
+ const opacity=Math.min(1,max(0,(104-face)/14));
+ const items=[];
+ for(const [canvas,item] of transition.items){
+  if(!canvas.isConnected)continue;
+  const p=project(item.x,item.y,item.size*.34,transition.pivot,transition.axis,angle);
+  items.push({canvas,item,p});
+ }
+ items.sort((a,b)=>a.p.z-b.p.z);
+ for(const {canvas,item,p} of items){
+  const size=item.size*p.k;
+  ctx.save();ctx.globalAlpha=opacity;ctx.beginPath();ctx.arc(p.x,p.y,size*.5,0,Math.PI*2);ctx.clip();
+  ctx.drawImage(canvas,p.x-size/2,p.y-size/2,size,size);ctx.restore();
+ }
+}
+function turn(degrees){if(!transition)return;angle=Number(degrees)||0;draw()}
+function painted(el){if(!transition?.items.has(el)||queued)return;queued=requestAnimationFrame(()=>{queued=0;draw()})}
+function previewBounds(el){return transition?.items.get(el)?.rect||null}
+function endTurn(){
+ if(queued)cancelAnimationFrame(queued);queued=0;
+ if(!transition)return;
+ transition=null;angle=0;layer.hidden=true;library.classList.remove('setka-catalog-depth-turn');
+ // The next normal library paint uses the original camera automatically.
+ requestAnimationFrame(()=>window.dispatchEvent(new Event('setka:catalog-depth')));
+}
+window.addEventListener('setka:view',e=>{if(e.detail?.view!=='library')endTurn()});
+window.addEventListener('pagehide',endTurn);
+window.addEventListener('resize',endTurn);
+window.SetkaCatalogDepthV1={setMode,poseFor,beginTurn,turn,endTurn,painted,previewBounds,project,getState:()=>({enabled,angle,turning:!!transition,visible:transition?.items.size||0})};
+})();

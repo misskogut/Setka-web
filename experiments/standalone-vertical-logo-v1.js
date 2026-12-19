@@ -95,6 +95,7 @@ function clear3D(){
 }
 function rest(showLogo,{restoreHash=true}={}){
   cancel();
+  window.SetkaCatalogDepthV1?.endTurn();
   logoVisible=!!showLogo;
   progress=logoVisible?1:0;
   document.body.classList.toggle("setka-vlogo-side",logoVisible);
@@ -128,6 +129,7 @@ function startVisual(){
   logo.inert=true;
   document.body.classList.add("setka-vlogo-flip-active");
   const source=currentSource();
+  if(origin==='setka')window.SetkaCatalogDepthV1?.beginTurn('x',card.getBoundingClientRect());
   attachDockToTurningFace();
   // The full-screen DOM planes must turn around the CENTER OF THE CARD,
   // not the middle of the phone viewport. The WebGL wordmark uses that
@@ -158,6 +160,7 @@ function draw(v){
   // WebGL's depth-only card plane hides only geometry physically BEHIND it.
   // Never switch the model off at 50%: that used to make the planet pop out.
   renderSolid({angle:direction*180*(1-p),visible:true});
+  if(origin==='setka')window.SetkaCatalogDepthV1?.turn(-direction*180*p);
 }
 function settle(toLogo){
   const end=toLogo?1:0;

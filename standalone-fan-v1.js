@@ -259,9 +259,10 @@ let rise=0,expansion=0,holdFrame=null,pausedFrames=0,startFrame=null,lastFrame=0
 document.getElementById('patternCanvas').addEventListener('pointerdown',e=>touches.add(e.pointerId))
 for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,e=>touches.delete(e.pointerId),true)
 window.addEventListener('blur',()=>touches.clear())
-function frameContext(ctx,w,h,f){
- const {glyph,motion,space,yaw,pitch}=state
+function frameContext(ctx,w,h,f,previewPose=null){
+ const {glyph,motion,space,yaw,pitch}=previewPose||state
  const custom=glyph>=0, view={space,yaw,pitch,custom,native:false}
+ if(!previewPose){
  if(f<lastFrame||!space||startFrame===null){
   startFrame=space?f:null;pausedFrames=0;holdFrame=null
  }
@@ -271,7 +272,8 @@ function frameContext(ctx,w,h,f){
  lastFrame=f
  if(touches.size)holdFrame??=f
  else if(holdFrame!==null){pausedFrames+=f-holdFrame;holdFrame=null}
- Object.assign(view,{ctx,glyph,motion,rise,expansion,spinTime:((holdFrame??f)-pausedFrames)/60,startTime:startFrame/60})
+ }
+ Object.assign(view,{ctx,glyph,motion,rise:previewPose?0:rise,expansion:previewPose?0:expansion,spinTime:previewPose?f/60:((holdFrame??f)-pausedFrames)/60,startTime:previewPose?0:startFrame/60})
  const t=f/60,rad=Math.min(w,h)/2,sy=sin(yaw),cy=cos(yaw),sx=sin(pitch),cx=cos(pitch)
  const base=ctx.getTransform(),inverse=base.inverse()
  let local,back,last,marks=0
@@ -437,6 +439,8 @@ function frameContext(ctx,w,h,f){
  },set(target,key,value){target[key]=value;return true}})
 }
 window.SetkaFanV1={
+ // Library-only pose: never reads or mutates the active gameplay controls or clock.
+ previewContext(ctx,w,h,f,pose={}){return frameContext(ctx,w,h,f,{glyph:-1,motion:-1,space:true,yaw:pose.yaw??.4,pitch:pose.pitch??.31})},
  context(ctx,w,h,f){return state.space||state.motion>=0||state.glyph>=0?frameContext(ctx,w,h,f):ctx},
  rotate(dx,dy){
   if(!state.space)return false
