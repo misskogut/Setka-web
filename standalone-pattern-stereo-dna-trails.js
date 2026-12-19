@@ -117,9 +117,13 @@ END_SETKA_PATTERN_DESCRIPTOR */
     // The original uses background(0,20), NOT an opaque black fill each frame.
     ctx.globalAlpha=20/255;ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
     ctx.translate(w/2,h/2);
-    let scale=clamp(c.zoom,.3,5);
+    let scale=clamp(c.zoom,.3,5),previewRows=n;
     if(thumbnail){
-      const vertical=n*clamp(c.spacing,4,30)/2,amplitude=clamp(c.amplitude,10,100),horizontal=clamp(c.eyeSeparation,40,260)/2+amplitude;
+      const spacing=clamp(c.spacing,4,30),amplitude=clamp(c.amplitude,10,100),horizontal=clamp(c.eyeSeparation,40,260)/2+amplitude;
+      // Use a centred camera window on the existing 3D history, at the
+      // same proportions as gameplay; do not shrink the entire helix to a bar.
+      if(space)previewRows=Math.min(n,Math.max(24,Math.ceil(3*horizontal/spacing)));
+      const vertical=previewRows*spacing/2;
       const lim=space?Math.hypot(vertical,horizontal,amplitude):Math.max(vertical,horizontal);
       scale*=Math.min(1,(Math.min(w,h)/2-6)/Math.max(1,lim));
     }
@@ -135,8 +139,8 @@ END_SETKA_PATTERN_DESCRIPTOR */
     // do not crop a trail merely because its current row moved offscreen.
     const maxY=h/(2*scale)+4;
     let minSpacing=30;for(const snap of history)minSpacing=Math.min(minSpacing,snap.spacing);
-    const from=Math.max(0,Math.floor(n/2-maxY/minSpacing)-2);
-    const to=Math.min(n,Math.ceil(n/2+maxY/minSpacing)+2);
+    const from=Math.max(0,Math.floor(n/2-maxY/minSpacing)-2,Math.floor((n-previewRows)/2));
+    const to=Math.min(n,Math.ceil(n/2+maxY/minSpacing)+2,Math.ceil((n+previewRows)/2));
     for(let eye=0;eye<2;eye++){
       const sign=eye===0?-1:1;
       for(let i=from;i<to;i++){

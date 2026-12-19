@@ -51,7 +51,7 @@ if(!registry)throw new Error("pattern_registry_required");
     const lift=H>W?-view.rise*unit*.5:0
     const fit=1+view.expansion*(max(.25,min(1,.465*W/R,(H-125-(view.rise+16)*unit)/(2*R)))-1)
     const extent=(3*c.tentacleLength+c.baseRadius)/300+Math.max(.02,c.tentacleLength*c.circleSize/6000);
-    const size=view.preview?Math.min(R*fit*.755,min(W,H)*.39/Math.max(1,extent)):R*fit*.755,depth=.48+.65*.52
+    const size=view.preview?min(W,H)*.36/Math.max(1,extent):R*fit*.755,depth=.48+.65*.52
     const rows=[],width=c.lineWeight
     const a=.43,freq=.473
     const shift=frame*c.colorSpeed*.5
@@ -269,7 +269,11 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
     if(thumb||f<2||t.setkaView){t.fillStyle="#000";t.fillRect(0,0,w,h)}else{t.fillStyle=window.SetkaAudioReactiveV1?.isActive?.()?"rgba(0,0,0,0.36)":"rgba(0,0,0,0.1176470588)";t.fillRect(0,0,w,h)}
     const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("stereo-dna",w,h):null;
     t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));
-    const previewPoints=thumb&&!t.setkaView?.space?Math.min(72,c.numPoints):c.numPoints;
+    // The catalogue is a small window into the same helix, not a miniature
+    // of thousands of pixels of length. Frame its central intact turns.
+    const depthPreview=thumb&&t.setkaView?.space;
+    const visibleRows=Math.max(24,Math.ceil(3*(c.eyeSeparation/2+c.amplitude)/c.spacing));
+    const previewPoints=thumb?Math.min(depthPreview?visibleRows:72,c.numPoints):c.numPoints;
     let scale=c.zoom;
     if(thumb){const vertical=(previewPoints/2)*c.spacing,horizontal=c.eyeSeparation/2+c.amplitude+8,ext=Math.max(vertical,horizontal);scale=Math.min(.96,(Math.min(w,h)/2-5)/Math.max(1,t.setkaView?.space?Math.hypot(vertical,horizontal,c.amplitude):ext))*c.zoom}
     const v=t.setkaView
@@ -293,7 +297,7 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
     }
     t.scale(scale,scale);
     // A normal-size DNA dot becomes subpixel at 180px; never let thumbnails disappear.
-    const previewConfig=thumb?{...c,pointSize:Math.max(c.pointSize,3.4/Math.max(.01,scale))}:c;
+    const previewConfig=thumb?{...c,pointSize:Math.max(c.pointSize,(depthPreview?1.65:3.4)/Math.max(.01,scale))}:c;
     const phase=f*c.timeSpeed;
     drawDnaSpiral(t,-c.eyeSeparation/2,-c.stereoAngle,previewConfig,phase,previewPoints);
     drawDnaSpiral(t,c.eyeSeparation/2,c.stereoAngle,previewConfig,phase,previewPoints);

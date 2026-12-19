@@ -44,3 +44,5 @@ test('DNA and living trails send nonzero depth to the same rigid camera',()=>{
 test('glass shell has distinct content layer during card rotation',()=>{
  const s=read('standalone-catalog-depth-v1.js');assert.match(s,/::before/);assert.match(s,/width:78%;height:78%/);assert.match(s,/createRadialGradient/);assert.match(s,/drawImage\(canvas,p.x-inside\/2/);
 });
+
+test('3D DNA preview frames readable central intact turns rather than the entire long strand',()=>{for(const id of ['stereo-dna','stereo-dna-trails']){const {pen}=makePen(),t=ctx(pen),v=t.setkaView,project=v.projectXYZ,points=[];v.projectXYZ=(x,y,z)=>{points.push([x,y,z]);return project(x,y,z)};const c=reg.defaults(id);reg.render(t,180,180,c,90,true,id);const ys=points.map(p=>p[1]),span=Math.max(...ys)-Math.min(...ys);assert.ok(span>c.spacing*15&&span<c.spacing*c.numPoints*.6);assert.equal(c.numPoints,reg.defaults(id).numPoints)}});
