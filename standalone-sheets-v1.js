@@ -22,6 +22,65 @@
   document.body.classList.add('setka-sheet-layout');
   nav.setAttribute('role','navigation');nav.setAttribute('aria-label','Основные разделы SETKA');
   nav.innerHTML=tabs.map(t=>`<button type="button" data-p="${t.key}" aria-label="${t.label}" aria-controls="st34Layer" aria-expanded="false"><span class="st-dock-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg></span><span class="st-dock-label">${t.label}</span></button>`).join('');
+  // APP-140: presentation preferences only; canonical routes and icons remain unchanged.
+  const dockKey='setka:dock-order:v1', middle=tabs.slice(1,-1).map(t=>t.key);
+  let order=middle.slice();
+  try{const saved=JSON.parse(localStorage.getItem(dockKey));if(Array.isArray(saved))order=[...new Set(saved.filter(k=>middle.includes(k)))];}catch(_){}
+  const originalButtons=new Map([...nav.querySelectorAll('button[data-p]')].map(b=>[b.dataset.p,b]));
+  const lane=document.createElement('div');lane.className='st-dock-lane';
+  const dockStyle=document.createElement('style');dockStyle.textContent=`
+  body.setka-sheet-layout #st34Nav{grid-template-columns: minmax(52px,1fr) minmax(0,4fr) minmax(52px,1fr)}
+  #st34Nav .st-dock-lane{display:flex;min-width:0;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain}
+  #st34Nav .st-dock-lane::-webkit-scrollbar{display:none}
+  #st34Nav .st-dock-lane button{flex:1 0 62px}
+  .st-dock-editor{padding:12px;color:#fff}
+  .st-dock-editor h3{margin:0 0 8px;font-size:15px}
+  .st-dock-editor p{font-size:11px;color:#aaa;margin:8px 0}
+  .st-dock-edit-row{display:flex;gap:5px;overflow-x:auto;padding:8px 0;align-items:center}
+  .st-dock-edit-item{position:relative;flex:0 0 60px;text-align:center;border:1px solid #555;border-radius:16px;padding:12px 2px 6px;font-size:9px;user-select:none;touch-action:none}
+  .st-dock-edit-item svg{width:22px;height:22px;display:block;margin:0 auto 5px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .st-dock-edit-item button{color:white;background:#222;border:1px solid #777;border-radius:50%;width:24px;height:24px;padding:0}
+  .st-dock-edit-item .st-dock-remove{position:absolute;right:0;top:0;width:19px;height:19px}
+  .st-dock-edit-item[data-dragging]{opacity:.5;outline:1px solid white;touch-action:none}
+  .st-dock-edit-item[data-fixed]{opacity:.7}
+  .st-dock-edit-item.st-dock-add{background:transparent;color:white;cursor:pointer}
+  `;document.head.append(dockStyle);
+  function renderDock(){
+    lane.replaceChildren(...order.map(k=>originalButtons.get(k)));
+    nav.replaceChildren(originalButtons.get('today'),lane,originalButtons.get('me'));
+  }
+  function persistDock(){try{localStorage.setItem(dockKey,JSON.stringify(order))}catch(_){}renderDock();queueSync()}
+  function mountDockEditor(body){
+    const editor=document.createElement('section');editor.className='st-card st-dock-editor';body.prepend(editor);
+    const heading=document.createElement('h3');heading.textContent='Нижняя панель';
+    const hint=document.createElement('p');hint.textContent='Сегодня и Я закреплены. Удерживай значок, чтобы переместить его.';
+    const row=document.createElement('div');row.className='st-dock-edit-row';
+    const label=document.createElement('p');label.textContent='Добавить вкладку';
+    const available=document.createElement('div');available.className='st-dock-edit-row';
+    editor.append(heading,hint,row,label,available);
+    function icon(t){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+t.icon+'</svg>'}
+    function change(next){order=next;persistDock();draw()}
+    function draw(){
+      row.replaceChildren();available.replaceChildren();
+      for(const key of ['today',...order,'me']){
+        const t=tabs.find(t=>t.key===key),item=document.createElement('div');
+        item.className='st-dock-edit-item';item.dataset.key=key;item.innerHTML=icon(t)+t.label;row.append(item);
+        if(!middle.includes(key)){item.dataset.fixed='';continue}
+        const remove=document.createElement('button');remove.type='button';remove.className='st-dock-remove';remove.textContent='×';remove.setAttribute('aria-label','Убрать '+t.label);remove.onclick=()=>change(order.filter(k=>k!==key));item.append(remove);
+        item.tabIndex=0;item.setAttribute('aria-label',t.label+'. Стрелки влево и вправо меняют порядок');
+        item.onkeydown=e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const next=order.slice(),i=next.indexOf(key),j=i+(e.key==='ArrowLeft'?-1:1);if(j>=0&&j<next.length){[next[i],next[j]]=[next[j],next[i]];change(next);row.querySelector('[data-key="'+key+'"]')?.focus()}};
+        let gesture=null,timer=0;
+        item.onpointerdown=e=>{if(e.target.closest('button')||e.button!==0)return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY,ready:false};timer=setTimeout(()=>{if(!gesture)return;gesture.ready=true;item.dataset.dragging='';try{item.setPointerCapture(gesture.id)}catch(_){}},350)};
+        item.onpointermove=e=>{if(!gesture||gesture.id!==e.pointerId)return;if(!gesture.ready&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8){clearTimeout(timer);gesture=null}};
+        function finish(e,cancel=false){clearTimeout(timer);const g=gesture;gesture=null;delete item.dataset.dragging;if(!g?.ready||cancel)return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.st-dock-edit-item[data-key]')?.dataset.key;if(!order.includes(target)||target===key)return;const next=order.filter(k=>k!==key);next.splice(order.indexOf(target),0,key);change(next)}
+        item.onpointerup=e=>finish(e);item.onpointercancel=e=>finish(e,true);
+      }
+      for(const key of middle.filter(k=>!order.includes(k))){const t=tabs.find(t=>t.key===key),b=document.createElement('button');b.type='button';b.className='st-dock-edit-item st-dock-add';b.innerHTML=icon(t)+t.label;b.setAttribute('aria-label','Добавить '+t.label);b.onclick=()=>change([...order,key]);available.append(b)}
+      label.hidden=!available.childElementCount;
+    }
+    draw();
+  }
+  renderDock();
   layer.setAttribute('role','region');
   const grip=document.createElement('button');grip.type='button';grip.id='st34SheetGrip';grip.className='st-sheet-grip';grip.setAttribute('aria-label','Свернуть карточку');grip.innerHTML='<span aria-hidden="true"></span>';layer.prepend(grip);
   const backdrop=document.createElement('button');backdrop.type='button';backdrop.id='st34SheetBackdrop';backdrop.className='hidden';backdrop.tabIndex=-1;backdrop.setAttribute('aria-label','Свернуть открытую карточку');document.body.appendChild(backdrop);
@@ -235,6 +294,7 @@
   C.screen=function(screenTitle,copy='',kicker='SETKA',back){
     const rootBack=back===C.showPatterns||(fromDock&&pageByTitle[screenTitle]===page);
     const body=nativeScreen(screenTitle,copy,kicker,rootBack?()=>close('back'):back);
+    if(screenTitle==='Я')mountDockEditor(body);
     page=panelPage(screenTitle,kicker)||page;contentPage=page;wrap.scrollTop=0;savedRoute=null;if(screenTitle!=="Сегодня")mountFlip(screenTitle,body);sync();
     return body;
   };
