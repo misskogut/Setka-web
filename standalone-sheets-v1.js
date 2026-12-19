@@ -397,6 +397,22 @@
   },true);
   grip.onclick=()=>close('handle');backdrop.onclick=()=>close('outside');
   window.SetkaPanelResizeV1?.attach(layer,{handle:grip,minHeight:160});
+  // WebKit can omit the compatibility click after the resize handle
+  // captures a touch. Dispatch one tap, never a second click or a drag.
+  let gripTouch=null;
+  grip.addEventListener('touchstart',e=>{
+    gripTouch=e.touches.length===1?e.touches[0]:null;
+  },{passive:true});
+  grip.addEventListener('touchmove',e=>{
+    const p=e.touches[0];
+    if(gripTouch&&(!p||Math.hypot(p.clientX-gripTouch.clientX,p.clientY-gripTouch.clientY)>=4))gripTouch=null;
+  },{passive:true});
+  grip.addEventListener('touchcancel',()=>gripTouch=null);
+  grip.addEventListener('touchend',e=>{
+    const tap=gripTouch;gripTouch=null;
+    if(!tap||e.touches.length||!e.cancelable)return;
+    e.preventDefault();grip.click();
+  },{passive:false});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&visible()&&!document.querySelector('#st34InfoOverlay,#st34Choice,.modal-backdrop.active'))close('escape')});
   new MutationObserver(queueSync).observe(layer,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
   new MutationObserver(queueSync).observe(game,{attributes:true,attributeFilter:['class']});

@@ -33,3 +33,24 @@ async function testDesktopDock(){
  await turn(false);
  return true;
 }
+
+// Browser driver check for the WebKit path where pointer capture consumes
+// the native click. Use an isolated page with touch enabled.
+async function testDesktopGrip(page){
+ const tap=s=>page.locator(s).first().tap();
+ const me='#st34Nav [data-p=me]';
+ await tap(me);
+ await tap('.st-desk-options button:nth-child(5)');
+ await tap(me);
+ await page.evaluate(()=>window.SETKA_CYCLE_LAB.flip(true));
+ await page.waitForFunction(()=>window.SETKA_CYCLE_LAB.getSide()==='cycle');
+ for(const value of [true,false]){
+  await page.evaluate(v=>window.SETKA_VERTICAL_LOGO_LAB.flip(v),value);
+  await page.waitForFunction(v=>window.SETKA_VERTICAL_LOGO_LAB.getSide()===(v?'logo':'cycle')&&!window.SETKA_VERTICAL_LOGO_LAB.getState().animating,value);
+ }
+ await tap('#st34Nav [data-p=events]');
+ await tap('#st34SheetGrip');
+ await page.waitForFunction(()=>document.querySelector('#st34Layer .st-title').textContent==='Состояния');
+ await tap('#st34SheetGrip');
+ await page.waitForFunction(()=>window.SETKA_CYCLE_LAB.getSide()==='setka');
+}
