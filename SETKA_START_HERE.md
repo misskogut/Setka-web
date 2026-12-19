@@ -1,3 +1,7 @@
+## «Сквиш для мозга» · веб SETKA
+
+**Единая рабочая ветка [setka-web](https://github.com/misskogut/Setka-web/tree/setka-web)** для всех моделей. Вход через GitHub, без привязки к чату, модели или режиму Work. Сначала прочитай [SETKA_WEB.md](https://github.com/misskogut/Setka-web/blob/setka-web/SETKA_WEB.md) и текущий HEAD этой ветки. Для кода указывай ref и branch явно. Корневой фронт main отличается от версионной вебки. Ветки release/* и незавершённая публикация не блокируют продолжение работы. Инструкции для специальных сеансов VERSTAK / Senior не запускаются обычным запросом о вебке.
+
 # SETKA — START HERE
 
 Status: canonical onboarding entrypoint for future architecture / Work reviews.
