@@ -60,7 +60,7 @@
     function finalUIReady(){
       const nav=document.getElementById("st34Nav");
       if(!window.SetkaApp||!window.SetkaStandaloneV34||!window.__SETKA_SHEET_LAYOUT_V1__||!document.body?.classList.contains("setka-sheet-layout"))return false;
-      if(nav?.querySelectorAll(".st-dock-icon svg").length!==5)return false;
+      if(!nav?.querySelector('[data-p="today"] .st-dock-icon svg')||!nav?.querySelector('[data-p="me"] .st-dock-icon svg'))return false;
       if(document.getElementById("setkaVerticalLogo")&&(!window.SETKA_CYCLE_LAB||!window.SETKA_VERTICAL_LOGO_LAB))return false;
       return true;
     }
