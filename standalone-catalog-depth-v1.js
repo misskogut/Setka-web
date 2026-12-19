@@ -8,14 +8,15 @@ let enabled=false,transition=null,angle=0,queued=0;
 try{enabled=localStorage.getItem(KEY)==='3d'}catch(_){}
 const style=document.createElement('style');
 style.textContent=`
-#setkaCatalogDepth{position:absolute;z-index:6;top:calc(var(--safe-top,0px) + 101px);right:14px;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;align-items:center;width:66px;height:26px;padding:2px;box-sizing:border-box;border:1px solid #454348;border-radius:14px;background:#151417;color:#99959f;font:600 10px/1 system-ui;cursor:pointer;touch-action:manipulation}
+#setkaCatalogDepth{position:absolute;z-index:6;top:calc(var(--safe-top,0px) + 101px);right:max(14px,calc((100% - 432px)/2 + 12px));isolation:isolate;display:grid;grid-template-columns:1fr 1fr;align-items:center;width:66px;height:26px;padding:2px;box-sizing:border-box;border:1px solid #454348;border-radius:14px;background:#151417;color:#99959f;font:600 10px/1 system-ui;cursor:pointer;touch-action:manipulation}
 #setkaCatalogDepth span{z-index:1;text-align:center;pointer-events:none}
 #setkaCatalogDepth i{position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:12px;background:#414047;transition:transform .18s ease;pointer-events:none}
 #setkaCatalogDepth[aria-checked=true] i{transform:translateX(100%)}
 #setkaCatalogDepth[aria-checked=false] span:first-child,#setkaCatalogDepth[aria-checked=true] span:nth-child(2){color:#fff}
 #setkaCatalogDepth:focus-visible{outline:2px solid #a592bc;outline-offset:2px}
 #libraryScreen.setka-music-open #setkaCatalogDepth,#libraryScreen.setka-music-active #setkaCatalogDepth{display:none}
-#libraryScreen.setka-catalog-depth .pattern-tile .thumb-canvas{border-radius:50%!important;border-color:transparent!important;background:#000;box-shadow:none!important;object-fit:contain}
+#libraryScreen.setka-catalog-depth #librarySwipeArea{max-width:432px;margin-inline:auto;width:100%}
+#libraryScreen.setka-catalog-depth .pattern-panel{grid-template-columns:repeat(4,minmax(0,1fr))!important}\n#libraryScreen.setka-catalog-depth .pattern-tile .thumb-canvas{border-radius:50%!important;border-color:transparent!important;background:#000;box-shadow:none!important;object-fit:contain}
 #libraryScreen.setka-catalog-depth .pattern-tile:not(.unavailable-pattern){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
 #libraryScreen.setka-catalog-depth-turn .pattern-tile .thumb-canvas{opacity:0!important}
 #setkaCatalogDepthLayer{position:fixed;inset:0;width:100%;height:100%;z-index:143;pointer-events:none;mix-blend-mode:screen}
