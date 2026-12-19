@@ -4,10 +4,10 @@ import fs from 'node:fs';
 const read=p=>fs.readFileSync(p,'utf8');
 const fronts=['standalone-v34.html','standalone-v34-cycle-logo3d.html'];
 function source(html){return html.match(/<script id="setka-first-paint">([\s\S]*?)<\/script>/)[1]}
-function harness({build='a'.repeat(40),remote=null,redirected=false,ready=true,active=false,logo=false,front=fronts[0]}={}){
+function harness({build='a'.repeat(40),remote=null,redirected=false,ready=true,endpoints=['today','me'],active=false,logo=false,front=fronts[0]}={}){
  const attrs=new Set(),listeners={},timers=new Map(),frames=[],replacements=[],events=[];let count=0,removed=false,fetches=0;
  const label={style:{}},button={hidden:true},cover={querySelector:s=>s==='button'?button:label,remove(){removed=true}};
- let uiReady=ready;const nav={querySelectorAll:()=>({length:uiReady?5:4})};
+ let uiReady=ready;const nav={querySelector:selector=>uiReady&&endpoints.some(key=>selector.endsWith(`[data-p="${key}"] .st-dock-icon svg`))?{}:null};
  const document={documentElement:{setAttribute:k=>attrs.add(k),removeAttribute:k=>attrs.delete(k)},readyState:'loading',body:{classList:{contains:()=>uiReady}},querySelector:s=>s.includes('meta')?{content:build}:null,getElementById:k=>k==='st34Nav'?nav:k==='setkaBootCover'?cover:k==='setkaVerticalLogo'&&logo?{}:null,addEventListener:(k,f)=>listeners[k]=f};
  const location={href:'https://example.test/standalone-v34.html?x=1'+(redirected?'&__setka_refresh=old':'')+'#cycle',replace:s=>replacements.push(s)};
  const window={SetkaApp:{},SetkaStandaloneV34:{getActiveSession:()=>active},__SETKA_SHEET_LAYOUT_V1__:{},dispatchEvent:e=>events.push(e.type)};
@@ -44,4 +44,11 @@ test('watchdog reveals UI even when the animation frame does not run',async()=>{
 });
 test('active session is not interrupted by stale manifest',async()=>{
  const h=harness({active:true,remote:'b'.repeat(40)});await h.listeners.DOMContentLoaded();h.frames.shift()();assert.equal(h.replacements.length,0);assert.equal(h.removed,true);
+});
+test('both pinned tabs are required and sufficient without middle tabs',async()=>{
+ for(const front of fronts)for(const endpoints of [['today'],['me'],['today','me']]){
+  const h=harness({front,endpoints,remote:'a'.repeat(40)});
+  await h.listeners.DOMContentLoaded();h.frames.shift()();
+  assert.equal(h.removed,endpoints.length===2);
+ }
 });

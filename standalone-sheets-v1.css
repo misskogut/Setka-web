@@ -209,3 +209,48 @@ body.setka-sheet-layout #st34Layer > .st-wrap:has(> .st-today-header) > #stBody.
   min-height:max-content;align-self:start;box-sizing:border-box;
 }
 
+
+/* Configurable dock and the physical card's reverse. */
+body.setka-sheet-layout #st34Nav{grid-template-columns:minmax(46px,1fr) minmax(0,4fr) minmax(46px,1fr)}
+#st34Nav .st-dock-lane,.st-dock-scroll,.st-dock-edit-row,.st-desk-options{display:flex;min-width:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+#st34Nav .st-dock-lane::-webkit-scrollbar,.st-dock-scroll::-webkit-scrollbar,.st-dock-edit-row::-webkit-scrollbar,.st-desk-options::-webkit-scrollbar{display:none}
+#st34Nav .st-dock-lane button{flex:1 0 56px}
+.st-dock-editor,.st-desk{padding:15px;color:white}
+.st-dock-editor h3,.st-desk h3{margin:0;font-size:16px;letter-spacing:-.3px}
+.st-dock-editor p{margin:10px 0 0;font-size:12px;line-height:1.4;color:#aaa}
+.st-dock-sample{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;border:1px solid #ffffff30;background:#050505;border-radius:32px;margin-top:16px;padding:0 3px}
+.st-dock-edit-row{gap:4px;margin-top:6px}
+.st-dock-edit-row:empty,.st-dock-editor [hidden]{display:none}
+.st-dock-edit-item,.st-desk-options button{position:relative;flex:1 0 52px;text-align:center;font:inherit;font-size:9px;color:white;border:none;background:none;padding:18px 0 10px;user-select:none;-webkit-touch-callout:none}
+.st-dock-edit-item:not(button):not([data-fixed]){touch-action:none}
+.st-dock-edit-item[data-fixed]{color:#aaa}
+.st-dock-edit-item[data-dragging]{background:#ffffff30;border-radius:18px}
+.st-dock-edit-item svg,.st-desk svg{width:21px;height:21px;display:block;margin:0 auto 5px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.st-dock-remove{position:absolute;right:-2px;top:0;width:27px;height:27px;border:0;background:transparent;color:#fff;padding:0;display:grid;place-items:center;font:14px/1 Arial;cursor:pointer}
+.st-dock-remove:before{content:"";position:absolute;inset:5px;background:#343434;border-radius:50%;z-index:-1}
+.st-dock-remove{isolation:isolate}
+.st-dock-add,.st-desk-options button{border-radius:15px;padding:11px 1px;color:#aaa;cursor:pointer}
+.st-dock-add{flex:0 0 58px;border:1px dashed #ffffff45}
+.st-desk-top{margin:19px 0;display:flex;align-items:center;justify-content:space-evenly;gap:15px}
+.st-desk-orbit{perspective:650px;width:100px;height:146px}
+.st-desk-spin{width:100%;height:100%;position:relative;transform-style:preserve-3d;animation:st-desk-turn 8s linear infinite}
+@keyframes st-desk-turn{to{transform:rotateY(360deg)}}
+.st-desk-face{box-sizing:border-box;background:#000;position:absolute;inset:0;border:1px solid #ffffff62;border-radius:15px;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:8px 6px;backface-visibility:hidden;-webkit-backface-visibility:hidden;font-size:10px}
+.st-desk-face canvas{width:100%;min-width:0}
+.st-desk-back{transform:rotateY(180deg);display:flex;flex-direction:column;justify-content:center;gap:7px}
+.st-desk-back svg{width:56px;height:56px}
+.st-desk-current{text-align:center;font-size:14px}
+.st-desk-current>div{position:relative;width:82px;height:82px;border-radius:50%;border:1px solid #ffffff45;display:grid;place-items:center;margin:0 auto 10px;background:black}
+.st-desk-current svg{width:44px;height:44px;margin:0}
+.st-desk-current .st-dock-remove{top:-5px;right:-5px;width:32px;height:32px}
+.st-desk-options{gap:2px}
+.st-desk-options button{flex-basis:49px}
+.st-desk-options button[aria-pressed=true]{background:#fff;color:#000}
+#st34Layer.hidden .st-desk-spin{animation-play-state:paused}
+#setkaCycleBack[data-desktop]{background:#000}
+#setkaCycleBack[data-desktop]>iframe,#setkaCycleBack[data-desktop]>#setkaCycleBackGuide{display:none!important}
+body.setka-sheet-layout #setkaCycleBack[data-desktop] #st34Layer{width:min(calc(100% - 32px),520px);transition:none;bottom:calc(var(--setka-dock-space) + var(--setka-keyboard-inset) + 4px)}
+body:has(#setkaCycleBack[data-desktop]) .setka-cycle-edge{width:16px}
+.st-desk svg[viewBox="0 0 380 230"] path{stroke:currentColor;stroke-width:1.2px;vector-effect:non-scaling-stroke;fill:transparent}
+.st-desk-options svg[viewBox="0 0 380 230"] path{stroke-width:.85px}
+.st-desk-options button:focus-visible,.st-dock-edit-item:focus-visible{outline:1px solid white;outline-offset:-2px}

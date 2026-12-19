@@ -29,51 +29,110 @@
   try{const saved=JSON.parse(localStorage.getItem(dockKey));if(Array.isArray(saved))order=[...new Set(saved.filter(k=>middle.includes(k)))];}catch(_){}
   const originalButtons=new Map([...nav.querySelectorAll('button[data-p]')].map(b=>[b.dataset.p,b]));
   const lane=document.createElement('div');lane.className='st-dock-lane';
-  const dockStyle=document.createElement('style');dockStyle.textContent=`
-  body.setka-sheet-layout #st34Nav{grid-template-columns: minmax(52px,1fr) minmax(0,4fr) minmax(52px,1fr)}
-  #st34Nav .st-dock-lane{display:flex;min-width:0;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain}
-  #st34Nav .st-dock-lane::-webkit-scrollbar{display:none}
-  #st34Nav .st-dock-lane button{flex:1 0 62px}
-  .st-dock-editor{padding:12px;color:#fff}
-  .st-dock-editor h3{margin:0 0 8px;font-size:15px}
-  .st-dock-editor p{font-size:11px;color:#aaa;margin:8px 0}
-  .st-dock-edit-row{display:flex;gap:5px;overflow-x:auto;padding:8px 0;align-items:center}
-  .st-dock-edit-item{position:relative;flex:0 0 60px;text-align:center;border:1px solid #555;border-radius:16px;padding:12px 2px 6px;font-size:9px;user-select:none;touch-action:pan-x}
-  .st-dock-edit-item svg{width:22px;height:22px;display:block;margin:0 auto 5px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-  .st-dock-edit-item button{color:white;background:#222;border:1px solid #777;border-radius:50%;width:24px;height:24px;padding:0}
-  .st-dock-edit-item .st-dock-remove{position:absolute;right:0;top:0;width:19px;height:19px}
-  .st-dock-edit-item[data-dragging]{opacity:.5;outline:1px solid white;touch-action:none}
-  .st-dock-edit-item[data-fixed]{opacity:.7}
-  .st-dock-edit-item.st-dock-add{background:transparent;color:white;cursor:pointer}
-  `;document.head.append(dockStyle);
+  const deskKey='setka:desktop:v1';
+  const desks=[{key:'cycle',label:'Цикл'},...tabs.filter(t=>t.key!=='me')];
+  let desktop='cycle';
+  try{const saved=localStorage.getItem(deskKey);if(desks.some(t=>t.key===saved))desktop=saved}catch(_){}
+  function icon(t){
+    if(t.key==='cycle')return C.desktopLotus();
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">'+t.icon+'</svg>';
+  }
+  function mountDesktop(body){
+    if(!document.getElementById('setkaCycleBack'))return;
+    const box=document.createElement('section');
+    box.className='st-card st-desk';
+    box.innerHTML='<h3>Мой рабочий стол</h3><div class="st-desk-top"><div class="st-desk-orbit" aria-hidden="true"><div class="st-desk-spin"><div class="st-desk-face"></div><div class="st-desk-face st-desk-back"></div></div></div><div class="st-desk-current" aria-live="polite"></div></div><div class="st-desk-options" role="group" aria-label="Оборот карточки"></div>';
+    body.append(box);
+    const front=box.querySelector('.st-desk-face'),rear=box.querySelector('.st-desk-back');
+    const current=box.querySelector('.st-desk-current'),options=box.querySelector('.st-desk-options');
+    // Reuse the same catalogue renderers without opening a pattern or recording a view.
+    const R=window.SetkaPatternRegistryV1;
+    const ids=R?.list().filter(t=>R.ready(t.id)).slice(0,6)||[];
+    for(const {id} of ids){
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=110;
+      try{R.render(canvas.getContext('2d'),110,110,R.defaults(id),110,true,id)}catch(_){continue}
+      front.append(canvas);
+    }
+    if(!front.childElementCount)front.textContent='Сквиши';
+    function select(key){
+      desktop=key;
+      try{localStorage.setItem(deskKey,key)}catch(_){}
+      draw();
+      options.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+    }
+    function draw(){
+      const t=desks.find(item=>item.key===desktop);
+      rear.innerHTML=icon(t)+'<span>'+t.label+'</span>';
+      current.innerHTML='<div>'+icon(t)+'</div><strong>'+t.label+'</strong>';
+      if(desktop!=='cycle'){
+        const reset=document.createElement('button');reset.type='button';reset.className='st-dock-remove';
+        reset.textContent='×';reset.setAttribute('aria-label','Вернуть цикл на оборот');
+        reset.onclick=()=>select('cycle');current.firstChild.append(reset);
+      }
+      options.replaceChildren();
+      for(const item of desks){
+        const b=document.createElement('button');b.type='button';
+        b.innerHTML=icon(item)+item.label;b.setAttribute('aria-pressed',String(item===t));
+        b.onclick=()=>select(item.key);options.append(b);
+      }
+    }
+    draw();
+  }
+
+  // During a turn the existing sheet belongs to the reverse face. Never
+  // duplicate forms, editors or account subscriptions for the desktop.
+  let reverse=null;
+  function prepareDesktop(back){
+    if(reverse||desktop==='cycle')return;
+    if(visible()&&page!==desktop)close('turn');
+    reverse=desktop;
+    back.dataset.desktop=reverse;
+    back.setAttribute('aria-label',desks.find(t=>t.key===reverse).label);
+    back.append(layer);
+    if(!visible())activate(reverse);
+    sync();
+  }
+  function restoreFront(back){
+    if(!reverse)return;
+    reverse=null;
+    delete back.dataset.desktop;
+    back.setAttribute('aria-label','Календарь-лотос ALMA');
+    if(visible())close('turn');
+    document.body.insertBefore(layer,backdrop);
+    sync();
+  }
   function renderDock(){
     lane.replaceChildren(...order.map(k=>originalButtons.get(k)));
     nav.replaceChildren(originalButtons.get('today'),lane,originalButtons.get('me'));
+    window.SETKA_CYCLE_DOCK_ROTATION?.render(window.SETKA_CYCLE_DOCK_ROTATION.getAngle());
   }
   function persistDock(){try{localStorage.setItem(dockKey,JSON.stringify(order))}catch(_){}renderDock();queueSync()}
   function mountDockEditor(body){
     const editor=document.createElement('section');editor.className='st-card st-dock-editor';body.prepend(editor);
     const heading=document.createElement('h3');heading.textContent='Нижняя панель';
-    const hint=document.createElement('p');hint.textContent='Сегодня и Я закреплены. Удерживай значок, чтобы переместить его.';
-    const row=document.createElement('div');row.className='st-dock-edit-row';
+    const hint=document.createElement('p');hint.textContent='Сегодня и Я закреплены. Удерживай и перетаскивай значки между ними.';
+    const row=document.createElement('div');row.className='st-dock-sample';
+    const scroll=document.createElement('div');scroll.className='st-dock-scroll';
     const label=document.createElement('p');label.textContent='Добавить вкладку';
     const available=document.createElement('div');available.className='st-dock-edit-row';
     editor.append(heading,hint,row,label,available);
-    function icon(t){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+t.icon+'</svg>'}
+
     function change(next){order=next;persistDock();draw()}
     function draw(){
-      row.replaceChildren();available.replaceChildren();
+      row.replaceChildren();scroll.replaceChildren();available.replaceChildren();
       for(const key of ['today',...order,'me']){
         const t=tabs.find(t=>t.key===key),item=document.createElement('div');
-        item.className='st-dock-edit-item';item.dataset.key=key;item.innerHTML=icon(t)+t.label;row.append(item);
+        item.className='st-dock-edit-item';item.dataset.key=key;item.innerHTML=icon(t)+t.label;if(key==='me')row.append(scroll);(middle.includes(key)?scroll:row).append(item);
         if(!middle.includes(key)){item.dataset.fixed='';continue}
         const remove=document.createElement('button');remove.type='button';remove.className='st-dock-remove';remove.textContent='×';remove.setAttribute('aria-label','Убрать '+t.label);remove.onclick=()=>change(order.filter(k=>k!==key));item.append(remove);
         item.tabIndex=0;item.setAttribute('aria-label',t.label+'. Стрелки влево и вправо меняют порядок');
         item.onkeydown=e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const next=order.slice(),i=next.indexOf(key),j=i+(e.key==='ArrowLeft'?-1:1);if(j>=0&&j<next.length){[next[i],next[j]]=[next[j],next[i]];change(next);row.querySelector('[data-key="'+key+'"]')?.focus()}};
         let gesture=null,timer=0;
-        item.onpointerdown=e=>{if(e.target.closest('button')||e.button!==0)return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY,ready:false};timer=setTimeout(()=>{if(!gesture)return;gesture.ready=true;item.dataset.dragging='';try{item.setPointerCapture(gesture.id)}catch(_){}},350)};
-        item.onpointermove=e=>{if(!gesture||gesture.id!==e.pointerId)return;if(!gesture.ready&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8){clearTimeout(timer);gesture=null}};
-        function finish(e,cancel=false){clearTimeout(timer);const g=gesture;gesture=null;delete item.dataset.dragging;if(!g?.ready||cancel)return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.st-dock-edit-item[data-key]')?.dataset.key;if(!order.includes(target)||target===key)return;const next=order.filter(k=>k!==key);next.splice(order.indexOf(target),0,key);change(next)}
+        item.onpointerdown=e=>{if(e.target.closest('button')||e.button!==0)return;item.setPointerCapture(e.pointerId);gesture={id:e.pointerId,x:e.clientX,y:e.clientY,ready:false};timer=setTimeout(()=>{if(!gesture)return;gesture.ready=true;item.dataset.dragging='';try{item.setPointerCapture(gesture.id)}catch(_){}},350)};
+        item.onpointermove=e=>{if(!gesture||gesture.id!==e.pointerId)return;if(!gesture.ready&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8){clearTimeout(timer);gesture.swipe=true}
+          if(gesture.swipe){scroll.scrollLeft+=gesture.x-e.clientX;gesture.x=e.clientX}
+          else if(gesture.ready){const r=scroll.getBoundingClientRect();scroll.scrollLeft+=e.clientX<r.left+18?-6:e.clientX>r.right-18?6:0;item.style.transform='translateX('+(e.clientX-gesture.x)+'px)';item.style.pointerEvents='none';item.style.zIndex='1'}};
+        function finish(e,cancel=false){clearTimeout(timer);const g=gesture;gesture=null;delete item.dataset.dragging;item.removeAttribute('style');if(!g?.ready||cancel)return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.st-dock-edit-item[data-key]')?.dataset.key;if(!order.includes(target)||target===key)return;const next=order.filter(k=>k!==key);next.splice(order.indexOf(target),0,key);change(next)}
         item.onpointerup=e=>finish(e);item.onpointercancel=e=>finish(e,true);
       }
       for(const key of middle.filter(k=>!order.includes(k))){const t=tabs.find(t=>t.key===key),b=document.createElement('button');b.type='button';b.className='st-dock-edit-item st-dock-add';b.innerHTML=icon(t)+t.label;b.setAttribute('aria-label','Добавить '+t.label);b.onclick=()=>change([...order,key]);available.append(b)}
@@ -89,7 +148,7 @@
   function sync(){
     if(visible()){page=panelPage()||page;contentPage=page}
     const opened=visible();
-    layer.setAttribute('aria-hidden',String(!opened));backdrop.classList.toggle('hidden',!opened);
+    layer.setAttribute('aria-hidden',String(!opened));backdrop.classList.toggle('hidden',!opened||!!reverse);
     const heading=wrap.querySelector('.st-title');if(heading){heading.id='st34SheetTitle';layer.setAttribute('aria-labelledby',heading.id)}
     for(const button of nav.querySelectorAll('[data-p]')){
       const active=opened&&button.dataset.p===page;
@@ -110,6 +169,10 @@
   const nativeHide=C.hideLayer.bind(C);
   function close(reason='toggle'){
     if(!visible())return;
+    if(reverse&&reason!=='turn'){
+      if(page!==reverse){activate(reverse);return}
+      window.SETKA_CYCLE_LAB?.flip(false);return
+    }
     saveDraft();savedRoute=window.SetkaStandaloneNavigationV34?.getCurrentPanel?.();
     C.recordEvent('nav',{page,action:'collapse',presentation:'bottom-sheet-v1'},false);
     nativeHide();
@@ -295,7 +358,7 @@
   C.screen=function(screenTitle,copy='',kicker='SETKA',back){
     const rootBack=back===C.showPatterns||(fromDock&&pageByTitle[screenTitle]===page);
     const body=nativeScreen(screenTitle,copy,kicker,rootBack?()=>close('back'):back);
-    if(screenTitle==="Я")mountDockEditor(body);
+    if(screenTitle==="Я"){mountDockEditor(body);mountDesktop(body)}
     page=panelPage(screenTitle,kicker)||page;contentPage=page;wrap.scrollTop=0;savedRoute=null;if(screenTitle!=="Сегодня")mountFlip(screenTitle,body);sync();
     return body;
   };
@@ -378,5 +441,5 @@
   }
   wrap.addEventListener('focusin',()=>{viewport();requestAnimationFrame(viewport)});
   window.visualViewport?.addEventListener('resize',viewport);window.visualViewport?.addEventListener('scroll',viewport);window.addEventListener('resize',viewport);
-  window.__SETKA_SHEET_LAYOUT_V1__={version:'1.3.2',close,activate,getScroller};if(title()==='Сегодня')C.mountTodayPanoramaFlip(wrap.querySelector('#stBody'));sync();
+  window.__SETKA_SHEET_LAYOUT_V1__={version:'1.4.0',close,activate,getScroller,prepareDesktop,restoreFront};if(title()==='Сегодня')C.mountTodayPanoramaFlip(wrap.querySelector('#stBody'));sync();
 })();

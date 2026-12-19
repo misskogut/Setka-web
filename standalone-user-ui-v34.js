@@ -2659,6 +2659,7 @@
     group(states,false);group(events,true);const hasOtherMarks=groups.childElementCount>0;if(cycleRecord&&cycleRecord.noteContextV1?.kind!=="cycle")renderNoteLotusBadge(groups,cycleRecord,hasOtherMarks);if(groups.childElementCount)parent.append(groups,description);
   }
   function lotusSvg(lotus){const count=[1,3,5,7].includes(lotus.petals)?lotus.petals:1,color=["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(lotus.color)?lotus.color:"#eee",angles=count===1?[0]:count===3?[-27,27,0]:count===5?[-52,52,-27,27,0]:[-76,76,-52,52,-27,27,0];const petal="M190 27 C159 64 141 103 142 138 C143 172 166 200 190 200 C214 200 237 172 238 138 C239 103 221 64 190 27Z";return '<svg viewBox="0 0 380 230">'+angles.map(angle=>'<path d="'+petal+'" transform="rotate('+angle+' 190 200)" fill="#030107" stroke="'+color+'" stroke-width="1.65"/>').join("")+'<text x="190" y="130" text-anchor="middle" fill="#fff" font-size="37">'+esc(String(lotus.day||""))+'</text></svg>';}
+  C.desktopLotus=()=>lotusSvg({petals:7});
   function validCycleLotus(ctx){const l=ctx?.lotus;return !!(l&&[1,3,5,7].includes(l.petals)&&["#ff435f","#4fd39a","#48a8ff","#c45cff"].includes(l.color)&&Number.isInteger(l.day)&&l.day>=1&&l.day<=400)}
   function cycleBadgeContext(row){
     const api=window.SETKA_ALMA_CYCLE_LINK_V1;if(!api||row?.noteContextV1?.kind==="cycle")return null;
