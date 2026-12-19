@@ -311,7 +311,9 @@ function render(ctx,width,height,c,frame,preview){
  ctx.translate(W/2,H/2);
  const scale=Math.min(W,H)/900*c.zoom;ctx.scale(scale,scale);
  ctx.lineCap="round";ctx.lineJoin="round";
- function half(){
+ const view=ctx.setkaView,space=!!view?.space;
+ if(space)view.native=true;
+ function half(sign=1){
   for(let arm=0;arm<arms;arm++){
    const armBase=-.9+arm/(arms-1)*1.8;
    const armPhase=arm*.85+.35*Math.sin(t*.7+arm);
@@ -347,13 +349,15 @@ function render(ctx,width,height,c,frame,preview){
      const angle=baseAng+.55*wave+.18*micro+cohTwist;
      const rr=r0*(1+braid*radialGain+.03*micro+.04*coh*radialGain)*fractS;
      const x=rr*Math.cos(angle)+10*(1-Math.pow(u,.6)),y=rr*Math.sin(angle);
-     if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+     if(space){const z=(k-.5)*150+sign*36;let X=sign*x,Y=y;
+      const p=view.projectXYZ(X,Y,z);if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);
+    }else if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
     }
     ctx.stroke();
    }
   }
  }
- half();ctx.scale(-1,1);half();ctx.restore();
+ half();if(space)half(-1);else{ctx.scale(-1,1);half();}ctx.restore();
 }
 function startingZone(x,y,W,H){
  // Source precedence: bottom > top > left > right.

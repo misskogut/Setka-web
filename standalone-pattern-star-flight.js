@@ -155,7 +155,10 @@ function rainbowLut(mode,f){
 function render(ctx,width,height,c,frame){
  const w=clamp(width,1,10000),h=clamp(height,1,10000),f=Math.max(0,Number.isFinite(frame)?frame:0);
  const count=Math.round(clamp(c.starCount,1000,30000)),seed=c.seed>>>0;
- const b=basis(c,f),p=position(c,f,b),xyz=starField(seed);
+ const original=basis(c,f),p=position(c,f,original),xyz=starField(seed),view=ctx.setkaView;
+ // A look direction is not a modification of the ship's actual trajectory.
+ if(view?.space)view.native=true;
+ const b=view?.space?basis({...c,yaw:c.yaw+view.yaw,pitch:c.pitch+view.pitch},f):original;
  const focal=Math.max(1,Math.min(w,h)*.55),bokeh=clamp(c.bokeh,0,1);
  const scale=1+2*bokeh,alphaMul=1-.65*bokeh,halo=bokeh*.6;
  const mode=Math.round(clamp(c.colorModeIndex,0,8));

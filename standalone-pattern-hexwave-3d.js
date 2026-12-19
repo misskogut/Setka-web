@@ -297,6 +297,7 @@ function polygon(ctx,x,y,R,angle,depth){
    continue;
   }
   const rx=ox*cos,z=-ox*sin;
+  if(ctx.setkaView?.space){const [X,Y,Z]=ctx.setkaView.projectXYZ(x+rx,y+oy,z),factor=depth/Math.max(depth*.3,depth-Z);if(k===0)ctx.moveTo(X*factor,Y*factor);else ctx.lineTo(X*factor,Y*factor);continue}
   const factor=depth/(depth+z);
   if(k===0)ctx.moveTo(x+rx*factor,y+oy*factor);
   else ctx.lineTo(x+rx*factor,y+oy*factor);
@@ -312,6 +313,7 @@ function render(ctx,width,height,c,frame){
  const depth=clamp(c.perspective,200,1800),strokeW=clamp(c.lineW,.3,10);
  const waves=c.waves||[],nWaves=waves.length-(waves.length%3);
  const spin=clamp(c.spinRate,0,6);
+ if(ctx.setkaView?.space)ctx.setkaView.native=true;
  ctx.save();
  ctx.globalAlpha=1;ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);
  ctx.translate(w/2,h/2);

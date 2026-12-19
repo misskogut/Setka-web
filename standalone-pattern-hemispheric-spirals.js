@@ -310,7 +310,9 @@ function render(ctx,width,height,c,frame,preview){
  ctx.translate(W/2,H/2);
  const scale=Math.min(W,H)/900*c.zoom;ctx.scale(scale,scale);
  ctx.lineCap="round";ctx.lineJoin="round";
- function half(){
+ const view=ctx.setkaView,space=!!view?.space;
+ if(space)view.native=true;
+ function half(sign=1){
   for(let arm=0;arm<arms;arm++)for(let L=0;L<layers;L++){
    const k=L/(layers-1),aK=arm/(arms-1);
    // White is an exact white stroke to honor the universal initial palette.
@@ -329,13 +331,15 @@ function render(ctx,width,height,c,frame,preview){
     const waveT=Math.sin(TAU*5.5*t+c.waveDir*u*10);
     const ang=spiral+(.6*waveA+.4*waveT)*mix;
     const x=r*Math.cos(ang),y=r*Math.sin(ang);
-    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    if(space){const z=(k-.5)*150+sign*36;let X=sign*x,Y=y;
+      const p=view.projectXYZ(X,Y,z);if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);
+    }else if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
    }
    ctx.stroke();
   }
  }
  half();
- ctx.scale(-1,1);half();
+ if(space)half(-1);else{ctx.scale(-1,1);half();}
  ctx.restore();
 }
 function pickZone(x,y,W,H){

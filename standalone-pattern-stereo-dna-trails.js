@@ -82,7 +82,10 @@ END_SETKA_PATTERN_DESCRIPTOR */
     const length=Math.round(clamp(c.trailLength,2,120));
     const speed=clamp(c.timeSpeed,.001,.1);
     const frameId=Math.max(0,Math.floor(Number.isFinite(frame)?frame:0));
-    let s=states.get(ctx);
+    const view=ctx.setkaView,space=!!view?.space,identity=view?.ctx||ctx;
+    // The proxy is frame-local; the simulation history belongs to the actual canvas.
+    if(space)view.native=true;
+    let s=states.get(identity);
     const previewKey=thumbnail?JSON.stringify([c.angleStep,c.spacing,c.numPoints,c.amplitude,c.eyeSeparation,c.stereoAngle,c.zoom,c.glowStrength,c.timeSpeed,c.trailLength,c.lineWeight,c.colorModeIndex]):null;
     const fresh=!s||s.n!==n||s.width!==w||s.height!==h||frameId<s.frame||frameId-s.frame>Math.max(length*2,200)||(thumbnail&&s.previewKey!==previewKey);
     if(fresh){
@@ -92,7 +95,7 @@ END_SETKA_PATTERN_DESCRIPTOR */
       if(thumbnail||frameId>length*2){
         for(let k=length-1;k>=0;k--)s.snaps.push(snapshot(c,(frameId-k)*speed));
       }else{s.snaps.push(snapshot(c,s.phase));}
-      states.set(ctx,s);
+      states.set(identity,s);
     }else if(frameId>s.frame){
       const advance=frameId-s.frame;
       for(let k=1;k<=advance;k++){
@@ -116,7 +119,8 @@ END_SETKA_PATTERN_DESCRIPTOR */
     ctx.translate(w/2,h/2);
     let scale=clamp(c.zoom,.3,5);
     if(thumbnail){
-      const lim=Math.max(n*clamp(c.spacing,4,30)/2,clamp(c.eyeSeparation,40,260)/2+clamp(c.amplitude,10,100));
+      const vertical=n*clamp(c.spacing,4,30)/2,amplitude=clamp(c.amplitude,10,100),horizontal=clamp(c.eyeSeparation,40,260)/2+amplitude;
+      const lim=space?Math.hypot(vertical,horizontal,amplitude):Math.max(vertical,horizontal);
       scale*=Math.min(1,(Math.min(w,h)/2-6)/Math.max(1,lim));
     }
     ctx.scale(scale,scale);
@@ -149,7 +153,15 @@ END_SETKA_PATTERN_DESCRIPTOR */
             const x2=sign*b.eyeSeparation/2+Math.cos(i*b.angleStep+b.phase+sign*b.stereoAngle+strandPhase)*b.amplitude;
             const y1=yFactor*a.spacing, y2=yFactor*b.spacing;
             ctx.globalAlpha=alphaFactor*j/(L-1);
-            ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+            ctx.beginPath();
+            if(space){
+              const z1=Math.sin(i*a.angleStep+a.phase+sign*a.stereoAngle+strandPhase)*a.amplitude;
+              const z2=Math.sin(i*b.angleStep+b.phase+sign*b.stereoAngle+strandPhase)*b.amplitude;
+              const A=view.projectXYZ(x1,y1,z1),B=view.projectXYZ(x2,y2,z2);
+              // The actual historical 3D points move as a single rigid object.
+              view.ctx.moveTo(A[0],A[1]);view.ctx.lineTo(B[0],B[1]);
+            }else{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2)}
+            ctx.stroke();
           }
         }
       }

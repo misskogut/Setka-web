@@ -16,9 +16,14 @@ style.textContent=`
 #setkaCatalogDepth:focus-visible{outline:2px solid #a592bc;outline-offset:2px}
 #libraryScreen.setka-music-open #setkaCatalogDepth,#libraryScreen.setka-music-active #setkaCatalogDepth{display:none}
 #libraryScreen.setka-catalog-depth #librarySwipeArea{max-width:432px;margin-inline:auto;width:100%}
-#libraryScreen.setka-catalog-depth .pattern-panel{grid-template-columns:repeat(4,minmax(0,1fr))!important}\n#libraryScreen.setka-catalog-depth .pattern-tile .thumb-canvas{border-radius:50%!important;border-color:transparent!important;background:#000;box-shadow:none!important;object-fit:contain}
+#libraryScreen.setka-catalog-depth .pattern-panel{grid-template-columns:repeat(4,minmax(0,1fr))!important}\n/* Glass is a separate optical layer, not the pattern's geometry. */
+#libraryScreen.setka-catalog-depth .pattern-tile:not(.unavailable-pattern){isolation:isolate}
+#libraryScreen.setka-catalog-depth .pattern-tile:not(.unavailable-pattern)::before{content:"";position:absolute;inset:3%;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse at 29% 22%,rgba(205,222,255,.12),transparent 31%),radial-gradient(circle at 43% 40%,#080b10 46%,#111923 72%,#0a0c12 100%);border:1px solid rgba(167,187,214,.42);box-shadow:inset 0 0 8px rgba(174,203,243,.24),0 4px 8px #0009;z-index:0}
+#libraryScreen.setka-catalog-depth .pattern-tile .thumb-canvas{position:relative;z-index:1;width:78%;height:78%;border-radius:50%!important;border:0!important;background:transparent;mix-blend-mode:screen;box-shadow:none!important;object-fit:contain}
+#libraryScreen.setka-catalog-depth .pattern-tile:not(.unavailable-pattern)::after{inset:3%;z-index:2;pointer-events:none;box-shadow:inset 0 1px 2px rgba(239,247,255,.24)}
+#libraryScreen.setka-catalog-depth .pattern-tile .mini-heart,#libraryScreen.setka-catalog-depth .pattern-tile .recommendation-mark{z-index:3}
 #libraryScreen.setka-catalog-depth .pattern-tile:not(.unavailable-pattern){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
-#libraryScreen.setka-catalog-depth-turn .pattern-tile .thumb-canvas{opacity:0!important}
+#libraryScreen.setka-catalog-depth-turn .pattern-tile .thumb-canvas,#libraryScreen.setka-catalog-depth-turn .pattern-tile:not(.unavailable-pattern)::before,#libraryScreen.setka-catalog-depth-turn .pattern-tile:not(.unavailable-pattern)::after{opacity:0!important}
 #setkaCatalogDepthLayer{position:fixed;inset:0;width:100%;height:100%;z-index:143;pointer-events:none;mix-blend-mode:screen}
 @media(prefers-reduced-motion:reduce){#setkaCatalogDepth i{transition:none}}
 `;
@@ -65,7 +70,8 @@ function beginTurn(axis,pivotRect){
  for(const el of panel.querySelectorAll('.pattern-tile .thumb-canvas')){
   const r=el.getBoundingClientRect();
   if(r.width<4||r.height<4||r.bottom<=max(0,bounds.top)||r.top>=Math.min(innerHeight,bounds.bottom)||r.right<=0||r.left>=innerWidth)continue;
-  items.set(el,{rect:r,x:(r.left+r.right)/2,y:(r.top+r.bottom)/2,size:Math.min(r.width,r.height)});
+  const tile=el.closest('.pattern-tile').getBoundingClientRect();
+  items.set(el,{rect:r,x:(tile.left+tile.right)/2,y:(tile.top+tile.bottom)/2,size:Math.min(tile.width,tile.height)*.94});
  }
  if(!items.size)return false;
  transition={axis,pivot:{x:(origin.left+origin.right)/2,y:(origin.top+origin.bottom)/2},items};
@@ -83,14 +89,27 @@ function draw(){
  const items=[];
  for(const [canvas,item] of transition.items){
   if(!canvas.isConnected)continue;
-  const p=project(item.x,item.y,item.size*.34,transition.pivot,transition.axis,angle);
+  const p=project(item.x,item.y,item.size*.46,transition.pivot,transition.axis,angle);
   items.push({canvas,item,p});
  }
  items.sort((a,b)=>a.p.z-b.p.z);
  for(const {canvas,item,p} of items){
   const size=item.size*p.k;
-  ctx.save();ctx.globalAlpha=opacity;ctx.beginPath();ctx.arc(p.x,p.y,size*.5,0,Math.PI*2);ctx.clip();
-  ctx.drawImage(canvas,p.x-size/2,p.y-size/2,size,size);ctx.restore();
+  // Render a spherical shell with its own lighting and a separate, smaller
+  // camera-rendered object inside it. The rim stays round at edge-on angles.
+  const r=size*.5,inside=size*(.78/.94);
+  ctx.save();ctx.globalAlpha=opacity;
+  ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
+  const glass=ctx.createRadialGradient(p.x-r*.37,p.y-r*.42,0,p.x,p.y,r);
+  glass.addColorStop(0,'rgba(190,214,247,.16)');glass.addColorStop(.62,'rgba(10,14,20,.5)');glass.addColorStop(.91,'rgba(85,113,148,.19)');glass.addColorStop(1,'rgba(202,225,255,.36)');
+  ctx.fillStyle=glass;ctx.fill();ctx.clip();
+  ctx.globalCompositeOperation='screen';
+  ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,inside*.5,0,Math.PI*2);ctx.clip();
+  ctx.drawImage(canvas,p.x-inside/2,p.y-inside/2,inside,inside);ctx.restore();
+  ctx.globalCompositeOperation='source-over';ctx.beginPath();ctx.arc(p.x,p.y,r-.6,0,Math.PI*2);
+  ctx.strokeStyle='rgba(184,205,235,.48)';ctx.lineWidth=1;ctx.stroke();
+  ctx.beginPath();ctx.ellipse(p.x-r*.32,p.y-r*.43,r*.35,r*.13,-.6,0,Math.PI*2);
+  ctx.fillStyle='rgba(224,239,255,.11)';ctx.fill();ctx.restore();
  }
 }
 function turn(degrees){if(!transition)return;angle=Number(degrees)||0;draw()}

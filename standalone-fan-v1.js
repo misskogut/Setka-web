@@ -261,7 +261,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addE
 window.addEventListener('blur',()=>touches.clear())
 function frameContext(ctx,w,h,f,previewPose=null){
  const {glyph,motion,space,yaw,pitch}=previewPose||state
- const custom=glyph>=0, view={space,yaw,pitch,custom,native:false}
+ const custom=glyph>=0, view={space,yaw,pitch,custom,native:false,preview:!!previewPose}
  if(!previewPose){
  if(f<lastFrame||!space||startFrame===null){
   startFrame=space?f:null;pausedFrames=0;holdFrame=null
@@ -275,6 +275,9 @@ function frameContext(ctx,w,h,f,previewPose=null){
  }
  Object.assign(view,{ctx,glyph,motion,rise:previewPose?0:rise,expansion:previewPose?0:expansion,spinTime:previewPose?f/60:((holdFrame??f)-pausedFrames)/60,startTime:previewPose?0:startFrame/60})
  const t=f/60,rad=Math.min(w,h)/2,sy=sin(yaw),cy=cos(yaw),sx=sin(pitch),cx=cos(pitch)
+ // Pure rigid camera transform. Projection has no invented per-point depth.
+ function projectXYZ(x,y,z=0){const X=x*cy+z*sy,Z=z*cy-x*sy;return [X,y*cx-Z*sx,y*sx+Z*cx]}
+ view.projectXYZ=projectXYZ;
  const base=ctx.getTransform(),inverse=base.inverse()
  let local,back,last,marks=0
  function refresh(){
@@ -327,11 +330,9 @@ function frameContext(ctx,w,h,f,previewPose=null){
    ;[X,Y]=applyFlow(X,Y,e,rad)
   }
   if(space&&!view.native){
-   // A continuous corrugated surface for planar renderers, evaluated at
-   // each vertex, including transformed branches and individual particles.
-   const z=rad*(.34*sin(r*5+t*.43)+.24*cos(X*4/rad)*sin(Y*4/rad))
-   const Z=z*cy-X*sy,scale=.9/Math.max(.6,1-.18*(Y*sx+Z*cx)/rad)
-   X=(X*cy+z*sy)*scale;Y=(Y*cx-Z*sx)*scale
+   // A genuinely flat recipe stays planar in space. Native volumetric
+   // recipes supply their own z coordinates; no funnel or wrapping.
+   ;[X,Y]=projectXYZ(X,Y,0)
   }
   X+=w/2;Y+=h/2
   return [back.a*X+back.c*Y+back.e,back.b*X+back.d*Y+back.f]
@@ -392,7 +393,7 @@ function frameContext(ctx,w,h,f,previewPose=null){
   arc(x,y,r,...args){
    const p=point(x,y)
    // Concentric families have no moving centre. Transform their circumference.
-   if(!view.localFlow&&!view.rigid&&r>9&&(motion>=0||space&&!view.native)){
+   if(!view.localFlow&&!view.rigid&&((space&&!view.native&&r* Math.hypot(local.a,local.b)>2)||(r>9&&motion>=0))){
     if(custom){
      const edge=point(x+r,y)
      const radius=Math.hypot(edge[0]-p[0],edge[1]-p[1])
@@ -420,7 +421,11 @@ function frameContext(ctx,w,h,f,previewPose=null){
    const color=ctx.strokeStyle
    ctx.strokeStyle=ctx.fillStyle;ctx.stroke();ctx.strokeStyle=color
   },
-  ellipse(x,y,a,b,...args){const p=point(x,y);if(custom)mark(...p,(a+b)/2,args[0]);else ctx.ellipse(...p,a*pulseSize,b*pulseSize,...args)},
+  ellipse(x,y,a,b,...args){const p=point(x,y);if(custom)mark(...p,(a+b)/2,args[0]);else if(space&&!view.native&&!view.localFlow){
+   const [rotation=0,start=0,end=T,ccw=false]=args,delta=ccw?-((start-end+T)%T||T):((end-start+T)%T||T);
+   const cr=cos(rotation),sr=sin(rotation),steps=Math.min(96,Math.max(20,Math.ceil(Math.abs(delta)*Math.max(a,b)*Math.hypot(local.a,local.b)/6)));
+   for(let i=0;i<=steps;i++){const t=start+delta*i/steps,u=a*cos(t),v=b*sin(t),q=point(x+u*cr-v*sr,y+u*sr+v*cr);if(i)ctx.lineTo(...q);else ctx.moveTo(...q)}
+  }else ctx.ellipse(...p,a*pulseSize,b*pulseSize,...args)},
   quadraticCurveTo(x,y,X,Y){if(custom)segment(point(X,Y));else ctx.quadraticCurveTo(...point(x,y),...point(X,Y))},
   bezierCurveTo(x,y,a,b,X,Y){if(custom)segment(point(X,Y));else ctx.bezierCurveTo(...point(x,y),...point(a,b),...point(X,Y))},
   fillRect(x,y,a,b){if(abs(a)>=w*.97&&abs(b)>=h*.97)return ctx.fillRect(x,y,a,b);particle(x,y,a,b)},

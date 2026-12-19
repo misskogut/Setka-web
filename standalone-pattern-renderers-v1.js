@@ -38,6 +38,7 @@ if(!registry)throw new Error("pattern_registry_required");
   // Genesis 07. Keep the phase, two projected endpoints and depth order together.
   // Resolve the published SETKA sliders relative to the mother recipe at runtime.
   function spatialArms(view,W,H,c,frame){
+    view.native=true;
     const {sin,cos,hypot,min,max,PI,abs}=Math,T=2*PI
     const pen=view.ctx,arms=c.numTentacles,steps=Math.ceil(c.tentacleLength/c.segmentStep)
     const zoom=c.tentacleLength/100,kind=view.glyph<0?1:view.glyph
@@ -49,11 +50,12 @@ if(!registry)throw new Error("pattern_registry_required");
     const unit=min(W*.01,H*.0125,4.8)
     const lift=H>W?-view.rise*unit*.5:0
     const fit=1+view.expansion*(max(.25,min(1,.465*W/R,(H-125-(view.rise+16)*unit)/(2*R)))-1)
-    const size=R*fit*.755,depth=.48+.65*.52
+    const extent=(3*c.tentacleLength+c.baseRadius)/300+Math.max(.02,c.tentacleLength*c.circleSize/6000);
+    const size=view.preview?Math.min(R*fit*.755,min(W,H)*.39/Math.max(1,extent)):R*fit*.755,depth=.48+.65*.52
     const rows=[],width=c.lineWeight
     const a=.43,freq=.473
     const shift=frame*c.colorSpeed*.5
-    const audio=window.SetkaAudioReactiveV1?.offsets?.(TENTACLE_ID,W,H)
+    const audio=!view.preview&&window.SetkaAudioReactiveV1?.offsets?.(TENTACLE_ID,W,H)
     pen.save();pen.fillStyle='#000';pen.fillRect(0,0,W,H)
     pen.translate(W/2+(audio?.x||0),H/2+lift+(audio?.y||0))
     pen.lineCap=pen.lineJoin='round'
@@ -105,7 +107,7 @@ if(!registry)throw new Error("pattern_registry_required");
  }
  pen.restore()
  }
-  function renderTentacle(t,w,h,c,f,thumb){if(!thumb&&t.setkaView?.space)return spatialArms(t.setkaView,w,h,c,f);const view=t.setkaView
+  function renderTentacle(t,w,h,c,f,thumb){if(t.setkaView?.space)return spatialArms(t.setkaView,w,h,c,f);const view=t.setkaView
     if(view)view.rigid=view.managed=view.localFlow=true
     t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("tentacle-orbit",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));if(thumb){const ext=Math.max(40,c.tentacleLength*3+c.baseRadius+c.tentacleLength*c.circleSize/20),s=Math.min(.95,(Math.min(w,h)/2-5)/ext);t.scale(s,s)}const shift=f*c.colorSpeed*.5;for(let arm=0;arm<c.numTentacles;arm++){const i=arm*360/c.numTentacles,x0=Math.sin(rad(i))*c.baseRadius,y0=Math.cos(rad(i))*c.baseRadius;for(let q=0;q<c.tentacleLength;q+=c.segmentStep){const a=Math.cos(rad(c.tentacleLength-q+f*c.movementSpeed))*q,x=Math.sin(rad(i-a))*(q*3),y=Math.cos(rad(i-a))*(q*3),d=(c.tentacleLength-q)*c.circleSize/10;t.strokeStyle=tentacleColor(c.colorModeIndex,i,q,x,y,shift,f);t.lineWidth=c.lineWeight;t.beginPath();if(view&&view.motion>=0){
       const u=q/c.tentacleLength,e=view.flow(u,.065+.86*u,f/60*.88*c.movementSpeed)
@@ -139,7 +141,7 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
   function levelStart(d,c){if(d===1)return 0;let s=c.firstLevelFactor;for(let i=2;i<d;i++)s+=Math.pow(c.levelSpeedRatio,i-1);return s}
   function branchGrowth(t,len,d,g,c,f,sum){if(d>c.maxDepth)return;const w=levelWeight(d,c),from=levelStart(d,c)/sum,to=(levelStart(d,c)+w)/sum;if(g<from)return;const p=clamp((g-from)/Math.max(.00001,to-from),0,1),x2=len*p;t.strokeStyle=c.colorModeIndex===1?"rgb(170,190,255)":c.colorModeIndex===2?`hsl(${mod(f*c.hueRate*100+x2*.4,360)} 80% 55%)`:"#fff";t.lineWidth=c.strokeW;t.beginPath();t.moveTo(0,0);t.lineTo(x2,0);t.stroke();if(p>=1&&d<c.maxDepth){t.save();t.translate(len,0);t.save();t.rotate(Math.PI/6);branchGrowth(t,len*.6,d+1,g,c,f,sum);t.restore();t.save();t.rotate(-Math.PI/6);branchGrowth(t,len*.6,d+1,g,c,f,sum);t.restore();t.restore()}}
   function renderGrowth(t,w,h,c,f,thumb){
-    if(!thumb&&t.setkaView&&(t.setkaView.space||t.setkaView.custom))return radialGrowth(t.setkaView,w,h,c,f)
+    if(t.setkaView&&(t.setkaView.space||(!thumb&&t.setkaView.custom)))return radialGrowth(t.setkaView,w,h,c,f)
     t.save();t.fillStyle="#000";t.fillRect(0,0,w,h);const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("breathing-fractal-growth",w,h):null;t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));const g=Math.max(.055,growthAt(f,c.pulseSpeed));if(thumb){const ext=Math.max(60,c.baseLen*2.6),s=Math.min(.95,(Math.min(w,h)/2-5)/ext);t.scale(s*c.zoom,s*c.zoom)}else t.scale(c.zoom,c.zoom);const sum=totalWeight(c);for(let i=0;i<c.branches;i++){t.save();t.rotate(Math.PI*2/c.branches*i);branchGrowth(t,c.baseLen,1,g,c,f,sum);t.restore()}t.restore()}
   // Project a tree once per generation. The cached local directions survive
   // style changes. Growth only changes the fraction of the last generation.
@@ -169,8 +171,8 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
     }
     const yaw=v.space?v.yaw:0,tilt=v.space?v.pitch:0
     const cy=cos(yaw),sy=sin(yaw),cp=cos(tilt),sp=sin(tilt)
-    const L=c.baseLen*c.zoom,g=Math.max(.055,growthAt(f,c.pulseSpeed)),sum=totalWeight(c)
-    const off=window.SetkaAudioReactiveV1?.offsets?.(GROWTH_ID,w,h)
+    const L=v.preview?Math.min(c.baseLen*c.zoom,Math.min(w,h)*.16):c.baseLen*c.zoom,g=Math.max(.055,growthAt(f,c.pulseSpeed)),sum=totalWeight(c)
+    const off=!v.preview&&window.SetkaAudioReactiveV1?.offsets?.(GROWTH_ID,w,h)
     function project(x,y,z,u){
       if(v.motion>=0){const e=v.flow(u,Math.hypot(x,y)/2.5);[x,y]=v.applyFlow(x,y,e,2.5);z+=e.dz}
       const Z=z*cy-x*sy,Y=y*cp-Z*sp,D=y*sp+Z*cp
@@ -217,7 +219,7 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
 
   function dnaPoint(t,x,y,size,color){t.fillStyle=color;t.beginPath();t.arc(x,y,Math.max(.5,size/2),0,Math.PI*2);t.fill()}
   function drawDnaSpiral(t,xOffset,angleShift,c,phase,pointLimit=c.numPoints){
-    t.save();t.translate(xOffset,0);
+    t.save();if(!t.setkaView?.space)t.translate(xOffset,0);
     const alpha=clamp(c.glowStrength/255,0,1);
     const start=Math.max(0,Math.floor((c.numPoints-pointLimit)/2));
     const end=Math.min(c.numPoints,start+pointLimit);
@@ -247,13 +249,16 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
         // Both eyes share the same helix, motion phase and sample index.
         for(let j=0;j<2;j++){
           const [x,Y,z,weight]=v.helix[2*i+j]
-          const px=x*Math.cos(angleShift)-z*Math.sin(angleShift)
-          const k=weight*(v.space?1+.19*clamp(z/c.amplitude,-1,1):1)
+          // Rotate the complete helices in world space, not their projected
+          // silhouette. The stereo offset is part of the object.
+          const ca=Math.cos(angleShift),sa=Math.sin(angleShift);
+          const [px,py,depth]=v.space?v.projectXYZ(xOffset+x*ca-z*sa,Y,z*ca+x*sa):[x*ca-z*sa,Y,z];
+          const k=weight*(v.space?1+.19*clamp(depth/c.amplitude,-1,1):1)
           if(v.custom){
             const r=Math.max(3.4,c.pointSize*1.38)*k
             pen.strokeStyle=j?right:left;pen.lineWidth=Math.max(1.05,c.pointSize*.41)
-            pen.beginPath();v.mark(px,Y,r,angle+j*Math.PI);pen.stroke()
-          }else dnaPoint(pen,px,Y,c.pointSize*k,j?right:left)
+            pen.beginPath();v.mark(px,py,r,angle+j*Math.PI);pen.stroke()
+          }else dnaPoint(pen,px,py,c.pointSize*k,j?right:left)
         }
       }
     }
@@ -264,9 +269,9 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
     if(thumb||f<2||t.setkaView){t.fillStyle="#000";t.fillRect(0,0,w,h)}else{t.fillStyle=window.SetkaAudioReactiveV1?.isActive?.()?"rgba(0,0,0,0.36)":"rgba(0,0,0,0.1176470588)";t.fillRect(0,0,w,h)}
     const audioOffset=!thumb?window.SetkaAudioReactiveV1?.offsets?.("stereo-dna",w,h):null;
     t.translate(w/2+(audioOffset?.x||0),h/2+(audioOffset?.y||0));
-    const previewPoints=thumb?Math.min(72,c.numPoints):c.numPoints;
+    const previewPoints=thumb&&!t.setkaView?.space?Math.min(72,c.numPoints):c.numPoints;
     let scale=c.zoom;
-    if(thumb){const vertical=(previewPoints/2)*c.spacing,horizontal=c.eyeSeparation/2+c.amplitude+8,ext=Math.max(vertical,horizontal);scale=Math.min(.96,(Math.min(w,h)/2-5)/Math.max(1,ext))*c.zoom}
+    if(thumb){const vertical=(previewPoints/2)*c.spacing,horizontal=c.eyeSeparation/2+c.amplitude+8,ext=Math.max(vertical,horizontal);scale=Math.min(.96,(Math.min(w,h)/2-5)/Math.max(1,t.setkaView?.space?Math.hypot(vertical,horizontal,c.amplitude):ext))*c.zoom}
     const v=t.setkaView
     if(v){
       v.native=v.managed=true
@@ -283,7 +288,7 @@ const coord=mod(((Math.atan2(y1,x1)+Math.PI)*180/Math.PI)*2+shift,360),idx=mod(i
         if(v.motion===7)x0=.13*r*Math.sin(y*6/r+e.clock)
         y+=e.dy*c.amplitude
         const x=x0+r*Math.cos(a),z=r*Math.sin(a),Z=z*cy-x*sy
-        v.helix.push([x*cy+z*sy,y*cp-Z*sp,Z,e.size])
+        v.helix.push(v.space?[x,y,z,e.size]:[x*cy+z*sy,y*cp-Z*sp,Z,e.size])
       }
     }
     t.scale(scale,scale);

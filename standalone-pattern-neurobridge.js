@@ -539,7 +539,7 @@ const sky=Array.from({length:950},(_,i)=>{
 // Track-bound vehicle: the camera is mounted at the CURRENT point on the
 // actual 3D rails. It never falls through a rising or descending section.
 // Looking around rotates the head, not the carriage.
-function cameraPose(c,frame){
+function cameraPose(c,frame,depthView=null){
  const hereDistance=travel(c,frame),map=arcMap(c),here=map.at(hereDistance);
  const rail=road(c,here,here);
  const span=.12+(1-c.follow)*1.2;
@@ -556,7 +556,7 @@ function cameraPose(c,frame){
  const eye=add(add(rail,mul(carriageUp,heightAboveRail)),mul(carriageRight,c.lanePosition*1.75*c.width));
  const baseYaw=Math.atan2(tangent[0],tangent[2]);
  const basePitch=Math.atan2(tangent[1],Math.hypot(tangent[0],tangent[2]));
- const yaw=baseYaw+c.lookYaw,pitch=basePitch+c.lookPitch-.075;
+ const yaw=baseYaw+c.lookYaw+(depthView?.space?depthView.yaw:0),pitch=basePitch+c.lookPitch-.075+(depthView?.space?depthView.pitch:0);
  const forward=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];
  const side=[Math.cos(yaw),0,-Math.sin(yaw)],up=norm(cross(forward,side));
  const right=add(mul(side,Math.cos(bank)),mul(up,Math.sin(bank)));
@@ -588,7 +588,8 @@ function railExtent(c,hereDistance,spacing){
 }
 function render(ctx,width,height,c,frame,preview){
  const w=Math.max(1,width),h=Math.max(1,height),m=Math.min(w,h),f=Math.max(0,Number(frame)||0);
- const view=cameraPose(c,f),{here,hereDistance,map,eye,forward,right,vertical}=view;
+ const depthView=ctx.setkaView;if(depthView?.space)depthView.native=true;
+ const view=cameraPose(c,f,depthView),{here,hereDistance,map,eye,forward,right,vertical}=view;
  const focal=m*.5/Math.tan(c.fov*Math.PI/360);
  ctx.save();ctx.globalAlpha=1;ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);
  // True directional 3D star field, projected through the SAME observer camera.

@@ -602,10 +602,17 @@ function render(ctx,w,h,c,frame,preview=false){
  let forward=unit(forward0.map((v,i)=>v*follow+(1-follow)*(i===2?1:0)+extra*([ahead.fx,ahead.fy,ahead.fz][i]-v)));
  const upGuess=unit([camera.ux*follow,camera.uy*follow+1-follow,camera.uz*follow]);
  let right=unit(cross3(upGuess,forward)),up=unit(cross3(forward,right));
- const turn=c.yawOffset||0,ca=Math.cos(turn),sa=Math.sin(turn),old=forward;
+ const depthView=ctx.setkaView;
+ if(depthView?.space)depthView.native=true;
+ const turn=(c.yawOffset||0)+(depthView?.space?depthView.yaw:0),ca=Math.cos(turn),sa=Math.sin(turn),old=forward;
  forward=unit(old.map((v,i)=>ca*v+sa*right[i]));
  right=unit(right.map((v,i)=>ca*v-sa*old[i]));
  up=unit(cross3(forward,right));
+ if(depthView?.space){
+  const a=depthView.pitch,C=Math.cos(a),S=Math.sin(a),F=forward;
+  forward=unit(F.map((v,i)=>C*v+S*up[i]));
+  up=unit(cross3(forward,right));
+ }
  const eye=[camera.x+camera.ux*1.55,camera.y+camera.uy*1.55,camera.z+camera.uz*1.55];
  function xyz(s,x,y,pose){
   const p=pose||frameAt(s);
