@@ -168,7 +168,7 @@ function rim(){
   line.setAttribute('fill','none');line.setAttribute('stroke','#858594');line.setAttribute('stroke-width','1.2');line.setAttribute('stroke-linejoin','round');
   edge.append(line);body.append(edge);
  }
- edge.style.display=mode==='logo'?'none':'block';
+ edge.style.display=stack[0].tab?'block':'none';
  const pts=outline(stack[0]);
  edge.firstChild.setAttribute('d',polygonPath(pts));
  if(stack[0].tab){
@@ -294,7 +294,11 @@ function paint(){
   const card=d.getElementById('setkaVerticalLogoCard');
   const offset=12+card.offsetHeight/2-H/2;
   // Map the native WebGL model through the same camera as the page.
-  solid.bookProjection=(f,base)=>new DOMMatrix(Array.from(base)).translate(0,0,-D).scale(1,-1,1).multiply(matrix).translate(0,offset,0).scale(1,-1,1).translate(0,0,D).toFloat32Array();
+  solid.bookProjection=(f,base,contact=0)=>{
+   const seat=Number.isFinite(contact)?contact*amount:0;
+   const scale=D/(D-seat);
+   return new DOMMatrix(Array.from(base)).translate(0,0,-D).scale(1,-1,1).multiply(matrix).translate(0,offset,-seat*scale).scale(scale,-scale,scale).translate(0,0,D).toFloat32Array();
+  };
  }
  if((mode==='setka')&&catalog){
   const angle=Math.acos(Math.min(1,Math.max(-1,matrix.m33)))/rad;

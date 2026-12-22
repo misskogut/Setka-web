@@ -61,7 +61,7 @@ function buildMesh(time=0,centers=null,press=0,contact=[0,0]){
   steps:23,scale:94,zOffset:110,time,centers,press,contact
  });
  const mesh=honey.vertices,out=new Float32Array(mesh.length/6*7);
- let at=0;
+ let at=0,contactZ=Infinity;
  for(let i=0;i<mesh.length;i+=18){
   // Original #08 computed one color per irregular polygon using its
   // averaged SDF normal and centroid, not painted grid lines.
@@ -71,13 +71,14 @@ function buildMesh(time=0,centers=null,press=0,contact=[0,0]){
   for(let j=i;j<i+18;j+=6){
    out[at++]=mesh[j];
    out[at++]=mesh[j+1];
-   out[at++]=mesh[j+2];
+   contactZ=Math.min(contactZ,mesh[j+2]);out[at++]=mesh[j+2];
    out[at++]=mesh[j+3];
    out[at++]=mesh[j+4];
    out[at++]=mesh[j+5];
    out[at++]=angle;
   }
  }
+ canvas.meshContact=contactZ;
  return {data:out,honeyTriangles:honey.triangleCount,honeyBounds:honey.bounds};
 }
 
@@ -628,9 +629,13 @@ function paint(){
  gl.drawArrays(gl.TRIANGLES,0,6);
  gl.colorMask(true,true,true,true);
  gl.uniform1f(U.logoShift,(.5-LOGO_Y)*f.h);
+ // Use the measured support plane of the original animated mesh, leaving
+ // the depth-only plate in its original position.
+ if(canvas.bookProjection)gl.uniformMatrix4fv(U.projection,false,canvas.bookProjection(f,camera,canvas.meshContact*scale));
  bindMesh(buf);
  gl.drawArrays(gl.TRIANGLES,0,total);
  drawTitle();
+ if(canvas.bookProjection)gl.uniformMatrix4fv(U.projection,false,canvas.bookProjection(f,camera,CAPTION.depth*scale-2));
  drawCaption(f,scale);
 }
 function render(opts={}){
