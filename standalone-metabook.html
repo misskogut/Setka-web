@@ -67,7 +67,7 @@ body:not(:has(#gameScreen.active)) #setkaVerticalLogoCard{touch-action:none}
 body:not(:has(#gameScreen.active)) #setkaCycleBack{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
 body:not(:has(#gameScreen.active)) #st34Layer .st-wrap{overscroll-behavior:contain}
 body.book-away{position:relative!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;transition:none!important;backface-visibility:hidden!important}
-body.book-away.book-inward,html>canvas.book-model.book-inward{opacity:0!important}
+
 body.book-away .setka-card-vertical-hint,body.book-away #setkaVerticalGripTop,body.book-away #setkaVerticalGripBottom{visibility:hidden!important}
 html>canvas.book-model{position:fixed!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;pointer-events:none!important;z-index:10000!important}
 body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Nav button.active{
@@ -110,6 +110,7 @@ function measure(inspect=true){
   depth+=item.t;return item;
  });
  if(!inspect)return;
+ rim();
  for(const ctx of [paper,wire]){
   const ratio=Math.min(devicePixelRatio,2);
   ctx.canvas.width=W*ratio;ctx.canvas.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
@@ -138,11 +139,58 @@ function polygon(points,fill){
  paper.beginPath();for(const p of points)paper.lineTo(p.x,p.y);paper.closePath();
  paper.fillStyle=paper.strokeStyle=fill;paper.lineWidth=.8;paper.fill();paper.stroke();
 }
+function outline(s){
+ const shape=contour(left,top,right,bottom,21);
+ if(s.key==='logo')return contour(left,top,right,mode==='logo'?bottom:H-12,21);
+ const active=s.key==='cycle'?tabs.filter(t=>stack.find(v=>v.key===t.key)?.start>s.start):s.tab?[s.tab]:[];
+ if(!active.length)return shape;
+ const pts=shape.slice(0,9);
+ const a=active[0],b=active.at(-1);
+ if(right-b.r>21)pts.push(...shape.slice(9,18));else pts.push([right,bottom]);
+ for(const t of [...active].reverse()){
+  const r=Math.min(7,(t.r-t.l)/5);
+  if(active.length===1&&right-t.r>21)for(let i=0;i<=6;i++)pts.push([t.r+r-r*Math.sin(i*Math.PI/12),bottom+r-r*Math.cos(i*Math.PI/12)]);
+  else pts.push([t.r,bottom]);
+  pts.push(...contour(t.l,bottom-12,t.r,t.b,13).slice(9,27));
+  if(active.length===1&&t.l-left>21)for(let i=0;i<=6;i++)pts.push([t.l-r+r*Math.cos(i*Math.PI/12),bottom+r-r*Math.sin(i*Math.PI/12)]);
+  else pts.push([t.l,bottom]);
+ }
+ if(a.l-left>21)pts.push(...shape.slice(18,27));else pts.push([left,bottom]);
+ return pts.concat(shape.slice(27));
+}
+let edge;
+const polygonPath=pts=>'M'+pts.map(p=>p.join(' ')).join('L')+'Z';
+function rim(){
+ if(!edge){
+  edge=d.createElementNS('http://www.w3.org/2000/svg','svg');
+  edge.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:2147483600;pointer-events:none';
+  const line=d.createElementNS(edge.namespaceURI,'path');
+  line.setAttribute('fill','none');line.setAttribute('stroke','#858594');line.setAttribute('stroke-width','1.2');line.setAttribute('stroke-linejoin','round');
+  edge.append(line);body.append(edge);
+ }
+ edge.style.display=mode==='logo'?'none':'block';
+ const pts=outline(stack[0]);
+ edge.firstChild.setAttribute('d',polygonPath(pts));
+ if(stack[0].tab){
+  const o=layer.getBoundingClientRect();
+  layer.style.clipPath='path("'+polygonPath(pts.map(([x,y])=>[x-o.left,y-o.top]))+'")';
+ }else layer.style.removeProperty('clip-path');
+}
+function rest(){
+ if(far||busy)return;
+ wire.canvas.hidden=playing();
+ if(edge)edge.style.display='none';
+ if(playing())return;
+ measure(false);rim();
+ const k=Math.min(devicePixelRatio,2);
+ wire.canvas.width=W*k;wire.canvas.height=H*k;wire.setTransform(k,0,0,k,0,0);
+ matrix=new DOMMatrix();drawBinding();
+}
 function drawStack(){
  paper.clearRect(0,0,W,H);wire.clearRect(0,0,W,H);
  const front=matrix.inverse().transformPoint({x:0,y:0,z:D}).z>-depth/2;
  const shape=contour(left,top,right,bottom,21);
- const lid=contour(left,top,right,H-12,21);
+ 
  const seq=front?[...stack].reverse():stack;
  // Every page has a closed perimeter. Side quads share vertices with both faces.
  function slab(shape,start,end,color){
@@ -150,12 +198,13 @@ function drawStack(){
   for(let j=0;j<a.length;j++){
    const k=(j+1)%a.length,u=a[j],v=a[k],q=b[j];
    const area=(v.x-u.x)*(q.y-u.y)-(v.y-u.y)*(q.x-u.x);
-   if(area>=0)continue;
+   if(area>0.0001)continue;
    const light=Math.round(29+34*Math.abs(Math.sin(j*.12+1.3)));
    polygon([u,v,b[k],q],color||'rgb('+light+','+(light+2)+','+(light+9)+')');
   }
   if(shape[0][1]>top+1){polygon(front?a:b,'#101116');return}
-  const loops=pins().map(x=>contour(x-hole,top+inset-hole,x+hole,top+inset+hole,hole));
+  const cy=bore(-(front?start:end));
+  const loops=pins().map(x=>contour(x-hole,cy-hole,x+hole,cy+hole,hole));
   function trace(points){paper.moveTo(points[0].x,points[0].y);for(const p of points)paper.lineTo(p.x,p.y);paper.closePath()}
   const face=front?start:end;
   if(face===0||face===depth)for(const loop of loops){
@@ -169,36 +218,28 @@ function drawStack(){
   for(const loop of loops)trace(loop.map(([x,y])=>project(x,y,-face)));
   paper.fillStyle='#101116';paper.fill('evenodd');
  }
- function outline(s){
-  if(s.key==='logo')return lid;
-  const base=s.key==='cycle',active=base?tabs.filter(t=>stack.find(v=>v.key===t.key)?.start>s.start):s.tab?[s.tab]:[];
-  if(!active.length)return shape;
-  const pts=[...shape.slice(0,9),[right,bottom]];
-  for(const t of [...active].reverse()){
-   pts.push([t.r,bottom],...contour(t.l,bottom-12,t.r,t.b,12).slice(9,27),[t.l,bottom]);
-  }
-  return pts.concat([[left,bottom]],shape.slice(27));
- }
  for(const s of seq){
   const end=s.start+s.t;
   if(s.extra){
    const parts=Array.from({length:s.extra},(_,i)=>i);
-   for(const i of front?parts.reverse():parts)slab(shape,end-s.extra+i,end-s.extra+i+1,s.history[Math.floor(i*s.history.length/s.extra)]);
+   for(const i of front?parts.reverse():parts)slab(outline(s),end-s.extra+i,end-s.extra+i+1,s.history[Math.floor(i*s.history.length/s.extra)]);
   }
   slab(outline(s),s.start,end-s.extra);
  }
  drawBinding(front);
 }
-// D-ring: a straight pin through all sheets and a rounded outer return.
-const inset=18,hole=5.5;
+// Circular binding. The bore of each layer meets the same circle.
+const inset=17,hole=5.5;
+function circle(){
+ const h=depth/2,lift=22;
+ return {h,r:Math.hypot(h,lift),cy:top+inset-lift,a:Math.atan2(h,lift)};
+}
+function bore(z){
+ const {cy,r,h}=circle();return cy+Math.sqrt(Math.max(0,r*r-(z+h)**2));
+}
 function hinge(t){
- const R=24,half=depth/2,L=2*Math.PI*R+depth;
- let s=t*L;
- if(s<Math.PI*R)return {y:top+inset-R+R*Math.cos(s/R),z:R*Math.sin(s/R)};
- s-=Math.PI*R;
- if(s<depth)return {y:top+inset-2*R,z:-s};
- const a=(s-depth)/R;
- return {y:top+inset-R-R*Math.cos(a),z:-depth-R*Math.sin(a)};
+ const {a,cy,r,h}=circle(),theta=a+t*(2*Math.PI-2*a);
+ return {y:cy+r*Math.cos(theta),z:r*Math.sin(theta)-h};
 }
 function pins(){return Array.from({length:6},(_,j)=>left+(right-left)*(j+.5)/6)}
 function drawBinding(){
@@ -213,12 +254,12 @@ function drawBinding(){
    a=Math.max(a,Math.min(l,r));b=Math.min(b,Math.max(l,r));
   }
   if(a>=b-1e-8)return true;
-  return [a,b].every(t=>Math.hypot(dx*t,y+dy*t-top-inset)<hole-1);
+  return [a,b,(a+b)/2].every(t=>Math.hypot(dx*t,y+dy*t-bore(z+dz*t))<hole-1);
  }
  const parts=[];
  for(const x of pins()){
-  const n=Math.ceil((2*Math.PI*24+depth)*1.3),m=Math.ceil(depth);
-  const at=i=>i<=n?hinge(i/n):{y:top+inset,z:-depth*(1-(i-n)/m)};
+  const {r,a}=circle(),n=Math.ceil((2*Math.PI-2*a)*r*1.4),m=Math.ceil(2*a*r);
+  const at=i=>i<=n?hinge(i/n):hinge(1+2*a*(i-n)/m/(2*Math.PI-2*a));
   let u=at(0);
   for(let i=1;i<=n+m;i++){
    const v=at(i);
@@ -244,9 +285,9 @@ function paint(){
  const dist=Math.max(550,Math.hypot(right-left,H)*.84);
  matrix=new DOMMatrix().translate(0,0,-dist*amount).rotateAxisAngle(1,0,0,pitch*amount).rotateAxisAngle(0,1,0,yaw*amount);
  const eye=matrix.inverse().transformPoint({x:0,y:0,z:D});
- body.classList.toggle('book-inward',eye.z<=0);wire.canvas.style.opacity=Math.min(1,amount*3);
+ paper.canvas.style.zIndex=eye.z<=0?'10001':'0';
  body.style.transform='perspective('+D+'px) '+matrix.toString();
- for(const el of [solid,depthLayer])if(el?.classList.contains('book-model'))el.classList.toggle('book-inward',eye.z<=0);
+
 
  drawStack();
  if((mode==='logo')&&solid){
@@ -262,7 +303,7 @@ function paint(){
 }
 function moveModel(el,out){
  if(!el)return;
- el.classList.toggle('book-model',out);if(!out)el.classList.remove('book-inward');
+ el.classList.toggle('book-model',out);
  (out?d.documentElement:body).append(el);
  if(!out){delete el.bookProjection;delete el.bookProject}
 }
@@ -297,14 +338,14 @@ function zoom(out){
   if(p<1){tween=requestAnimationFrame(step);return}
   far=out;busy=false;
   if(!out){
-   body.classList.remove('book-inward');
+   
    if(mode==='logo')moveModel(solid,false);
 
    if(mode==='setka'){catalog?.endTurn();moveModel(depthLayer,false)}
    
    body.classList.remove('book-away');body.style.removeProperty('clip-path');body.style.removeProperty('transform');
    for(const c of [wire,paper])c.clearRect(0,0,W,H);
-   hand.hidden=true;
+   hand.hidden=true;rest();
   }
  }
  tween=requestAnimationFrame(step);
@@ -313,7 +354,7 @@ function zoom(out){
 // Every transfer has one moving leaf and one stationary surface.
 // Reverse travel is the very same pose function evaluated from 1 to 0.
 function leafPose(t){
- const s=t*(48*Math.PI+depth),a=Math.min(s/24,Math.PI)+Math.max(0,(s-depth)/24-Math.PI),p=hinge(t),pivot=top+inset;
+ const a=2*Math.PI*t,p=hinge(t),pivot=top+inset;
  return {angle:a,dy:p.y-pivot,z:p.z};
 }
 function travelFrames(reverse){
@@ -327,14 +368,6 @@ function travelFrames(reverse){
   frames.push({offset:u,transform,zIndex:t<.5?'3':'0'});
  }
  return frames;
-}
-function cut(key){
- const l=Math.max(14,(W-432)/2),r=W-l;
- const tab=buttons().find(el=>el.dataset.p===key)?.getBoundingClientRect();
- const b=key==='logo'?H-12:(nav.offsetHeight?nav.getBoundingClientRect().top:H-76);
- const base='polygon('+l+'px 12px,'+r+'px 12px,'+r+'px '+b+'px,';
- const tongue=tab&&tab.width?tab.right+'px '+b+'px,'+tab.right+'px '+tab.bottom+'px,'+tab.left+'px '+tab.bottom+'px,'+tab.left+'px '+b+'px,':'';
- return base+tongue+l+'px '+b+'px)';
 }
 function switchTo(from,to){
  if(from==='logo')logo.bookRest(false);
@@ -358,13 +391,13 @@ async function turn(direction,target){
  busy=true;
  let style,changed=false;
  const reverse=order.indexOf(to)<order.indexOf(from);
- const update=()=>{if(!changed){changed=true;switchTo(from,to)}};
+ const update=()=>{if(!changed){changed=true;switchTo(from,to);measure(false);rim()}};
  try{
   if(w.matchMedia('(prefers-reduced-motion: reduce)').matches){update();return}
   measure(false);
   const frames=travelFrames(reverse),duration=660;
   const moving=reverse?'new':'old',fixed=reverse?'old':'new';
-  const clip=cut(reverse?to:from);
+  const clip='path("'+polygonPath(outline(stack.find(s=>s.key===(reverse?to:from))))+'")';
   if(d.startViewTransition){
    // The browser retains the real old and new rendered surfaces. Never
    // replace the texture on the rotating leaf, including late in a turn.
@@ -394,7 +427,7 @@ async function turn(direction,target){
    update();anims.forEach(a=>a.cancel());
   }
  }finally{
-  style?.remove();update();busy=false;
+  style?.remove();update();busy=false;rest();
   const next=queued;queued=null;
   if(next&&next!==current())turn(1,next);
  }
@@ -497,6 +530,11 @@ function init(){
  layer.bookReturn=()=>{if(!playing()&&!far){turn(-1);return true}return false};
  gestures();
  if(!playing()&&current()==='setka')logo.bookRest(true);
+ new w.MutationObserver(()=>requestAnimationFrame(rest)).observe(d.getElementById('gameScreen'),{attributes:true,attributeFilter:['class']});
+ new w.ResizeObserver(()=>requestAnimationFrame(rest)).observe(nav);
+ nav.addEventListener('scroll',()=>requestAnimationFrame(rest),true);
+ w.addEventListener('resize',()=>requestAnimationFrame(rest));
+ requestAnimationFrame(rest);
 }
 const timer=setInterval(init,180);
 })();
