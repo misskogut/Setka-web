@@ -400,7 +400,9 @@
   // Their working section renderers stay intact and are called above.
   window.addEventListener('click',e=>{
     const button=e.target?.closest?.('#st34Nav button[data-p]');if(!button)return;
-    e.preventDefault();e.stopImmediatePropagation();activate(button.dataset.p);
+    e.preventDefault();e.stopImmediatePropagation();
+    if(!nav.dispatchEvent(new CustomEvent('setka:before-dock',{cancelable:true,detail:button})))return;
+    activate(button.dataset.p);
   },true);
   grip.onclick=()=>close('handle');backdrop.onclick=()=>close('outside');
   sheetResize=window.SetkaPanelResizeV1?.attach(layer,{handle:grip,minHeight:160,enabled:()=>!layer.classList.contains('st-desktop-surface')});

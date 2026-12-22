@@ -23,6 +23,7 @@ const buttons=()=>Array.from(nav.querySelectorAll('button[data-p]'));
 const pages=()=>['logo','setka',...buttons().map(b=>b.dataset.p),'cycle'];
 const playing=()=>d.getElementById('gameScreen').classList.contains('active');
 function current(){
+ if(!layer.classList.contains('hidden')&&cycle.getSide()!=='cycle')return nav.querySelector('[aria-expanded=true]')?.dataset.p||'today';
  if(logo.getSide()==='logo')return 'logo';
  if(cycle.getSide()==='cycle')return 'cycle';
  return layer.classList.contains('hidden')?'setka':nav.querySelector('[aria-expanded=true]')?.dataset.p||'today';
@@ -178,6 +179,7 @@ function zoom(out){
  busy=true;hand.hidden=false;
  if(out){
   yaw=-32;pitch=-12;measure();
+  if(mode!=='logo'&&logo.getSide()==='logo')logo.reset();
   if(mode==='logo')moveModel(solid,true);
   if(mode==='setka'&&catalog?.beginTurn('y')){
    moveModel(depthLayer,true);depthLayer.bookProject=project;
@@ -246,7 +248,7 @@ function gestures(){
   if(!edge&&!dock)return;
   if(!dock&&e.target.closest('button,a')&&!e.target.closest('[id^=setkaVerticalGrip]'))return;
   swipe={x,y,id:e.pointerId,dock:!!dock};
-  if(dock||!e.target.closest('button,a'))e.stopImmediatePropagation();
+  if(dock||!e.target.closest('button,a')){e.stopImmediatePropagation();if(!dock&&e.cancelable)e.preventDefault()}
  },true);
  w.addEventListener('pointermove',e=>{
   if(swipe?.id===e.pointerId&&!swipe.dock)e.stopImmediatePropagation();
@@ -259,12 +261,12 @@ function gestures(){
   const dx=e.clientX-s.x,dy=e.clientY-s.y;
   if(Math.abs(dy)<30||Math.abs(dx)>Math.abs(dy))return;
   intercept(e);suppress=performance.now()+450;
-  if(dy>0&&(s.dock||s.y<35))zoom(true);
+  if(dy>0&&(s.dock||s.y<35||s.y>w.innerHeight-85))zoom(true);
   else turn(dy<0?1:-1);
  },true);
- w.addEventListener('click',e=>{
-  if(performance.now()<suppress){intercept(e);return}
-  const button=e.target.closest('#st34Nav button[data-p]');
+ nav.addEventListener('setka:before-dock',e=>{
+  if(far||busy||performance.now()<suppress){intercept(e);return}
+  const button=e.detail;
   if(!button||playing())return;
   if(logo.getSide()==='logo')logo.reset();
   if(cycle.getSide()==='cycle'){
