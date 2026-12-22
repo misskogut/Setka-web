@@ -17,7 +17,7 @@ canvas{pointer-events:none}
 const frame=document.querySelector('iframe'),hand=document.querySelector('#hand');
 const paper=document.querySelector('#leaves').getContext('2d'),wire=document.querySelector('#wire').getContext('2d');
 let w,d,body,nav,layer,logo,cycle,api,catalog,solid,depthLayer;
-let previous=null,queued=null,backMatrix,turnedGallery=false,turnedLogo=false,archive=new Map(),rearHost=null;
+let previous=null,queued=null,archive=new Map();
 let W,H,amount=0,far=false,busy=false,yaw=-32,pitch=-12,matrix,depth,stack=[],tabs=[],top,bottom,left,right,mode,tween;
 const D=1450,rad=Math.PI/180;
 const buttons=()=>Array.from(nav.querySelectorAll('button[data-p]'));
@@ -52,7 +52,7 @@ body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Layer:not(.hidden):no
  width:min(calc(100% - 28px),432px)!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;
  height:calc(100dvh - 88px - env(safe-area-inset-bottom,0px))!important;
  max-height:calc(100dvh - 88px - env(safe-area-inset-bottom,0px))!important;
- border-radius:23px 23px 12px 12px!important;border:0!important;box-shadow:none!important;transition:none!important
+ border-radius:23px 23px 0 0!important;border:0!important;box-shadow:none!important;transition:none!important;padding-top:25px!important;box-sizing:border-box!important
 }
 body:not(:has(#gameScreen.active)) #st34SheetGrip{display:none!important}
 body.setka-sheet-layout.setka-vlogo-side:not(:has(#gameScreen.active)) #st34Nav{display:none!important}
@@ -62,19 +62,23 @@ body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Nav button{transition
 body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Nav button.active{background:linear-gradient(#0a0a0b,#383346)!important;box-shadow:inset 0 -2px 0 #c2abf7,inset 0 -9px 13px #9583ce2c;color:#eee6ff!important}
 body:not(:has(#gameScreen.active)) #st34Nav{touch-action:none!important}
 body:not(:has(#gameScreen.active)) #st34Nav *{touch-action:none!important}
-body.book-rear #st34Layer,body.book-rear #setkaCycleBack,body.setka-sheet-layout.book-away.book-rear:not(:has(#gameScreen.active)) #st34Nav{visibility:hidden!important;opacity:0!important}
-body.book-rear #app,body.book-rear #libraryScreen{visibility:visible!important;opacity:1!important}
-body.book-logo-back #setkaVerticalLogo{display:block!important;visibility:hidden!important}
-body.book-logo-back.book-rear{clip-path:inset(12px max(14px,calc(50% - 216px)) calc(12px + env(safe-area-inset-bottom,0px)) round 23px)!important}
-body.book-logo-back.book-rear #setkaVerticalLogo{visibility:visible!important;opacity:1!important}
-body.book-logo-back.book-rear #app{visibility:hidden!important}
+
 body:not(:has(#gameScreen.active)) #setkaVerticalLogoCard{touch-action:none}
 body:not(:has(#gameScreen.active)) #setkaCycleBack{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
 body:not(:has(#gameScreen.active)) #st34Layer .st-wrap{overscroll-behavior:contain}
 body.book-away{position:relative!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;transition:none!important;backface-visibility:hidden!important}
-body.book-rear.book-away{backface-visibility:visible!important}
+body.book-away.book-inward,html>canvas.book-model.book-inward{opacity:0!important}
 body.book-away .setka-card-vertical-hint,body.book-away #setkaVerticalGripTop,body.book-away #setkaVerticalGripBottom{visibility:hidden!important}
 html>canvas.book-model{position:fixed!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;pointer-events:none!important;z-index:10000!important}
+body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Nav button.active{
+ border:0!important;transform:none!important;position:relative!important;
+ background:linear-gradient(#0a0a0b 12%,#393347)!important;overflow:visible!important
+}
+body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Nav button.active:before{
+ content:"";position:absolute;inset:-4px 0 auto;height:9px;background:#0a0a0b;pointer-events:none
+}
+body.setka-sheet-layout #st34Nav button[data-return]{filter:brightness(.79)}
+body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Layer:not(.hidden) .st-wrap{padding-top:12px!important}
 `;
 function measure(inspect=true){
  W=w.innerWidth;H=w.innerHeight;
@@ -115,7 +119,9 @@ function measure(inspect=true){
   const r=Math.min(13,(t.r-t.l)/2);
   path+='H'+t.r+'V'+(t.b-r)+'Q'+t.r+' '+t.b+' '+(t.r-r)+' '+t.b+'H'+(t.l+r)+'Q'+t.l+' '+t.b+' '+t.l+' '+(t.b-r)+'V'+bottom;
  }
- body.style.clipPath='path("'+path+'H'+left+'Z")';
+ path+='H'+left+'Z';
+ for(const x of pins())path+='M'+(x-hole)+' '+(top+inset)+'a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z';
+ body.style.clipPath='path(evenodd,"'+path+'")';
 }
 function project(x,y,z,camera=matrix){
  const p=camera.transformPoint({x:x-W/2,y:y-H/2,z}),k=D/(D-p.z);
@@ -133,7 +139,7 @@ function polygon(points,fill){
 }
 function drawStack(){
  paper.clearRect(0,0,W,H);wire.clearRect(0,0,W,H);
- const front=matrix.m33*(D-matrix.m43)-matrix.m31*matrix.m41-matrix.m32*matrix.m42>0;
+ const front=matrix.inverse().transformPoint({x:0,y:0,z:D}).z>-depth/2;
  const shape=contour(left,top,right,bottom,21);
  const lid=contour(left,top,right,H-12,21);
  const seq=front?[...stack].reverse():stack;
@@ -147,7 +153,20 @@ function drawStack(){
    const light=Math.round(29+34*Math.abs(Math.sin(j*.12+1.3)));
    polygon([u,v,b[k],q],color||'rgb('+light+','+(light+2)+','+(light+9)+')');
   }
-  polygon(front?a:b,'#101116');
+  if(shape[0][1]>top+1){polygon(front?a:b,'#101116');return}
+  const loops=pins().map(x=>contour(x-hole,top+inset-hole,x+hole,top+inset+hole,hole));
+  function trace(points){paper.moveTo(points[0].x,points[0].y);for(const p of points)paper.lineTo(p.x,p.y);paper.closePath()}
+  const face=front?start:end;
+  if(face===0||face===depth)for(const loop of loops){
+   const c=loop.map(([x,y])=>project(x,y,0)),e=loop.map(([x,y])=>project(x,y,-depth));
+   // Clip bore walls to their mouth.
+   paper.save();paper.beginPath();trace(front?c:e);paper.clip();
+   for(let i=0;i<c.length;i++){const j=(i+1)%c.length;polygon([c[i],c[j],e[j],e[i]],'#454650')}
+   paper.restore();
+  }
+  paper.beginPath();trace(front?a:b);
+  for(const loop of loops)trace(loop.map(([x,y])=>project(x,y,-face)));
+  paper.fillStyle='#101116';paper.fill('evenodd');
  }
  for(const s of seq){
   const end=s.start+s.t;
@@ -157,78 +176,88 @@ function drawStack(){
   }
   slab(s.key==='logo'?lid:shape,s.start,end-s.extra);
  }
- for(const s of seq)if(s.tab&&!(turnedLogo&&!front)){
+ for(const s of seq)if(s.tab&&mode!=='logo'){
   const t=s.tab;
-  slab(contour(t.l,bottom-12,t.r,t.b,12),s.start,s.start+3,'#51525b');
+  const base=stack.find(v=>v.key==='cycle');
+  if(s.start>base.start)slab(contour(t.l,bottom-1,t.r,t.b,12),base.start,base.start+2,'#373741');
+  slab(contour(t.l,bottom-1,t.r,t.b,12),s.start,s.start+2,'#51525b');
  }
  drawBinding(front);
 }
-// Each hole rides on the same closed circular wire. Only the exposed
-// arc between the two faces of the stack is visible.
-// Coordinate system: y down, z toward the reader. A hole follows this path
-// from the front stop to the rear stop, with no change of pivot at halfway.
+// D-ring: a straight pin through all sheets and a rounded outer return.
+const inset=18,hole=5.5;
 function hinge(t){
- const post=top+5,half=depth/2,lift=8+Math.min(6,depth*.12);
- const radius=Math.hypot(half,lift),a=Math.atan2(half,lift);
- const theta=a+t*(2*Math.PI-2*a);
- return {y:post-lift+radius*Math.cos(theta),z:radius*Math.sin(theta)-half};
+ const R=24,half=depth/2,L=2*Math.PI*R+depth;
+ let s=t*L;
+ if(s<Math.PI*R)return {y:top+inset-R+R*Math.cos(s/R),z:R*Math.sin(s/R)};
+ s-=Math.PI*R;
+ if(s<depth)return {y:top+inset-2*R,z:-s};
+ const a=(s-depth)/R;
+ return {y:top+inset-R-R*Math.cos(a),z:-depth-R*Math.sin(a)};
 }
-function drawBinding(front){
- const line=(c,a,b,width,color)=>{
-  c.beginPath();c.lineCap='round';c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);
-  c.strokeStyle=color;c.lineWidth=width*(a.k+b.k)/2;c.stroke();
- };
- for(let j=0;j<6;j++){
-  const x=left+(right-left)*(j+.5)/6;
-  const pin=project(x,top+5,front?0:-depth);
-  const segments=[];
-  for(let i=0;i<96;i++){
-   const p=hinge(i/96),q=hinge((i+1)/96);
-   const a=project(x,p.y,p.z),b=project(x,q.y,q.z);
-   segments.push({a,b,z:(a.z+b.z)*.5,outer:front?(p.z+q.z>=0):(p.z+q.z<=-2*depth),i});
+function pins(){return Array.from({length:6},(_,j)=>left+(right-left)*(j+.5)/6)}
+function drawBinding(){
+ const eye=matrix.inverse().transformPoint({x:0,y:0,z:D});
+ // Intersect the camera ray with the drilled stack in book coordinates.
+ function visible(x,y,z){
+  let a=0,b=1;
+  const dx=eye.x+W/2-x,dy=eye.y+H/2-y,dz=eye.z-z;
+  for(const [lo,hi,p,v] of [[left,right,x,dx],[top,bottom,y,dy],[-depth,0,z,dz]]){
+   if(Math.abs(v)<1e-7){if(p<lo||p>hi)return true;continue}
+   const l=(lo-p)/v,r=(hi-p)/v;
+   a=Math.max(a,Math.min(l,r));b=Math.min(b,Math.max(l,r));
   }
-  segments.sort((a,b)=>a.z-b.z);
-  // The recessed metal eyelet is part of the page. The inner length of
-  // the pin stays behind the sheet, terminating at this exact eyelet.
-  for(const [radius,color] of [[5,'#727685'],[4,'#191b24'],[3,'#050507']]){
-   wire.beginPath();wire.arc(pin.x,pin.y,radius*pin.k,0,Math.PI*2);wire.fillStyle=color;wire.fill();
-  }
-  for(const [width,color] of [[5.6,'#272833'],[4.3,'#9193a2'],[1.6,'#eaecff']]){
-   for(const seg of segments){
-    const c=seg.outer?wire:paper;
-    line(c,seg.a,seg.b,width,color);
+  if(a>=b-1e-8)return true;
+  return [a,b].every(t=>Math.hypot(dx*t,y+dy*t-top-inset)<hole-1);
+ }
+ const parts=[];
+ for(const x of pins()){
+  const n=Math.ceil((2*Math.PI*24+depth)*1.3),m=Math.ceil(depth);
+  const at=i=>i<=n?hinge(i/n):{y:top+inset,z:-depth*(1-(i-n)/m)};
+  let u=at(0);
+  for(let i=1;i<=n+m;i++){
+   const v=at(i);
+   if(visible(x,(u.y+v.y)/2,(u.z+v.z)/2)){
+    const p=project(x,u.y,u.z),q=project(x,v.y,v.z);
+    parts.push({p,q,z:p.z+q.z});
    }
+   u=v;
+  }
+ }
+ wire.lineCap='round';
+ parts.sort((a,b)=>a.z-b.z);
+ for(const {p,q} of parts){
+  const k=(p.k+q.k)/2;
+  for(const [width,color,shift] of [[6.2,'#292a36',0],[5,'#9295a5',0],[2,'#eef1ff',-.65]]){
+   wire.beginPath();wire.moveTo(p.x+shift*k,p.y);wire.lineTo(q.x+shift*k,q.y);
+   wire.lineWidth=width*k;wire.strokeStyle=color;wire.stroke();
   }
  }
 }
+
 function paint(){
  const dist=Math.max(550,Math.hypot(right-left,H)*.84);
  matrix=new DOMMatrix().translate(0,0,-dist*amount).rotateAxisAngle(1,0,0,pitch*amount).rotateAxisAngle(0,1,0,yaw*amount);
- backMatrix=matrix.translate(0,0,-depth).scale(1,1,-1);
- const rear=matrix.m33*(D-matrix.m43)-matrix.m31*matrix.m41-matrix.m32*matrix.m42< -depth;
- const showBack=rear&&(turnedGallery||turnedLogo);
- body.classList.toggle('book-rear',showBack);
- body.style.transform='perspective('+D+'px) '+(showBack?backMatrix:matrix).toString();
- if(rearHost){
-  if(rearHost.hidden&&rear){rearHost.hidden=false;rearHost.wrap.scrollTop=rearHost.saved.scroll}
-  rearHost.hidden=!rear;
-  rearHost.style.transform='perspective('+D+'px) '+backMatrix.toString();
- }
+ const eye=matrix.inverse().transformPoint({x:0,y:0,z:D});
+ body.classList.toggle('book-inward',eye.z<=0);wire.canvas.style.opacity=Math.min(1,amount*3);
+ body.style.transform='perspective('+D+'px) '+matrix.toString();
+ for(const el of [solid,depthLayer])if(el?.classList.contains('book-model'))el.classList.toggle('book-inward',eye.z<=0);
+
  drawStack();
- if((mode==='logo'||turnedLogo)&&solid){
+ if((mode==='logo')&&solid){
   const card=d.getElementById('setkaVerticalLogoCard');
   const offset=12+card.offsetHeight/2-H/2;
   // Map the native WebGL model through the same camera as the page.
-  solid.bookProjection=(f,base)=>new DOMMatrix(Array.from(base)).translate(0,0,-D).scale(1,-1,1).multiply(turnedLogo?backMatrix:matrix).translate(0,offset,0).scale(1,-1,1).translate(0,0,D).toFloat32Array();
+  solid.bookProjection=(f,base)=>new DOMMatrix(Array.from(base)).translate(0,0,-D).scale(1,-1,1).multiply(matrix).translate(0,offset,0).scale(1,-1,1).translate(0,0,D).toFloat32Array();
  }
- if((mode==='setka'||turnedGallery)&&catalog){
-  const angle=Math.acos(Math.min(1,Math.max(-1,turnedGallery?backMatrix.m33:matrix.m33)))/rad;
+ if((mode==='setka')&&catalog){
+  const angle=Math.acos(Math.min(1,Math.max(-1,matrix.m33)))/rad;
   catalog.turn(Math.sign(Math.sin(yaw*rad)||1)*angle);
  }
 }
 function moveModel(el,out){
  if(!el)return;
- el.classList.toggle('book-model',out);
+ el.classList.toggle('book-model',out);if(!out)el.classList.remove('book-inward');
  (out?d.documentElement:body).append(el);
  if(!out){delete el.bookProjection;delete el.bookProject}
 }
@@ -240,42 +269,17 @@ function park(key,wrap){
  nodes.append(...wrap.childNodes);
  archive.set(key,{nodes,scroll});
 }
-function mountBack(){
- const saved=archive.get(previous);
- if(!saved?.nodes.firstChild||previous===mode||mode==='logo')return;
- rearHost=d.createElement('div');rearHost.hidden=true;rearHost.inert=true;
- rearHost.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:2;backface-visibility:visible';
- const shadow=rearHost.attachShadow({mode:'open'}),style=d.createElement('style');
- for(const sheet of d.styleSheets){
-  try{style.textContent+=Array.from(sheet.cssRules,r=>r.cssText).join('\n')}catch{}
- }
- const root=d.createElement('body');root.className='setka-sheet-layout';
- const face=layer.cloneNode(false);face.classList.remove('hidden');face.removeAttribute('style');
- const wrap=layer.querySelector('.st-wrap').cloneNode(false);
- wrap.append(saved.nodes);face.append(wrap);root.append(face);shadow.append(style,root);
- d.documentElement.append(rearHost);rearHost.saved=saved;rearHost.wrap=wrap;
-}
-function unmountBack(){
- if(!rearHost)return;
- rearHost.saved.nodes.append(...rearHost.wrap.childNodes);
- rearHost.remove();rearHost=null;
-}
+
 function zoom(out){
  if(busy||far===out||playing()||d.body.matches('.cycle-flip-active,.setka-vlogo-flip-active'))return;
  busy=true;hand.hidden=false;
  if(out){
   yaw=-32;pitch=-12;measure();
   if(mode!=='logo'&&logo.getSide()==='logo')logo.reset();
-  turnedGallery=previous==='setka'&&mode!=='logo'&&mode!=='setka';
-  turnedLogo=previous==='logo'&&mode==='setka';
-  if(!turnedGallery&&!turnedLogo)mountBack();
-  if(turnedLogo){
-   body.classList.add('book-logo-back');
-   w.SETKA_SOLID_WORDMARK?.render({visible:true,angle:0});
-  }
-  if(mode==='logo'||turnedLogo)moveModel(solid,true);
-  if((mode==='setka'||turnedGallery)&&catalog?.beginTurn('y')){
-   moveModel(depthLayer,true);depthLayer.bookProject=(x,y,z)=>project(x,y,z,turnedGallery?backMatrix:matrix);
+
+  if(mode==='logo')moveModel(solid,true);
+  if((mode==='setka')&&catalog?.beginTurn('y')){
+   moveModel(depthLayer,true);depthLayer.bookProject=(x,y,z)=>project(x,y,z,matrix);
   }
   body.classList.add('book-away');
  }else{
@@ -288,12 +292,11 @@ function zoom(out){
   if(p<1){tween=requestAnimationFrame(step);return}
   far=out;busy=false;
   if(!out){
-   unmountBack();
-   if(mode==='logo'||turnedLogo)moveModel(solid,false);
-   if(turnedLogo)w.SETKA_SOLID_WORDMARK?.render({visible:false,angle:0});
-   body.classList.remove('book-logo-back','book-rear');
-   if(mode==='setka'||turnedGallery){catalog?.endTurn();moveModel(depthLayer,false)}
-   turnedLogo=turnedGallery=false;
+   body.classList.remove('book-inward');
+   if(mode==='logo')moveModel(solid,false);
+
+   if(mode==='setka'){catalog?.endTurn();moveModel(depthLayer,false)}
+   
    body.classList.remove('book-away');body.style.removeProperty('clip-path');body.style.removeProperty('transform');
    for(const c of [wire,paper])c.clearRect(0,0,W,H);
    hand.hidden=true;
@@ -305,7 +308,7 @@ function zoom(out){
 // Every transfer has one moving leaf and one stationary surface.
 // Reverse travel is the very same pose function evaluated from 1 to 0.
 function leafPose(t){
- const a=2*Math.PI*t,p=hinge(t),pivot=top+5;
+ const s=t*(48*Math.PI+depth),a=Math.min(s/24,Math.PI)+Math.max(0,(s-depth)/24-Math.PI),p=hinge(t),pivot=top+inset;
  return {angle:a,dy:p.y-pivot,z:p.z};
 }
 function travelFrames(reverse){
@@ -338,7 +341,7 @@ function switchTo(from,to){
  if(to==='logo')logo.bookRest(true);
  else if(to==='cycle')cycle.bookRest(true);
  else if(to!=='setka')api.activate(to);
- const order=pages();previous=order[order.indexOf(to)-1]||null;
+ const order=pages();previous=order[order.indexOf(to)-1]||null;buttons().forEach(b=>b.toggleAttribute('data-return',order.indexOf(b.dataset.p)<order.indexOf(to)));
  archive.delete(to);
 }
 async function turn(direction,target){
@@ -364,9 +367,9 @@ async function turn(direction,target){
    style=d.createElement('style');
    style.textContent='@keyframes setkaRingTravel{'+cssFrames+'}'+
     '::view-transition-group(root),::view-transition-image-pair(root){animation:none!important;isolation:isolate}'+
-    '::view-transition-old(root),::view-transition-new(root){mix-blend-mode:normal!important;opacity:1!important;backface-visibility:visible;animation:none!important}'+
+    '::view-transition-old(root),::view-transition-new(root){mix-blend-mode:normal!important;opacity:1!important;backface-visibility:hidden;animation:none!important}'+
     '::view-transition-'+fixed+'(root){z-index:1!important;transform:none!important}'+
-    '::view-transition-'+moving+'(root){transform-origin:50% '+(top+5)+'px;clip-path:'+clip+';animation:setkaRingTravel '+duration+'ms linear both!important}';
+    '::view-transition-'+moving+'(root){transform-origin:50% '+(top+inset)+'px;clip-path:'+clip+';animation:setkaRingTravel '+duration+'ms linear both!important}';
    d.head.append(style);
    const transition=d.startViewTransition(update);
    transition.ready.catch(()=>{});
@@ -379,7 +382,7 @@ async function turn(direction,target){
    const elements=[face,buttons().find(el=>el.dataset.p===key),key==='logo'?solid:null].filter(Boolean);
    const anims=elements.map(el=>{
     const base=w.getComputedStyle(el).transform,rect=el.getBoundingClientRect();
-    return el.animate(frames.map(f=>({offset:f.offset,transformOrigin:'50% '+(top+5-rect.top)+'px',
+    return el.animate(frames.map(f=>({offset:f.offset,transformOrigin:'50% '+(top+inset-rect.top)+'px',
      transform:f.transform+(base==='none'?'':' '+base),visibility:f.zIndex==='3'?'visible':'hidden'})),{duration,fill:'both'});
    });
    await Promise.all(anims.map(a=>a.finished.catch(()=>{})));
