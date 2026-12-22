@@ -176,6 +176,7 @@
   const nativeHide=C.hideLayer.bind(C);
   function close(reason='toggle'){
     if(!visible())return;
+    if(reason==='back'&&layer.bookReturn?.())return;
     if(reverse&&reason!=='turn'){
       if(page!==reverse){activate(reverse);return}
       window.SETKA_CYCLE_LAB?.flip(false);return
