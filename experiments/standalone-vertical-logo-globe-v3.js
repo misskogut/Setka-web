@@ -606,7 +606,8 @@ function paint(){
  const f=resize(),scale=Math.min(1,Math.max(.62,(f.w-34)/370));
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.useProgram(prog);
- gl.uniformMatrix4fv(U.projection,false,projection(f));
+ const camera=projection(f);
+ gl.uniformMatrix4fv(U.projection,false,canvas.bookProjection?.(f,camera)??camera);
  // All elements move as one solid frame. No extra tilt, no perspective
  // changes, no rotating of individual components relative to the metaball.
  // Match CSS screen-down rotation to WebGL's Y-up coordinate system.

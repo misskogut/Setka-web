@@ -89,9 +89,11 @@ function draw(){
  const items=[];
  for(const [canvas,item] of transition.items){
   if(!canvas.isConnected)continue;
-  const p=project(item.x,item.y,item.size*.50,transition.pivot,transition.axis,angle);
+  const p=layer.bookProject?layer.bookProject(item.x,item.y,item.size*.5):project(item.x,item.y,item.size*.50,transition.pivot,transition.axis,angle);
+  if(!layer.bookProject){
   const zero=project(item.x,item.y,item.size*.50,transition.pivot,transition.axis,0);
   p.x-= (zero.x-item.x)*Math.cos(angle*RAD);p.y-= (zero.y-item.y)*Math.cos(angle*RAD);p.k/=zero.k;
+  }
   items.push({canvas,item,p});
  }
  items.sort((a,b)=>a.p.z-b.p.z);
