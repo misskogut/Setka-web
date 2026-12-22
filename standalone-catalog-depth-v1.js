@@ -79,6 +79,7 @@ function beginTurn(axis,pivotRect){
  angle=0;layer.hidden=false;library.classList.add('setka-catalog-depth-turn');draw();return true;
 }
 function draw(){
+ if(layer.bookScene)return;
  if(!transition)return;
  ctx.clearRect(0,0,innerWidth,innerHeight);
  // The front mounted objects reach edge-on as volumes. Once the card turns
@@ -122,5 +123,5 @@ function endTurn(){
 window.addEventListener('setka:view',e=>{if(e.detail?.view!=='library')endTurn()});
 window.addEventListener('pagehide',endTurn);
 window.addEventListener('resize',endTurn);
-window.SetkaCatalogDepthV1={setMode,poseFor,beginTurn,turn,endTurn,painted,previewBounds,project,getState:()=>({enabled,angle,turning:!!transition,visible:transition?.items.size||0})};
+window.SetkaCatalogDepthV1={bookItems:()=>transition?.items,setMode,poseFor,beginTurn,turn,endTurn,painted,previewBounds,project,getState:()=>({enabled,angle,turning:!!transition,visible:transition?.items.size||0})};
 })();

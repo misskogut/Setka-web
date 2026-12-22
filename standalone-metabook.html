@@ -8,14 +8,15 @@ body{height:100dvh;background:radial-gradient(ellipse at 51% 42%,#242434,#08090e
 iframe,canvas,#hand{position:fixed;inset:0;border:0;width:100%;height:100%;touch-action:none}
 canvas{pointer-events:none}
 </style>
-<canvas id="leaves"></canvas>
+
 <iframe title="Сквиш для мозга" allow="microphone; fullscreen" src="standalone-v34-cycle-logo3d.html#logo"></iframe>
 <canvas id="wire"></canvas><div id="hand" hidden></div>
 <script>
 (()=>{
 'use strict';
 const frame=document.querySelector('iframe'),hand=document.querySelector('#hand');
-const paper=document.querySelector('#leaves').getContext('2d'),wire=document.querySelector('#wire').getContext('2d');
+const leaves=new Map();let galleryItems=null,device=null;
+const wire=document.querySelector('#wire').getContext('2d');
 let w,d,body,nav,layer,logo,cycle,api,catalog,solid,depthLayer;
 let previous=null,queued=null,archive=new Map();
 let W,H,amount=0,far=false,busy=false,yaw=-32,pitch=-12,matrix,depth,stack=[],tabs=[],top,bottom,left,right,mode,tween;
@@ -69,7 +70,7 @@ body:not(:has(#gameScreen.active)) #st34Layer .st-wrap{overscroll-behavior:conta
 body.book-away{position:relative!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;transition:none!important;backface-visibility:hidden!important}
 
 body.book-away .setka-card-vertical-hint,body.book-away #setkaVerticalGripTop,body.book-away #setkaVerticalGripBottom{visibility:hidden!important}
-html>canvas.book-model{position:fixed!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;pointer-events:none!important;z-index:10000!important}
+html>canvas.book-model{display:block!important;visibility:visible!important;opacity:1!important;position:fixed!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;pointer-events:none!important;z-index:10000!important}
 body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Nav button.active{
  border:0!important;transform:none!important;position:relative!important;
  background:linear-gradient(#0a0a0b 12%,#393347)!important;overflow:visible!important
@@ -87,7 +88,7 @@ function measure(inspect=true){
  const cover=mode==='logo',b=(cover?d.getElementById('setkaVerticalLogoCard'):nav).getBoundingClientRect();
  left=Math.round(b.left);right=Math.round(b.right);top=12;bottom=Math.round(cover?b.bottom:b.top);
  if(right-left<100||bottom<100){left=Math.max(14,W/2-216);right=W-left;bottom=H-76}
- tabs=cover?[]:buttons().map(el=>{
+ tabs=cover?buttons().map((el,i,a)=>({key:el.dataset.p,l:left+i*(right-left)/a.length+1,r:left+(i+1)*(right-left)/a.length-1,b:H-16})):buttons().map(el=>{
   const r=el.getBoundingClientRect(),lane=el.parentElement.getBoundingClientRect();
   return {key:el.dataset.p,l:Math.max(lane.left,r.left),r:Math.min(lane.right,r.right),b:r.bottom};
  }).filter(t=>t.r-t.l>4);
@@ -100,24 +101,31 @@ function measure(inspect=true){
  });
  mode=current();
  const order=pages(),i=Math.max(0,order.indexOf(mode));
- const keys=order.slice(i).concat(order.slice(0,i));
+ const keys=order.slice(i).concat('back',order.slice(0,i));
  previous=i>0?order[i-1]:null;
  depth=0;
  stack=keys.map(key=>{
   const thickness=({logo:4,setka:5,today:3,cycle:3})[key]||2;
   const extra=key==='today'?Math.min(history.length,Math.floor((right-left)*.36)):0;
-  const item={key,start:depth,t:thickness+extra,extra,history,tab:tabs.find(t=>t.key===key)};
+  const item=leaves.get(key)||{key};
+  leaves.set(key,item);
+  const width=right-left;
+  if(inspect&&key!==mode){
+   if(key==='logo')depth+=Math.ceil(214*Math.min(1,Math.max(.62,(width-34)/370)));
+   if(key==='setka'&&galleryItems)depth+=Math.ceil(Math.max(...Array.from(galleryItems.values(),v=>v.size),0)+2);
+  }
+  Object.assign(item,{index:keys.indexOf(key),start:depth,t:thickness+extra,extra,history,tab:tabs.find(t=>t.key===key)});
   depth+=item.t;return item;
  });
  if(!inspect)return;
  rim();
- for(const ctx of [paper,wire]){
+ for(const ctx of [wire]){
   const ratio=Math.min(devicePixelRatio,2);
   ctx.canvas.width=W*ratio;ctx.canvas.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
  }
  // Cut around the native buttons, including a partially scrolled dock.
  let path='M'+left+' '+(top+21)+'Q'+left+' '+top+' '+(left+21)+' '+top+'H'+(right-21)+'Q'+right+' '+top+' '+right+' '+(top+21)+'V'+bottom;
- for(const t of [...tabs].reverse()){
+ for(const t of (cover?[]:[...tabs].reverse())){
   const r=Math.min(13,(t.r-t.l)/2);
   path+='H'+t.r+'V'+(t.b-r)+'Q'+t.r+' '+t.b+' '+(t.r-r)+' '+t.b+'H'+(t.l+r)+'Q'+t.l+' '+t.b+' '+t.l+' '+(t.b-r)+'V'+bottom;
  }
@@ -135,27 +143,24 @@ function contour(l,t,r,b,radius){
   for(let i=0;i<=8;i++)pts.push([cx+R*Math.cos((a+i*11.25)*rad),cy+R*Math.sin((a+i*11.25)*rad)]);
  return pts;
 }
-function polygon(points,fill){
- paper.beginPath();for(const p of points)paper.lineTo(p.x,p.y);paper.closePath();
- paper.fillStyle=paper.strokeStyle=fill;paper.lineWidth=.8;paper.fill();paper.stroke();
-}
 function outline(s){
- const shape=contour(left,top,right,bottom,21);
+ const floor=mode==='logo'&&s.key!=='logo'?H-76:bottom;
+ const shape=contour(left,top,right,floor,21);
  if(s.key==='logo')return contour(left,top,right,mode==='logo'?bottom:H-12,21);
- const active=s.key==='cycle'?tabs.filter(t=>stack.find(v=>v.key===t.key)?.start>s.start):s.tab?[s.tab]:[];
+ const active=s.key==='back'?tabs:s.tab?[s.tab]:[];
  if(!active.length)return shape;
  const pts=shape.slice(0,9);
  const a=active[0],b=active.at(-1);
- if(right-b.r>21)pts.push(...shape.slice(9,18));else pts.push([right,bottom]);
+ if(right-b.r>21)pts.push(...shape.slice(9,18));else pts.push([right,floor]);
  for(const t of [...active].reverse()){
   const r=Math.min(7,(t.r-t.l)/5);
-  if(active.length===1&&right-t.r>21)for(let i=0;i<=6;i++)pts.push([t.r+r-r*Math.sin(i*Math.PI/12),bottom+r-r*Math.cos(i*Math.PI/12)]);
-  else pts.push([t.r,bottom]);
-  pts.push(...contour(t.l,bottom-12,t.r,t.b,13).slice(9,27));
-  if(active.length===1&&t.l-left>21)for(let i=0;i<=6;i++)pts.push([t.l-r+r*Math.cos(i*Math.PI/12),bottom+r-r*Math.sin(i*Math.PI/12)]);
-  else pts.push([t.l,bottom]);
+  if(active.length===1&&right-t.r>21)for(let i=0;i<=6;i++)pts.push([t.r+r-r*Math.sin(i*Math.PI/12),floor+r-r*Math.cos(i*Math.PI/12)]);
+  else pts.push([t.r,floor]);
+  pts.push(...contour(t.l,floor-12,t.r,t.b,13).slice(9,27));
+  if(active.length===1&&t.l-left>21)for(let i=0;i<=6;i++)pts.push([t.l-r+r*Math.cos(i*Math.PI/12),floor+r-r*Math.sin(i*Math.PI/12)]);
+  else pts.push([t.l,floor]);
  }
- if(a.l-left>21)pts.push(...shape.slice(18,27));else pts.push([left,bottom]);
+ if(a.l-left>21)pts.push(...shape.slice(18,27));else pts.push([left,floor]);
  return pts.concat(shape.slice(27));
 }
 let edge;
@@ -186,48 +191,104 @@ function rest(){
  wire.canvas.width=W*k;wire.canvas.height=H*k;wire.setTransform(k,0,0,k,0,0);
  matrix=new DOMMatrix();drawBinding();
 }
-function drawStack(){
- paper.clearRect(0,0,W,H);wire.clearRect(0,0,W,H);
- const front=matrix.inverse().transformPoint({x:0,y:0,z:D}).z>-depth/2;
- const shape=contour(left,top,right,bottom,21);
- 
- const seq=front?[...stack].reverse():stack;
- // Every page has a closed perimeter. Side quads share vertices with both faces.
- function slab(shape,start,end,color){
-  const a=shape.map(([x,y])=>project(x,y,-start)),b=shape.map(([x,y])=>project(x,y,-end));
-  for(let j=0;j<a.length;j++){
-   const k=(j+1)%a.length,u=a[j],v=a[k],q=b[j];
-   const area=(v.x-u.x)*(q.y-u.y)-(v.y-u.y)*(q.x-u.x);
-   if(area>0.0001)continue;
-   const light=Math.round(29+34*Math.abs(Math.sin(j*.12+1.3)));
-   polygon([u,v,b[k],q],color||'rgb('+light+','+(light+2)+','+(light+9)+')');
+// One indexed leaf owns its perimeter, material, interface and depth interval.
+// Triangulate horizontal strips so concave index tabs have no fan diagonals.
+function buildBook(){
+ const data=[];
+ function emit(p,c){data.push(p[0]-W/2,H/2-p[1],p[2],...c)}
+ function quad(a,b,c,d,col){for(const p of [a,b,c,a,c,d])emit(p,col)}
+ function surface(points,z,c){
+  const ys=[...new Set(points.map(p=>p[1]))].sort((a,b)=>a-b);
+  for(let i=1;i<ys.length;i++){
+   const y=ys[i-1],v=ys[i],mid=(y+v)/2,edges=[];
+   if(v-y<1e-6)continue;
+   points.forEach(([x,t],j)=>{
+    const [u,b]=points[(j+1)%points.length];
+    if((t>mid)===(b>mid))return;
+    const X=h=>x+(u-x)*(h-t)/(b-t);
+    edges.push([X(mid),[X(y),y,z],[X(v),v,z]]);
+   });
+   edges.sort((a,b)=>a[0]-b[0]);
+   for(let j=1;j<edges.length;j+=2)quad(edges[j-1][1],edges[j][1],edges[j][2],edges[j-1][2],c);
   }
-  if(shape[0][1]>top+1){polygon(front?a:b,'#101116');return}
-  const cy=bore(-(front?start:end));
-  const loops=pins().map(x=>contour(x-hole,cy-hole,x+hole,cy+hole,hole));
-  function trace(points){paper.moveTo(points[0].x,points[0].y);for(const p of points)paper.lineTo(p.x,p.y);paper.closePath()}
-  const face=front?start:end;
-  if(face===0||face===depth)for(const loop of loops){
-   const c=loop.map(([x,y])=>project(x,y,0)),e=loop.map(([x,y])=>project(x,y,-depth));
-   // Clip bore walls to their mouth.
-   paper.save();paper.beginPath();trace(front?c:e);paper.clip();
-   for(let i=0;i<c.length;i++){const j=(i+1)%c.length;polygon([c[i],c[j],e[j],e[i]],'#454650')}
-   paper.restore();
-  }
-  paper.beginPath();trace(front?a:b);
-  for(const loop of loops)trace(loop.map(([x,y])=>project(x,y,-face)));
-  paper.fillStyle='#101116';paper.fill('evenodd');
  }
- for(const s of seq){
-  const end=s.start+s.t;
-  if(s.extra){
-   const parts=Array.from({length:s.extra},(_,i)=>i);
-   for(const i of front?parts.reverse():parts)slab(outline(s),end-s.extra+i,end-s.extra+i+1,s.history[Math.floor(i*s.history.length/s.extra)]);
+ const dark=[.047,.048,.065,1],clear=[0,0,0,0];
+ for(const s of stack){
+  const pts=s.points=outline(s),z=-s.start,end=z-s.t;
+  const active=s===stack[0];
+  surface(pts,end,dark);
+  const steps=[0,s.t-s.extra,...Array.from({length:s.extra},(_,i)=>s.t-s.extra+1+i)];
+  for(let i=1;i<steps.length;i++){
+   const a=z-steps[i-1],b=z-steps[i],hex=i>1?s.history[Math.floor((i-2)*s.history.length/s.extra)]:null;
+   const tint=hex?[1,3,5].map(k=>parseInt(hex.slice(k,k+2),16)/255):null;
+   pts.forEach(([x,y],j)=>{
+    const [u,v]=pts[(j+1)%pts.length],l=Math.hypot(u-x,v-y)||1;
+    const g=(s.key==='logo'?.10:.17+.042*(s.index%3))*(.8+.24*(x-u)/l);
+    quad([x,y,a],[u,v,a],[u,v,b],[x,y,b],tint?[...tint,1]:[g,g+.005,g+.028,1]);
+   });
   }
-  slab(outline(s),s.start,end-s.extra);
+  surface(pts,z,active?clear:dark);
  }
- drawBinding(front);
+ const {r,cy,h}=circle();
+ for(const x of pins()){
+  function tube(i,j){
+   const a=i*Math.PI/64,b=j*Math.PI/6,R=r+2.8*Math.cos(b);
+   return [x+2.8*Math.sin(b),cy+R*Math.cos(a),R*Math.sin(a)-h];
+  }
+  for(let i=0;i<128;i++)for(let j=0;j<12;j++){
+   const g=.43+.18*Math.cos(j*Math.PI/6)+.39*Math.pow(Math.max(0,Math.cos(j*Math.PI/6+.6)),6);
+   quad(tube(i,j),tube(i+1,j),tube(i+1,j+1),tube(i,j+1),[g,g+.01,g+.06,2]);
+  }
+ }
+ return new Float32Array(data);
 }
+let gpu=null,geometry=null;
+function renderBook(gl,cam,camBase){
+ if(!gpu){
+  const program=gl.createProgram();
+  for(const [type,code] of [[gl.VERTEX_SHADER,
+   'attribute vec3 pos;attribute vec4 ink;uniform mat4 camera;uniform vec2 zoom;varying highp vec3 p;varying highp vec4 color;void main(){p=pos;color=ink;gl_Position=camera*vec4(pos,1.);if(ink.a>2.5)gl_Position.xy+=ink.xy*ink.z*zoom;}'],
+   [gl.FRAGMENT_SHADER,
+   'precision highp float;varying highp vec3 p;varying highp vec4 color;uniform vec4 binding;uniform float dock;uniform sampler2D img;void main(){if(color.a>2.5){if(length(color.xy)>1.)discard;vec2 uv=color.xy*vec2(.603,-.603)+.5;gl_FragColor=vec4(any(greaterThan(abs(uv-.5),vec2(.5)))?vec3(0.):texture2D(img,uv).rgb,1.);return;}if(color.a<1.5){float dx=mod(p.x,binding.x)-binding.x*.5;float dy=binding.y-p.y-sqrt(max(0.,binding.z*binding.z-(p.z+binding.w)*(p.z+binding.w)));if(dx*dx+dy*dy<30.25)discard;}gl_FragColor=color.a<1.5&&p.y<dock?vec4(0.):vec4(color.rgb,min(color.a,1.));}']]){
+   const shader=gl.createShader(type);gl.shaderSource(shader,code);gl.compileShader(shader);
+   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+   gl.attachShader(program,shader);
+  }
+  gl.bindAttribLocation(program,0,'pos');gl.bindAttribLocation(program,1,'ink');gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  gpu={dock:gl.getUniformLocation(program,'dock'),sprites:gl.createBuffer(),zoom:gl.getUniformLocation(program,"zoom"),program,buffer:gl.createBuffer(),cam:gl.getUniformLocation(program,'camera'),binding:gl.getUniformLocation(program,'binding')};
+ }
+ const {r,cy,h}=circle();
+ gl.useProgram(gpu.program);gl.bindBuffer(gl.ARRAY_BUFFER,gpu.buffer);
+ if(gpu.last!==geometry){gl.bufferData(gl.ARRAY_BUFFER,geometry,gl.STATIC_DRAW);gpu.last=geometry}
+ gl.uniform1f(gpu.dock,mode!=='logo'&&matrix.inverse().transformPoint({x:0,y:0,z:D}).z>0?H/2-bottom:-H);gl.uniformMatrix4fv(gpu.cam,false,cam);gl.uniform4f(gpu.binding,(right-left)/6,H/2-cy,r,h);
+ gl.disableVertexAttribArray(2);
+ gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
+ gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,28,12);
+ gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+ gl.drawArrays(gl.TRIANGLES,0,geometry.length/7);
+ if(!galleryItems)return;
+ gl.bindBuffer(gl.ARRAY_BUFFER,gpu.sprites);
+ gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,28,12);
+ gl.uniform2f(gpu.zoom,camBase[0],camBase[5]);
+ gl.activeTexture(gl.TEXTURE0);
+ const z=-leaves.get('setka').start;
+ for(const [canvas,item] of galleryItems){
+  if(!canvas.width||!canvas.height)continue;
+  const r=item.size/2;
+  if(!item.texture){
+   item.texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,item.texture);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+   for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+  }
+  gl.bindTexture(gl.TEXTURE_2D,item.texture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+  const v=[];for(const [u,b] of [[-1,-1],[1,-1],[-1,1],[1,1]])v.push(item.x-W/2,H/2-item.y,z+r,u,b,r,3);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STREAM_DRAW);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ }
+ gl.bindTexture(gl.TEXTURE_2D,null);
+}
+
 // Circular binding. The bore of each layer meets the same circle.
 const inset=17,hole=5.5;
 function circle(){
@@ -282,28 +343,23 @@ function drawBinding(){
 }
 
 function paint(){
- const dist=Math.max(550,Math.hypot(right-left,H)*.84);
+ const dist=Math.max(550,Math.hypot(right-left,H)*.84)+depth*.5;
  matrix=new DOMMatrix().translate(0,0,-dist*amount).rotateAxisAngle(1,0,0,pitch*amount).rotateAxisAngle(0,1,0,yaw*amount);
- const eye=matrix.inverse().transformPoint({x:0,y:0,z:D});
- paper.canvas.style.zIndex=eye.z<=0?'10001':'0';
  body.style.transform='perspective('+D+'px) '+matrix.toString();
-
-
- drawStack();
- if((mode==='logo')&&solid){
-  const card=d.getElementById('setkaVerticalLogoCard');
-  const offset=12+card.offsetHeight/2-H/2;
-  // Map the native WebGL model through the same camera as the page.
-  solid.bookProjection=(f,base,contact=0)=>{
-   const seat=Number.isFinite(contact)?contact*amount:0;
-   const scale=D/(D-seat);
-   return new DOMMatrix(Array.from(base)).translate(0,0,-D).scale(1,-1,1).multiply(matrix).translate(0,offset,-seat*scale).scale(scale,-scale,scale).translate(0,0,D).toFloat32Array();
-  };
- }
- if((mode==='setka')&&catalog){
-  const angle=Math.acos(Math.min(1,Math.max(-1,matrix.m33)))/rad;
-  catalog.turn(Math.sign(Math.sin(yaw*rad)||1)*angle);
- }
+ if(galleryItems)catalog.turn(Math.sign(Math.sin(yaw*rad)||1)*Math.acos(Math.min(1,Math.max(-1,matrix.m33)))/rad);
+ solid.bookPaint?.();
+}
+function attachScene(){
+ geometry=buildBook();
+ const card=d.getElementById('setkaVerticalLogoCard');
+ const offset=card.offsetHeight?12+card.offsetHeight/2-H/2:0;
+ const view=base=>new DOMMatrix(Array.from(base)).translate(0,0,-D).scale(1,-1,1).multiply(matrix).scale(1,-1,1);
+ solid.bookProjection=(f,base,contact=0)=>{
+  const seat=Number.isFinite(contact)?contact*(mode==='logo'?amount:1):0;
+  const scale=D/(D-seat);
+  return view(base).translate(0,-offset,-leaves.get('logo').start-seat*scale).scale(scale,scale,scale).translate(0,0,D).toFloat32Array();
+ };
+ solid.bookScene=(gl,base)=>{device=gl;renderBook(gl,view(base).toFloat32Array(),base)};
 }
 function moveModel(el,out){
  if(!el)return;
@@ -324,14 +380,13 @@ function zoom(out){
  if(busy||far===out||playing()||d.body.matches('.cycle-flip-active,.setka-vlogo-flip-active'))return;
  busy=true;hand.hidden=false;
  if(out){
-  yaw=-32;pitch=-12;measure();
-  if(mode!=='logo'&&logo.getSide()==='logo')logo.reset();
-
-  if(mode==='logo')moveModel(solid,true);
-  if((mode==='setka')&&catalog?.beginTurn('y')){
-   moveModel(depthLayer,true);depthLayer.bookProject=(x,y,z)=>project(x,y,z,matrix);
-  }
+  yaw=-32;pitch=-12;
+  matrix=new DOMMatrix();
+  if(catalog?.beginTurn('y')){galleryItems=catalog.bookItems?.();depthLayer.bookScene=true;depthLayer.style.setProperty('display','none','important')}
+  measure();wire.clearRect(0,0,W,H);
+  moveModel(solid,true);attachScene();
   body.classList.add('book-away');
+  w.SETKA_SOLID_WORDMARK.render({visible:true,angle:0});
  }else{
   yaw-=360*Math.round(yaw/360);pitch-=360*Math.round(pitch/360);
  }
@@ -343,12 +398,12 @@ function zoom(out){
   far=out;busy=false;
   if(!out){
    
-   if(mode==='logo')moveModel(solid,false);
-
-   if(mode==='setka'){catalog?.endTurn();moveModel(depthLayer,false)}
-   
+   if(galleryItems)for(const item of galleryItems.values())if(item.texture)device.deleteTexture(item.texture);
+   galleryItems=null;if(depthLayer)delete depthLayer.bookScene;catalog?.endTurn();depthLayer?.style.removeProperty('display');
+   delete solid.bookScene;moveModel(solid,false);
+   w.SETKA_SOLID_WORDMARK.render({visible:mode==='logo',angle:0});
    body.classList.remove('book-away');body.style.removeProperty('clip-path');body.style.removeProperty('transform');
-   for(const c of [wire,paper])c.clearRect(0,0,W,H);
+   wire.clearRect(0,0,W,H);
    hand.hidden=true;rest();
   }
  }
@@ -514,7 +569,7 @@ function gestures(){
  w.addEventListener('resize',()=>{
    if(!far||busy||Math.abs(w.innerWidth-W)<4&&Math.abs(w.innerHeight-H)<4)return;
    body.style.removeProperty('transform');body.style.removeProperty('clip-path');
-   measure();paint();
+   measure();attachScene();paint();
  });
 }
 function init(){
@@ -524,10 +579,6 @@ function init(){
  if(!api||!logo||!cycle||!w.SetkaStandaloneV34)return;
  clearInterval(timer);body=d.body;nav=d.querySelector('#st34Nav');layer=d.querySelector('#st34Layer');
  solid=d.querySelector('#setkaVerticalSolidText');catalog=w.SetkaCatalogDepthV1;depthLayer=d.querySelector('#setkaCatalogDepthLayer');
- // Place the page edges in the native document to avoid opaque iframe compositing.
- const backing=paper.canvas;
- backing.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0';
- d.documentElement.insertBefore(backing,body);
  const style=d.createElement('style');style.textContent=css;d.head.append(style);
  body.setAttribute('data-book','');
  layer.bookPark=park;

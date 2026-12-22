@@ -573,7 +573,7 @@ function stopAnimation(){
  lastStep=0;lastMesh=0;pressGoal=0;activeTouch=null;titleDrag=null;
 }
 function projection(frame){
- const D=1450,near=.5,far=3800,f=2*D/frame.renderH,nf=1/(near-far);
+ const D=1450,near=canvas.bookScene?32:.5,far=canvas.bookScene?7600:3800,f=2*D/frame.renderH,nf=1/(near-far);
  return new Float32Array([
     f/frame.aspect,0,0,0, 0,f,0,0,
     0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0
@@ -586,7 +586,7 @@ function resize(){
  const h=card.offsetHeight||Math.max(400,window.innerHeight-110);
  // Add transparent overscan around the flat card so the planet can extend
  // past its edge while the user holds it at an intermediate rotation.
- const padX=72,padY=60,renderW=w+2*padX,renderH=h+2*padY;
+ const padX=canvas.bookScene?Math.max(72,Math.ceil((Math.min(innerWidth,h+360)-w)/2)):72,padY=60,renderW=w+2*padX,renderH=h+2*padY;
  // Render on the native Retina grid where possible, with an explicit
  // framebuffer budget so the fluid animation stays usable on phones.
  const maxPixels=4200000;
@@ -608,6 +608,7 @@ function paint(){
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.useProgram(prog);
  const camera=projection(f);
+ if(canvas.bookScene){canvas.bookScene(gl,camera);gl.useProgram(prog);}
  gl.uniformMatrix4fv(U.projection,false,canvas.bookProjection?.(f,camera)??camera);
  // All elements move as one solid frame. No extra tilt, no perspective
  // changes, no rotating of individual components relative to the metaball.
@@ -626,7 +627,7 @@ function paint(){
  bindMesh(plateBuffer);
  gl.colorMask(false,false,false,false);
  gl.depthMask(true);
- gl.drawArrays(gl.TRIANGLES,0,6);
+ if(!canvas.bookScene)gl.drawArrays(gl.TRIANGLES,0,6);
  gl.colorMask(true,true,true,true);
  gl.uniform1f(U.logoShift,(.5-LOGO_Y)*f.h);
  // Use the measured support plane of the original animated mesh, leaving
@@ -638,6 +639,7 @@ function paint(){
  if(canvas.bookProjection)gl.uniformMatrix4fv(U.projection,false,canvas.bookProjection(f,camera,CAPTION.depth*scale-2));
  drawCaption(f,scale);
 }
+canvas.bookPaint=paint;
 function render(opts={}){
  if(disposed||lost)return;
  active=opts.visible!==false;
