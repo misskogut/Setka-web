@@ -12,6 +12,7 @@ canvas{pointer-events:none}
 <iframe title="Сквиш для мозга" allow="microphone; fullscreen" src="standalone-v34-cycle-logo3d.html#logo"></iframe>
 <canvas id="wire"></canvas><div id="hand" hidden></div>
 <script>
+(()=>{
 'use strict';
 const frame=document.querySelector('iframe'),hand=document.querySelector('#hand');
 const paper=document.querySelector('#leaves').getContext('2d'),wire=document.querySelector('#wire').getContext('2d');
@@ -309,4 +310,5 @@ function init(){
  if(current()==='setka'&&!playing())logo.flip(true);
 }
 const timer=setInterval(init,180);
+})();
 </script></html>
