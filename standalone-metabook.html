@@ -62,11 +62,13 @@ body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Nav button{transition
 body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Nav button.active{background:linear-gradient(#0a0a0b,#383346)!important;box-shadow:inset 0 -2px 0 #c2abf7,inset 0 -9px 13px #9583ce2c;color:#eee6ff!important}
 body:not(:has(#gameScreen.active)) #st34Nav{touch-action:none!important}
 body:not(:has(#gameScreen.active)) #st34Nav *{touch-action:none!important}
-body.book-rear #st34Layer,body.book-rear #setkaCycleBack,body.book-rear #st34Nav{visibility:hidden!important;opacity:0!important}
+body.book-rear #st34Layer,body.book-rear #setkaCycleBack,body.setka-sheet-layout.book-away.book-rear:not(:has(#gameScreen.active)) #st34Nav{visibility:hidden!important;opacity:0!important}
 body.book-rear #app,body.book-rear #libraryScreen{visibility:visible!important;opacity:1!important}
 body.book-logo-back #setkaVerticalLogo{display:block!important;visibility:hidden!important}
+body.book-logo-back.book-rear{clip-path:inset(12px max(14px,calc(50% - 216px)) calc(12px + env(safe-area-inset-bottom,0px)) round 23px)!important}
 body.book-logo-back.book-rear #setkaVerticalLogo{visibility:visible!important;opacity:1!important}
 body.book-logo-back.book-rear #app{visibility:hidden!important}
+body.book-turning #st34Nav,body.book-turning #st34Nav .st-dock-lane{overflow:visible!important}
 body.book-turning{perspective:1450px;perspective-origin:50% 12px;overflow:hidden!important;backface-visibility:hidden}
 body:not(:has(#gameScreen.active)) #setkaVerticalLogoCard{touch-action:none}
 body:not(:has(#gameScreen.active)) #setkaCycleBack{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
@@ -135,6 +137,7 @@ function drawStack(){
  paper.clearRect(0,0,W,H);wire.clearRect(0,0,W,H);
  const front=matrix.m33*(D-matrix.m43)-matrix.m31*matrix.m41-matrix.m32*matrix.m42>0;
  const shape=contour(left,top,right,bottom,21);
+ const lid=turnedLogo?contour(left,top,right,H-12,21):shape;
  const seq=front?[...stack].reverse():stack;
  // Every page has a closed perimeter. Side quads share vertices with both faces.
  function slab(shape,start,end,color){
@@ -154,9 +157,9 @@ function drawStack(){
    const parts=Array.from({length:s.extra},(_,i)=>i);
    for(const i of front?parts.reverse():parts)slab(shape,end-s.extra+i,end-s.extra+i+1,s.history[Math.floor(i*s.history.length/s.extra)]);
   }
-  slab(shape,s.start,end-s.extra);
+  slab(s.key==='logo'?lid:shape,s.start,end-s.extra);
  }
- for(const s of seq)if(s.tab){
+ for(const s of seq)if(s.tab&&!(turnedLogo&&!front)){
   const t=s.tab;
   slab(contour(t.l,bottom-12,t.r,t.b,12),s.start,s.start+3,'#51525b');
  }
@@ -178,12 +181,13 @@ function drawStack(){
 function paint(){
  const dist=Math.max(550,Math.hypot(right-left,H)*.84);
  matrix=new DOMMatrix().translate(0,0,-dist*amount).rotateAxisAngle(1,0,0,pitch*amount).rotateAxisAngle(0,1,0,yaw*amount);
- backMatrix=matrix.translate(0,top+bottom-H,-depth).rotateAxisAngle(1,0,0,180);
+ backMatrix=matrix.translate(0,turnedLogo?0:top+bottom-H,-depth).rotateAxisAngle(1,0,0,180);
  const rear=matrix.m33*(D-matrix.m43)-matrix.m31*matrix.m41-matrix.m32*matrix.m42< -depth;
  const showBack=rear&&(turnedGallery||turnedLogo);
  body.classList.toggle('book-rear',showBack);
  body.style.transform='perspective('+D+'px) '+(showBack?backMatrix:matrix).toString();
  if(rearHost){
+  if(rearHost.hidden&&rear){rearHost.hidden=false;rearHost.wrap.scrollTop=rearHost.saved.scroll}
   rearHost.hidden=!rear;
   rearHost.style.transform='perspective('+D+'px) '+backMatrix.toString();
  }
@@ -303,7 +307,10 @@ async function turn(direction,target){
   await fold(from,false);
   if(from==='logo')logo.bookRest(false);
   if(from==='cycle')cycle.bookRest(false);
-  if(['logo','setka','cycle'].includes(to))api.close();
+  if(['logo','setka','cycle'].includes(to)){
+   api.close();
+   if(to==='cycle'&&buttons().some(b=>b.dataset.p===from))park(from,layer.querySelector('.st-wrap'));
+  }
   if(to==='logo')logo.bookRest(true);
   else if(to==='cycle')cycle.bookRest(true);
   else if(to!=='setka')api.activate(to);
@@ -343,8 +350,9 @@ function gestures(){
  w.addEventListener('pointerdown',e=>{
   if(far||busy||playing()||!e.isPrimary||e.target.closest('input,textarea,select,[contenteditable=true]'))return;
   const dock=e.target.closest('#st34Nav'),x=e.clientX,y=e.clientY;
-  const edge=current()==='logo'||x<27||x>w.innerWidth-27||y<35||y>w.innerHeight-102;
+  const edge=current()==='logo'||Math.abs(x-w.innerWidth/2)>Math.min(w.innerWidth/2-27,205)||y<35||y>w.innerHeight-102;
   if(!edge&&!dock)return;
+  if(!dock&&e.target.closest('#librarySwipeArea .pattern-tile')&&Math.abs(x-w.innerWidth/2)<w.innerWidth/2-27)return;
   if(!dock&&e.target.closest('button,a')&&!e.target.closest('[id^=setkaVerticalGrip]'))return;
   swipe={x,y,id:e.pointerId,dock:!!dock};
   if(dock||current()!=='logo'&&!e.target.closest('button,a')){e.stopImmediatePropagation();if(!dock&&e.cancelable)e.preventDefault()}
