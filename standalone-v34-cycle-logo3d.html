@@ -694,6 +694,7 @@ body.cycle-flip-active #setkaCycleBack{pointer-events:none}
   }
 
   function pointerDown(event){
+    if(document.body.hasAttribute("data-book"))return;
     if(!libraryVisible()||animating||pointer)return;
     if(event.pointerType==="mouse"&&event.button!==0)return;
     pointer={
@@ -780,7 +781,9 @@ body.cycle-flip-active #setkaCycleBack{pointer-events:none}
   setAtRest(location.hash==="#cycle"&&libraryVisible());
   syncAvailability();
   window.SETKA_CYCLE_LAB={
+    bookRest(show){if(document.body.hasAttribute("data-book")){pointer=null;cancelAnimation();setAtRest(show)}},
     flip:toCycle=>{
+      if(document.body.hasAttribute("data-book"))return;
       if(!libraryVisible()||animating||pointer||!!toCycle===inCycle)return;
       startVisual();draw(inCycle?1:0);complete(!!toCycle);
     },

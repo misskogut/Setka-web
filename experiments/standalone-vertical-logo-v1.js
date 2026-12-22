@@ -183,6 +183,7 @@ function settle(toLogo){
   raf=requestAnimationFrame(frame);
 }
 function begin(e){
+  if(document.body.hasAttribute('data-book'))return;
   if(!usable()||horizontalBusy()||animating||pointer)return;
   if(e.pointerType==="mouse"&&e.button!==0)return;
   if(!logoVisible&&e.currentTarget===card)return;
@@ -278,7 +279,7 @@ function syncAvailability(){
   }
 }
 function flip(toLogo){
-  if(!usable()||horizontalBusy()||animating||pointer||logoVisible===!!toLogo)return false;
+  if(document.body.hasAttribute('data-book')||!usable()||horizontalBusy()||animating||pointer||logoVisible===!!toLogo)return false;
   if(!logoVisible)origin=fromCycle()?"cycle":"setka";
   direction=toLogo?-1:1;
   startVisual();
@@ -292,7 +293,7 @@ new MutationObserver(syncAvailability).observe(game,{attributes:true,attributeFi
 document.addEventListener("pointerdown",e=>{
   // If someone selects a dock tab while looking at the third face, do
   // not leave an invisible rotated page on the next screen.
-  if(logoVisible&&e.target?.closest?.("#st34Nav button[data-p]")){
+  if(!document.body.hasAttribute("data-book")&&logoVisible&&e.target?.closest?.("#st34Nav button[data-p]")){
     rest(false,{restoreHash:false});
   }
 },true);
@@ -306,6 +307,7 @@ origin=fromCycle()?"cycle":"setka";
 rest(location.hash==="#logo"&&usable(),{restoreHash:false});
 syncAvailability();
 window.SETKA_VERTICAL_LOGO_LAB={
+  bookRest(show){if(!document.body.hasAttribute('data-book'))return;pointer=null;origin='setka';rest(show)},
   flip,getSide:()=>logoVisible?"logo":window.SETKA_CYCLE_LAB?.getSide?.()||"setka",
   getAngle:()=>Math.round(180*progress),
   getState:()=>({logoVisible,origin,progress,animating,gameplayBlocked:!usable(),solid3D:!!window.SETKA_SOLID_WORDMARK}),

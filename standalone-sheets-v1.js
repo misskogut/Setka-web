@@ -83,7 +83,7 @@
   // duplicate forms, editors or account subscriptions for the desktop.
   let reverse=null,sheetResize=null;
   function prepareDesktop(back){
-    if(reverse||desktop==='cycle')return;
+    if(document.body.hasAttribute('data-book')||reverse||desktop==='cycle')return;
     if(visible()&&page!==desktop)close('turn');
     reverse=desktop;
     back.dataset.desktop=reverse;
@@ -376,6 +376,7 @@
     C.recordEvent('nav',{page:key,action:visible()?'switch':'expand',presentation:'bottom-sheet-v1'},false);
     const draft=drafts.get(key);
     const canReopen=!visible()&&contentPage===key&&!!wrap.querySelector('#stBody');
+    if(visible()&&page!==key&&layer.bookPark)layer.bookPark(page,wrap);
     page=key;
     if(draft){
       wrap.replaceChildren(...draft.nodes);layer.classList.remove('hidden');contentPage=key;wrap.scrollTop=draft.scrollTop;
