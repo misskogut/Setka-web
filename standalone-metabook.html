@@ -4,11 +4,11 @@
 <title>SETKA · Метаблокнот</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at 52% 38%,#292539,#0e0f18 57%,#050609);color:#ebeaf4;font:14px system-ui;overflow:hidden}
+html{background:#070810}body{min-height:100dvh;margin:0;background:radial-gradient(ellipse at 52% 38%,#292539,#0e0f18 57%,#050609);color:#ebeaf4;font:14px system-ui;overflow:hidden}
 button{color:inherit;background:none;border:none;cursor:pointer;font:inherit;touch-action:manipulation}
-#scene{position:fixed;inset:0;perspective:1150px;touch-action:none;display:grid;place-items:center}
+#scene{background:inherit;position:fixed;inset:0;perspective:1150px;touch-action:none;display:grid;place-items:center}
 #book,.solid,.ring{transform-style:preserve-3d;position:absolute}
-#book{width:min(91vw,480px);height:min(calc(100dvh - 135px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),880px)}
+#book{margin-right:24px;width:min(calc(100vw - 48px),480px);height:min(calc(100dvh - 135px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),880px)}
 .solid,.face,iframe,#shield{position:absolute;inset:0;width:100%;height:100%;border:none}
 .face,iframe{border-radius:19px;background:linear-gradient(145deg,#242534,#07080f 62%,#181724);box-shadow:inset 0 0 0 1px #b9bfd877;backface-visibility:hidden}
 .face{display:grid;place-content:center;letter-spacing:.33em;color:#baa8e0}
@@ -17,7 +17,7 @@ button{color:inherit;background:none;border:none;cursor:pointer;font:inherit;tou
 .ring{top:0;width:7px}
 .ring i{position:absolute;width:8px;height:10px;background:linear-gradient(90deg,#282a35,#fff 27%,#9395a4 58%,#30323c 86%,#aaa);border-radius:2px}
 #shield{background:transparent;touch-action:none}
-#marks{position:fixed;right:0;top:50%;transform:translateY(-50%);display:grid;gap:3px}
+#marks{position:fixed;right:max(0px,calc(50vw - 271px));top:50%;transform:translateY(-50%);display:grid;gap:3px}
 #marks button{width:31px;height:clamp(32px,5.6dvh,46px);background:linear-gradient(100deg,#1116,transparent),var(--c);border-radius:9px 0 0 9px;color:#10121b;display:grid;place-items:center;opacity:.78;padding:0}
 #marks button[aria-current=true]{width:39px;margin-left:-8px;opacity:1;box-shadow:0 0 13px #fff3}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -29,7 +29,7 @@ small{display:block;color:#aaa7bd;font-size:10px;letter-spacing:.13em;margin-top
 #grip:after{content:"";display:block;width:46px;height:4px;border-radius:8px;background:#cccbd788;margin:auto}
 #status{position:fixed;top:env(safe-area-inset-top);text-align:center;width:100%;font-size:12px;color:#ccc5e1;padding:6px;pointer-events:none}
 body.play #marks,body.play #grip,body.play footer,body.play #status{display:none}
-body.play #book{width:100%;height:100%}
+body.play #book{margin:0;width:100%;height:100%}
 @media(max-height:510px){#marks{grid-template-columns:repeat(2,32px)}#book{height:74dvh}}
 </style>
 <div id="scene"><div id="book">
@@ -69,8 +69,8 @@ function shell(){
   let page=pages[(index+j)%pages.length],t=j===pages.length?5+Math.min(24,Math.log2(1+days.length)*3):page[2];
   let el=make(book,'solid','transform:translateZ('+(-z)+'px);--c:'+page[3]);
   let side=j===pages.length&&stripes.length>1?'background:linear-gradient(90deg,'+stripes.join(',')+')':'';
-  for(let right of [false,true])make(el,'edge'+(t>=20&&j<pages.length?' deep':''),'height:calc(100% - 24px);top:12px;width:'+t+'px;left:'+(right?'100%':'0')+';transform:rotateY(90deg);'+side);
-  for(let bottom of [false,true])make(el,'edge','left:12px;width:calc(100% - 24px);height:'+t+'px;top:'+(bottom?'100%':'0')+';transform:rotateX(-90deg);'+side.replace('90deg','180deg'));
+  for(let right of [false,true])make(el,'edge'+(t>=20&&j<pages.length?' deep':''),'height:calc(100% - 14px);top:7px;width:'+t+'px;left:'+(right?'100%':'0')+';transform:rotateY(90deg);'+side);
+  for(let bottom of [false,true])make(el,'edge','left:7px;width:calc(100% - 14px);height:'+t+'px;top:'+(bottom?'100%':'0')+';transform:rotateX(-90deg);'+side.replace('90deg','180deg'));
   z+=t;
   make(el,'face','transform:translateZ(-'+t+'px) rotateY(180deg)').textContent=j===pages.length?'S E T K A':'';
  }
@@ -92,7 +92,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function go(i){
  if(!ready||busy||play||d.body.matches(".cycle-flip-active,.setka-vlogo-flip-active")||i<0||i>=pages.length)return;
  if(i===index){far=false;pose();return}
- busy=true;
+ initialCover=false;busy=true;
  try{
   let key=pages[i][0],dir=i>index?-1:1;
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
@@ -114,7 +114,7 @@ async function go(i){
 }
 function init(){
  w=frame.contentWindow;d=frame.contentDocument;api=w.__SETKA_SHEET_LAYOUT_V1__;logo=w.SETKA_VERTICAL_LOGO_LAB;cycle=w.SETKA_CYCLE_LAB;
- if(!api||!logo||!cycle||d.documentElement.hasAttribute('data-setka-boot'))return;
+ if(!api||!logo||!cycle||!w.SetkaStandaloneV34||!w.SetkaApp||d.documentElement.hasAttribute('data-setka-boot'))return;
  let style=d.createElement('style');
  style.textContent='body.setka-sheet-layout #st34Nav{display:none!important}body.setka-sheet-layout #st34Layer:not(.hidden){inset:0!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;transform:none!important;border:0!important;border-radius:0!important}#st34Layer .st-wrap{max-height:100%!important}';
  d.head.append(style);
@@ -125,6 +125,9 @@ function init(){
   b.onclick=()=>go(i);marks.append(b);
  });
  ready=true;label();shell();
+ if(logo.getSide()==='setka'&&!d.querySelector('#gameScreen').classList.contains('active')){
+   logo.flip(true);
+ }
  let pinch=0;
  const distance=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
  d.addEventListener('touchstart',e=>{
@@ -136,12 +139,17 @@ function init(){
   }
  },{passive:true,capture:true});
 }
-const timer=setInterval(()=>{
+let initialCover=true;const timer=setInterval(()=>{
  if(!ready){init();return}
  let game=d.querySelector("#gameScreen").classList.contains("active");
  if(game!==play){play=game;document.body.classList.toggle('play',play);far=false;pose(false)}
  if(play||busy||d.body.matches('.cycle-flip-active,.setka-vlogo-flip-active'))return;
  let side=logo.getSide(),panel=!d.querySelector('#st34Layer').classList.contains('hidden');
+ if(initialCover&&side==='setka'&&!panel&&index===0&&far){
+   if(logo.flip(true))initialCover=false;
+   return;
+ }
+ initialCover=false;
  let key=side!=='setka'?side:panel?(d.querySelector('#st34Nav [aria-expanded=true]')?.dataset.p||pages[index][0]):'setka';
  let n=pages.findIndex(p=>p[0]===key);
  if(n>=0&&n!==index){index=n;label();shell()}
