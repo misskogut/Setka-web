@@ -352,6 +352,7 @@
         if(motion)await wrap.animate([{transform:"perspective(900px) rotateY(0deg)"},{transform:"perspective(900px) rotateY(90deg)"}],{duration:150,fill:"none"}).finished;
         if(!toggle.isConnected)return;
         flipped=!flipped;front.classList.toggle("st-section-front-hidden",flipped);reverse.hidden=!flipped;if(copy)copy.hidden=flipped;toggle.setAttribute("aria-pressed",String(flipped));toggle.setAttribute("aria-label",flipped?"Вернуть лицевую сторону":isToday?"Перевернуть карточку: Мой мир":"Перевернуть карточку: аналитика");if(isToday){if(flipped)reverse.scrollTop=0;else front.scrollTop=scroll}else wrap.scrollTop=flipped?0:scroll;
+        if(isToday&&flipped)window.dispatchEvent(new CustomEvent("setka:metabook-discovery",{detail:{id:"world"}}));
         if(!flipped&&isToday)reverse.replaceChildren();
         if(motion)await wrap.animate([{transform:"perspective(900px) rotateY(-90deg)"},{transform:"perspective(900px) rotateY(0deg)"}],{duration:150,fill:"none"}).finished;
       }catch(_){/* Navigation or reduced-motion may interrupt a transient animation. */}finally{busy=false}

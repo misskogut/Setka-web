@@ -41,7 +41,7 @@ canvas{pointer-events:none}
 <header><h2 id="bookDiscoveryTitle">Мои открытия</h2><button id="bookDiscoveryClose" type="button" aria-label="Закрыть">×</button></header>
 <p id="bookDiscoveryProgress"></p><div id="bookDiscoveryBar"><i></i></div>
 <ul id="bookDiscoveryList"></ul><button id="bookDiscoveryHints" type="button" aria-pressed="false">Показать подсказки</button>
-<nav id="bookDiscoveryPages" aria-label="Страницы метаблокнота"><button type="button" data-page="logo">Обложка</button><button type="button" data-page="setka">Сквиши</button><button type="button" data-page="today">Страницы</button></nav>
+<nav id="bookDiscoveryPages" aria-label="Страницы метаблокнота" hidden><button type="button" data-page="logo">Обложка</button><button type="button" data-page="setka">Сквиши</button><button type="button" data-page="today">Страницы</button></nav>
 </dialog><script src="./standalone-metabook-discovery-v1.js?v=158"></script>
 <script>
 (()=>{
@@ -84,7 +84,7 @@ document.querySelector('#bookDiscoveryClose').addEventListener('click',()=>keyDi
 keyDialog.addEventListener('click',e=>{if(e.target===keyDialog)keyDialog.close()});
 keyDialog.addEventListener('close',()=>keyButton.focus({preventScroll:true}));
 keyHints.addEventListener('click',()=>{hints=!hints;drawDiscoveries()});
-keyPages.addEventListener('click',e=>{const to=e.target.closest('button')?.dataset.page;if(to&&!far&&!busy&&!playing()){keyDialog.close();turn(1,to)}});
+keyPages.addEventListener('click',e=>{const to=e.target.closest('button')?.dataset.page;if(body&&to&&!far&&!busy&&!playing()){keyDialog.close();turn(1,to)}});
 drawDiscoveries();
 const wire=document.querySelector('#wire').getContext('2d');
 let w,d,body,nav,layer,logo,cycle,api,catalog,solid,depthLayer;
@@ -656,10 +656,9 @@ function init(){
  layer.bookPark=park;
  layer.bookReturn=()=>{if(!playing()&&!far){turn(-1);return true}return false};
  gestures();
- w.addEventListener('setka:metabook-discovery',e=>{if(['honey-tap','honey-shape','air-grip'].includes(e.detail?.id))discover(e.detail.id)});
+ w.addEventListener('setka:metabook-discovery',e=>{if(['honey-tap','honey-shape','air-grip','world'].includes(e.detail?.id))discover(e.detail.id)});
  for(const type of ['pattern-open','gesture-move','standalone-event'])w.addEventListener('setka:'+type,e=>{for(const id of SetkaMetabookDiscovery.fromEvent(type,e.detail))discover(id)});
  w.addEventListener('setka:sheet-presentation',e=>{if(e.detail?.open&&current()!=='logo'&&current()!=='setka')discover('tracker');syncLevel()});
- d.addEventListener('click',e=>{if(e.target.closest('#stTodayPanoramaFlip'))requestAnimationFrame(()=>{if(d.querySelector('.st-today-panorama-reverse:not([hidden])'))discover('world')})});
  if(!playing()&&current()==='setka')logo.bookRest(true);
  new w.MutationObserver(()=>requestAnimationFrame(rest)).observe(d.getElementById('gameScreen'),{attributes:true,attributeFilter:['class']});
  new w.ResizeObserver(()=>requestAnimationFrame(rest)).observe(nav);
