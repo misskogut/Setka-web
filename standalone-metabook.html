@@ -7,15 +7,85 @@ html,body{margin:0;overflow:hidden;background:#06060a;touch-action:none}
 body{height:100dvh;background:radial-gradient(ellipse at 51% 42%,#242434,#08090e 72%)}
 iframe,canvas,#hand{position:fixed;inset:0;border:0;width:100%;height:100%;touch-action:none}
 canvas{pointer-events:none}
+
+/* The discovery key stays above the book, never rotates with a page. */
+#bookDiscoveryKey{position:fixed;z-index:10;left:max(23px,calc(50% - 199px));top:max(31px,env(safe-area-inset-top,0px));width:40px;height:40px;display:grid;place-items:center;background:#131217e8;border:1px solid #ffffff28;border-radius:50%;color:#d9c693;cursor:pointer;touch-action:manipulation}
+#bookDiscoveryKey svg{width:23px;height:23px}#bookDiscoveryKey[data-new]::after{content:"";position:absolute;right:1px;top:0;width:8px;height:8px;border-radius:50%;background:#edca76;box-shadow:0 0 9px #f2ce80}
+#bookDiscoveryKey[data-game]{top:max(70px,calc(env(safe-area-inset-top,0px) + 55px))}
+#bookDiscoveryDialog{box-sizing:border-box;position:fixed;inset:auto 0 0;margin:auto auto 0;width:min(100% - 28px,432px);max-height:min(80dvh,680px);border:1px solid #ffffff24;border-bottom:0;border-radius:23px 23px 0 0;background:#101015;color:#eee;padding:18px 18px max(20px,env(safe-area-inset-bottom));font:14px system-ui;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;box-shadow:0 -12px 40px #0008}
+#bookDiscoveryDialog::backdrop{background:#0008}
+#bookDiscoveryDialog *{box-sizing:border-box}
+#bookDiscoveryDialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#bookDiscoveryDialog h2{margin:0;font-size:21px;font-weight:600}
+#bookDiscoveryClose{background:transparent;color:#ddd;border:1px solid #ffffff26;border-radius:50%;width:38px;height:38px;font:24px system-ui;cursor:pointer}
+#bookDiscoveryProgress{font-size:12px;color:#aaa;margin:6px 0 12px}
+#bookDiscoveryBar{height:3px;border-radius:5px;background:#ffffff14;overflow:hidden}#bookDiscoveryBar i{display:block;height:100%;background:#dac180;border-radius:5px;transition:width .2s}
+#bookDiscoveryList{list-style:none;margin:8px 0 14px;padding:0}
+#bookDiscoveryList li{border-bottom:1px solid #ffffff10;display:flex;align-items:center;gap:12px;min-height:49px;padding:8px 0}
+#bookDiscoveryList li svg{width:20px;height:20px;flex:0 0 20px;color:#81796a}
+#bookDiscoveryList li[data-found] svg{color:#e1c881}
+#bookDiscoveryList li:not([data-found]) strong{color:#aaa}
+#bookDiscoveryList strong{font-size:13px;font-weight:500}
+#bookDiscoveryList small{display:block;color:#aaa;font-size:11px;line-height:1.45;margin-top:4px}
+#bookDiscoveryHints,#bookDiscoveryPages button{border:1px solid #ffffff26;border-radius:12px;background:#1b1a20;color:#eee;font:12px system-ui;padding:10px 12px;cursor:pointer;min-height:40px;touch-action:manipulation}
+#bookDiscoveryHints{width:100%;margin:3px 0 12px}
+#bookDiscoveryPages{display:flex;gap:8px}#bookDiscoveryPages button{flex:1}
+#bookDiscoveryPages[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){#bookDiscoveryBar i{transition:none}}
 </style>
 
-<iframe title="Сквиш для мозга" allow="camera; microphone; fullscreen" src="standalone-v34-cycle-logo3d.html#logo"></iframe>
+<iframe title="Сквиш для мозга" allow="camera; microphone; fullscreen" src="standalone-v34-cycle-logo3d.html?metabook=1#logo"></iframe>
 <canvas id="wire"></canvas><div id="hand" hidden></div>
+<button id="bookDiscoveryKey" type="button" aria-label="Мои открытия" aria-haspopup="dialog"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M17 18 L31 32 M25 26 L29 22 M21 22 L25 18"/></svg></button>
+<dialog id="bookDiscoveryDialog" aria-labelledby="bookDiscoveryTitle">
+<header><h2 id="bookDiscoveryTitle">Мои открытия</h2><button id="bookDiscoveryClose" type="button" aria-label="Закрыть">×</button></header>
+<p id="bookDiscoveryProgress"></p><div id="bookDiscoveryBar"><i></i></div>
+<ul id="bookDiscoveryList"></ul><button id="bookDiscoveryHints" type="button" aria-pressed="false">Показать подсказки</button>
+<nav id="bookDiscoveryPages" aria-label="Страницы метаблокнота"><button type="button" data-page="logo">Обложка</button><button type="button" data-page="setka">Сквиши</button><button type="button" data-page="today">Страницы</button></nav>
+</dialog><script src="./standalone-metabook-discovery-v1.js?v=158"></script>
 <script>
 (()=>{
 'use strict';
 const frame=document.querySelector('iframe'),hand=document.querySelector('#hand');
 const leaves=new Map();let galleryItems=null,device=null;
+const keyButton=document.querySelector('#bookDiscoveryKey'),keyDialog=document.querySelector('#bookDiscoveryDialog'),keyList=document.querySelector('#bookDiscoveryList');
+const keyHints=document.querySelector('#bookDiscoveryHints'),keyPages=document.querySelector('#bookDiscoveryPages');
+const fullMode=new URLSearchParams(location.search).get('mode')==='full';
+let hints=false;
+const discovery=SetkaMetabookDiscovery.create(localStorage,()=>{drawDiscoveries();syncLevel()});
+function discover(id){discovery.discover(id)}
+function drawDiscoveries(){
+ keyButton.toggleAttribute('data-new',discovery.unread>0);
+ keyButton.setAttribute('aria-label','Мои открытия'+(discovery.unread?' · новых '+discovery.unread:''));
+ document.querySelector('#bookDiscoveryProgress').textContent=discovery.count+' из '+SetkaMetabookDiscovery.KEYS.length+' обнаружено';
+ document.querySelector('#bookDiscoveryBar i').style.width=(100*discovery.count/SetkaMetabookDiscovery.KEYS.length)+'%';
+ keyHints.setAttribute('aria-pressed',String(hints));keyHints.textContent=hints?'Скрыть подсказки':'Показать подсказки';
+ keyList.replaceChildren(...discovery.list().map(k=>{
+  const li=document.createElement('li'),text=document.createElement('div'),name=document.createElement('strong');
+  li.toggleAttribute('data-found',k.found);li.innerHTML=k.found?'<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M17 18 L31 32 M25 26 L29 22 M21 22 L25 18"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+  name.textContent=k.found||hints?k.title:'Не обнаружено';text.append(name);
+  if(hints&&!k.found){const hint=document.createElement('small');hint.textContent=k.hint;text.append(hint)}
+  li.append(text);return li;
+ }));
+}
+function syncLevel(){
+ if(!body||!nav||!layer)return;
+ const game=playing(),page=game?'game':current();
+ keyButton.toggleAttribute('data-game',game);
+ keyPages.hidden=far||busy||game;
+ body.dataset.bookLevel=page==='logo'?'cover':page==='setka'||game?'play':'pages';
+ const concealed=!fullMode&&!discovery.has('tracker')&&page==='setka'&&!game;
+ if(nav.classList.contains('book-user-dock-concealed')!==concealed){
+  nav.classList.toggle('book-user-dock-concealed',concealed);nav.inert=concealed;
+ }
+}
+keyButton.addEventListener('click',()=>{if(!keyDialog.open){syncLevel();keyDialog.showModal();discovery.seen();drawDiscoveries()}});
+document.querySelector('#bookDiscoveryClose').addEventListener('click',()=>keyDialog.close());
+keyDialog.addEventListener('click',e=>{if(e.target===keyDialog)keyDialog.close()});
+keyDialog.addEventListener('close',()=>keyButton.focus({preventScroll:true}));
+keyHints.addEventListener('click',()=>{hints=!hints;drawDiscoveries()});
+keyPages.addEventListener('click',e=>{const to=e.target.closest('button')?.dataset.page;if(to&&!far&&!busy&&!playing()){keyDialog.close();turn(1,to)}});
+drawDiscoveries();
 const wire=document.querySelector('#wire').getContext('2d');
 let w,d,body,nav,layer,logo,cycle,api,catalog,solid,depthLayer;
 let previous=null,queued=null,archive=new Map();
@@ -45,6 +115,7 @@ body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Nav button{
  background:linear-gradient(#101115,#22232a)!important;margin:0;min-height:56px;align-self:start;
  box-shadow:inset 0 -2px 2px #ffffff12;touch-action:pan-x
 }
+body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Nav.book-user-dock-concealed{opacity:0!important;pointer-events:none!important;visibility:hidden!important}
 body.setka-sheet-layout #st34Nav .st-dock-lane{gap:2px;align-self:stretch}
 body.setka-sheet-layout:not(:has(#gameScreen.active)) #st34Nav button.active{
  background:linear-gradient(#16161c,#45424f)!important;min-height:63px;color:white
@@ -183,7 +254,7 @@ function rim(){
 }
 function rest(){
  if(far||busy)return;
- wire.canvas.hidden=playing();
+ syncLevel();wire.canvas.hidden=playing();
  if(edge)edge.style.display='none';
  if(playing())return;
  measure(false);rim();
@@ -395,7 +466,8 @@ function zoom(out){
   const p=Math.min(1,(now-start)/380),k=p*p*(3-2*p);
   amount=out?k:1-k;paint();
   if(p<1){tween=requestAnimationFrame(step);return}
-  far=out;busy=false;
+  far=out;busy=false;syncLevel();
+  if(out)discover("book-space");
   if(!out){
    
    if(galleryItems)for(const item of galleryItems.values())if(item.texture)device.deleteTexture(item.texture);
@@ -450,7 +522,7 @@ async function turn(direction,target){
  busy=true;
  let style,changed=false;
  const reverse=order.indexOf(to)<order.indexOf(from);
- const update=()=>{if(!changed){changed=true;switchTo(from,to);measure(false);rim()}};
+ const update=()=>{if(!changed){changed=true;switchTo(from,to);if(current()===to){discover('book-leaf');if(!['logo','setka'].includes(to))discover('tracker')}measure(false);rim()}};
  try{
   if(w.matchMedia('(prefers-reduced-motion: reduce)').matches){update();return}
   measure(false);
@@ -562,7 +634,7 @@ function gestures(){
   }
   const dx=e.clientX-s.x,dy=e.clientY-s.y;
   if(s.y>H*.8&&dy< -45&&Math.abs(dx)<Math.abs(dy)*.6){points.clear();zoom(false);return}
-  yaw=s.a+dx*.61;pitch=s.b-dy*.48;paint();
+  yaw=s.a+dx*.61;pitch=s.b-dy*.48;paint();if(Math.hypot(dx,dy)>20)discover("book-orbit");
  };
  hand.onpointerup=hand.onpointercancel=e=>points.delete(e.pointerId);
  hand.onwheel=e=>{if(e.deltaY<0)zoom(false)};
@@ -584,6 +656,10 @@ function init(){
  layer.bookPark=park;
  layer.bookReturn=()=>{if(!playing()&&!far){turn(-1);return true}return false};
  gestures();
+ w.addEventListener('setka:metabook-discovery',e=>{if(['honey-tap','honey-shape','air-grip'].includes(e.detail?.id))discover(e.detail.id)});
+ for(const type of ['pattern-open','gesture-move','standalone-event'])w.addEventListener('setka:'+type,e=>{for(const id of SetkaMetabookDiscovery.fromEvent(type,e.detail))discover(id)});
+ w.addEventListener('setka:sheet-presentation',e=>{if(e.detail?.open&&current()!=='logo'&&current()!=='setka')discover('tracker');syncLevel()});
+ d.addEventListener('click',e=>{if(e.target.closest('#stTodayPanoramaFlip'))requestAnimationFrame(()=>{if(d.querySelector('.st-today-panorama-reverse:not([hidden])'))discover('world')})});
  if(!playing()&&current()==='setka')logo.bookRest(true);
  new w.MutationObserver(()=>requestAnimationFrame(rest)).observe(d.getElementById('gameScreen'),{attributes:true,attributeFilter:['class']});
  new w.ResizeObserver(()=>requestAnimationFrame(rest)).observe(nav);

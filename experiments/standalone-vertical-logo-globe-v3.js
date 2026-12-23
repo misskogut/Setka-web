@@ -8,6 +8,8 @@
 */
 const card=document.getElementById("setkaVerticalLogoCard");
 if(!card||window.SETKA_SOLID_WORDMARK)return;
+const isMetabook=new URLSearchParams(location.search).has("metabook");
+if(isMetabook){const label=card.querySelector(".setka-vlogo-caption");if(label)label.textContent="МЕТАБЛОКНОТ";}
 const canvas=document.createElement("canvas");
 canvas.id="setkaVerticalSolidText";
 canvas.setAttribute("aria-hidden","true");
@@ -206,7 +208,9 @@ const FLUID_REBUILD_MS=82;
 /* Selected circular seal: real solid letters, centred at the honey's z=110 plane. */
 const TITLE="СКВИШ ДЛЯ МОЗГА";
 const LOGO_Y=.43;
-const CAPTION=Object.freeze({text:"АНТИСТРЕСС ТРЕКЕР",y:.90,fontSize:8,spacing:3.2,weight:300,opacity:.92,depth:110,thickness:2.4});
+const CAPTION=Object.freeze({text:isMetabook?"МЕТАБЛОКНОТ":"АНТИСТРЕСС ТРЕКЕР",y:.90,fontSize:8,spacing:3.2,weight:300,opacity:.92,depth:110,thickness:2.4});
+const emitDiscovery=id=>window.dispatchEvent(new CustomEvent("setka:metabook-discovery",{detail:{id}}));
+let discoveredTouch=false,discoveredAir=false;
 const TITLE_PRESET=Object.freeze({
  layout:"circular-seal",depth:0,tilt:0,speed:22,clockwise:true,honeyMotion:150,honeySize:100,
  top:Object.freeze({text:"СКВИШ",font:"Mega Bubble",material:"colored-jelly",size:170,spacing:2,radius:154,rainbow:85,volume:100}),
@@ -569,7 +573,7 @@ function refreshFluid(){
 // Repeated taps build intensity, which decays smoothly; the fluid stays whole.
 function exciteHoney(x,y){
  excitement=Math.min(2.25,excitement+1.1);
- tapCount++;
+ tapCount++;emitDiscovery("honey-tap");
  contact=[x,y];press=Math.min(.65,press+.44);pressGoal=0;
  for(let i=0;i<movers.length;i++){
   const b=movers[i],dx=b.p[0]-x,dy=b.p[1]-y;
@@ -634,7 +638,10 @@ function animate(now){
  grip.strength+=((g?.strength||0)-grip.strength)*ease;
  if(!g&&grip.strength<.002)grip.strength=0;
  if(now-lastMesh>=FLUID_REBUILD_MS){
-  try{refreshFluid()}catch(error){
+  try{refreshFluid();
+   if(grip.strength>.25&&cameraGrip&&!touchGrip&&!discoveredAir){discoveredAir=true;emitDiscovery("air-grip")}
+   if(grip.strength>.20&&touchGrip&&activeTouch?.travel>12&&!discoveredTouch){discoveredTouch=true;emitDiscovery("honey-shape")}
+  }catch(error){
    console.warn("[SETKA #08] live mesh frame skipped",error);
   }
   lastMesh=now;
