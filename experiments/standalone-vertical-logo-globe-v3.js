@@ -55,10 +55,10 @@ const U={projection:gl.getUniformLocation(prog,"uProjection"),
 /* Port of the original approved #08 CPU isosurface renderer.
    The entire surface is rebuilt from the moving SDF; facet normals are only
    lighting attributes and NEVER used to displace individual triangle corners. */
-function buildMesh(time=0,centers=null,press=0,contact=[0,0]){
+function buildMesh(time=0,centers=null,press=0,contact=[0,0],grip=null){
  if(!window.SETKA_METABALL_MESH)throw Error("Missing original #08 field");
  const honey=window.SETKA_METABALL_MESH.create({
-  steps:23,scale:94,zOffset:110,time,centers,press,contact
+  steps:23,scale:94,zOffset:110,time,centers,press,contact,grip
  });
  const mesh=honey.vertices,out=new Float32Array(mesh.length/6*7);
  let at=0,contactZ=Infinity;
@@ -135,6 +135,71 @@ const movers=ORIGINAL.map(h=>({
 let phase=0,loopId=0,lastStep=0,lastPaint=0,lastMesh=0;
 let press=0,pressGoal=0,contact=[0,0],activeTouch=null;
 let excitement=0,tapCount=0;
+let grip={x:0,y:0,axisX:1,axisY:0,strength:0},cameraGrip=null,touchGrip=null;
+let handSession=null,handGeneration=0;
+const cameraButton=document.createElement("button");
+cameraButton.type="button";cameraButton.hidden=true;
+cameraButton.style.cssText="position:fixed;right:max(24px,calc((100% - 400px)/2));top:calc(var(--setka-cycle-card-top,12px) + 18px);z-index:145;background:rgba(20,20,20,.8);border:1px solid #74705e;border-radius:20px;color:#f5e7b4;padding:9px 12px;font:12px system-ui;touch-action:manipulation";
+cameraButton.textContent="✋ Жесты";
+cameraButton.setAttribute("aria-pressed","false");
+cameraButton.title="Управлять золотым сквишем рукой через камеру";
+document.body.appendChild(cameraButton);
+function cameraAvailable(){return active&&!lost&&!disposed&&Math.abs(angle%360)<12&&!document.hidden&&!document.body.classList.contains("book-away")}
+function syncCameraButton(){
+ const available=cameraAvailable();
+ cameraButton.hidden=!available;
+ if(!available&&handSession)stopHandCamera();
+}
+function stopHandCamera(message="✋ Жесты"){
+ handGeneration++;
+ const session=handSession;handSession=null;cameraGrip=null;
+ if(session){if(session.raf)cancelAnimationFrame(session.raf);session.stream?.getTracks().forEach(t=>t.stop());if(session.video){session.video.pause();session.video.srcObject=null;}session.detector?.close();}
+ cameraButton.textContent=message;cameraButton.setAttribute("aria-pressed","false");
+}
+async function startHandCamera(){
+ if(!cameraAvailable())return;
+ if(!navigator.mediaDevices?.getUserMedia){stopHandCamera("Камера недоступна");return;}
+ const generation=++handGeneration,session={};handSession=session;
+ const current=()=>handSession===session&&generation===handGeneration&&cameraAvailable();
+ cameraButton.textContent="Подключение…";cameraButton.setAttribute("aria-pressed","true");
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"user",width:{ideal:480},height:{ideal:360}}});
+  if(!current()){stream.getTracks().forEach(t=>t.stop());return;}
+  session.stream=stream;
+  for(const t of stream.getVideoTracks())t.addEventListener("ended",()=>{if(handSession===session)stopHandCamera("Камера отключена")},{once:true});
+  const video=document.createElement("video");video.muted=true;video.playsInline=true;video.srcObject=stream;session.video=video;
+  await video.play();
+  if(!current())return;
+  const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
+  const {FilesetResolver,HandLandmarker}=await import(base+"/vision_bundle.mjs");
+  if(!current())return;
+  const files=await FilesetResolver.forVisionTasks(base+"/wasm");
+  if(!current())return;
+  const detector=await HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:1});
+  if(!current()){detector.close();return;}
+  session.detector=detector;cameraButton.textContent="✋ Выкл.";
+  let last=0,lastVideo=-1;
+  function scan(now){
+   if(!current()){if(handSession===session)stopHandCamera();return;}
+   if(now-last>=85&&video.readyState>=2&&video.currentTime!==lastVideo){
+    last=now;lastVideo=video.currentTime;
+    try{
+     const found=detector.detectForVideo(video,now);
+     // The frame stays local. Only transient landmark-derived grip is used.
+     cameraGrip=window.SETKA_METABALL_MESH.gripFromLandmarks(found.landmarks?.[0]);
+    }catch(error){console.warn("[SETKA] hand tracking stopped",error);stopHandCamera("Жесты недоступны");return;}
+   }else if(now-last>400)cameraGrip=null;
+   session.raf=requestAnimationFrame(scan);
+  }
+  session.raf=requestAnimationFrame(scan);
+ }catch(error){if(handSession===session){console.warn("[SETKA] camera unavailable",error);stopHandCamera("Камера недоступна");}}
+}
+cameraButton.addEventListener("click",()=>handSession?stopHandCamera():startHandCamera());
+document.addEventListener("visibilitychange",syncCameraButton);
+window.addEventListener("pagehide",()=>stopHandCamera());
+const cameraVisibilityObserver=new MutationObserver(syncCameraButton);
+cameraVisibilityObserver.observe(document.body,{attributes:true,attributeFilter:["class"]});
+
 let titlePhase=0,titleVelocity=-.121,titleDrag=null;
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const FLUID_REBUILD_MS=82;
@@ -490,7 +555,7 @@ function drawTitle(){
 // All 5 moving lobes are resampled into ONE watertight isosurface.
 // No GPU position changes depend on separately shaded polygon normals.
 function refreshFluid(){
- const result=buildMesh(phase,movers.map(q=>q.p),press,contact);
+ const result=buildMesh(phase,movers.map(q=>q.p),press,contact,grip);
  const count=result.data.length/7;
  if(count<5000||count>160000)throw Error("Unexpected live mesh size: "+count);
  gl.bindBuffer(gl.ARRAY_BUFFER,buf);
@@ -558,6 +623,16 @@ function animate(now){
   }
  }
  press+=(pressGoal-press)*Math.min(1,dt*8);
+ const g=touchGrip||cameraGrip;
+ const ease=1-Math.exp(-dt*(g?13:7));
+ if(g){
+  if(grip.strength<.01){grip.x=g.x;grip.y=g.y;grip.axisX=g.axisX;grip.axisY=g.axisY;}
+  const sign=grip.axisX*g.axisX+grip.axisY*g.axisY<0?-1:1;
+  grip.x+=(g.x-grip.x)*ease;grip.y+=(g.y-grip.y)*ease;
+  grip.axisX+=(sign*g.axisX-grip.axisX)*ease;grip.axisY+=(sign*g.axisY-grip.axisY)*ease;
+ }
+ grip.strength+=((g?.strength||0)-grip.strength)*ease;
+ if(!g&&grip.strength<.002)grip.strength=0;
  if(now-lastMesh>=FLUID_REBUILD_MS){
   try{refreshFluid()}catch(error){
    console.warn("[SETKA #08] live mesh frame skipped",error);
@@ -570,7 +645,7 @@ function animate(now){
 function startAnimation(){if(!loopId&&active&&!lost&&!disposed)loopId=requestAnimationFrame(animate)}
 function stopAnimation(){
  if(loopId){cancelAnimationFrame(loopId);loopId=0}
- lastStep=0;lastMesh=0;pressGoal=0;activeTouch=null;titleDrag=null;
+ lastStep=0;lastMesh=0;pressGoal=0;activeTouch=null;titleDrag=null;touchGrip=null;grip.strength=0;stopHandCamera();
 }
 function projection(frame){
  const D=1450,near=canvas.bookScene?32:.5,far=canvas.bookScene?7600:3800,f=2*D/frame.renderH,nf=1/(near-far);
@@ -644,6 +719,7 @@ function render(opts={}){
  if(disposed||lost)return;
  active=opts.visible!==false;
  angle=Number.isFinite(opts.angle)?opts.angle:0;
+ syncCameraButton();
  canvas.style.display=active?"block":"none";
  if(active){paint();startAnimation();}
  else stopAnimation();
@@ -699,6 +775,7 @@ card.addEventListener("pointerdown",e=>{
  if(Math.hypot(p[0],p[1])>1.05)return;
  activeTouch={id:e.pointerId,p,px:e.clientX,py:e.clientY,startX:e.clientX,startY:e.clientY,started:performance.now(),travel:0};
  contact=p;pressGoal=.2;
+ touchGrip={x:p[0],y:p[1],axisX:1,axisY:0,strength:.16};
 },{passive:true});
 card.addEventListener("pointermove",e=>{
  if(!activeTouch||activeTouch.id!==e.pointerId)return;
@@ -709,11 +786,13 @@ card.addEventListener("pointermove",e=>{
  const dy=-(e.clientY-activeTouch.py)/unit;
  activeTouch.travel=Math.max(activeTouch.travel,Math.hypot(e.clientX-activeTouch.startX,e.clientY-activeTouch.startY));
  fluidInput(p[0],p[1],dx,dy);
+ const drag=Math.hypot(dx,dy);
+ if(drag>.003)touchGrip={x:p[0],y:p[1],axisX:dx/drag,axisY:dy/drag,strength:clamp(.22+drag*2,.22,.72)};
  activeTouch.p=p;activeTouch.px=e.clientX;activeTouch.py=e.clientY;
 },{passive:true});
 function endFluidPointer(e,cancelled=false){
  if(!activeTouch||activeTouch.id!==e.pointerId)return;
- const pointer=activeTouch;activeTouch=null;pressGoal=0;
+ const pointer=activeTouch;activeTouch=null;pressGoal=0;touchGrip=null;
  const distance=Math.max(pointer.travel,Math.hypot(e.clientX-pointer.startX,e.clientY-pointer.startY));
  const elapsed=performance.now()-pointer.started;
  // A short tap activates the honey. A vertical or horizontal swipe does not.
@@ -722,11 +801,13 @@ function endFluidPointer(e,cancelled=false){
 }
 card.addEventListener("pointerup",e=>endFluidPointer(e),{passive:true});
 card.addEventListener("pointercancel",e=>endFluidPointer(e,true),{passive:true});
+window.addEventListener("pointerup",e=>endFluidPointer(e),{passive:true});
+window.addEventListener("pointercancel",e=>endFluidPointer(e,true),{passive:true});
 window.SETKA_SOLID_WORDMARK={
  render,
- getInfo:()=>({...stats,real3D:true,renderer:"WebGL original honey #08 live rebuilt",angle,active,rigid:true,continuous:true,metaball:true,faceted:true,globeDecorations:false,animatedFluid:true,liveRebuild:true,depthOcclusion:true,tapExcitation:true,excitationLevel:excitement,taps:tapCount,titleText:TITLE,titlePhase,titleVelocity,titleStyle:"circular-seal-mega-bubble-cyber-blade",titlePreset:TITLE_PRESET,logoCardCenterY:LOGO_Y,captionPlane:CAPTION,captionWebGL:!!caption,captionRasterDensity:caption?.density||0,captionSideVertices:caption?.sideCount||0,captionEdgeVisibility:captionEdgeVisibility(angle),titleSolidMeshes:true,titleJellyLighting:"world-space-latex-softboxes-v1",titleBalloonFolds:"interior-radial-tension-v6",titleFoldStats:titleParts.flat().map(e=>({depth:e.g.foldDepth,vertices:e.g.foldVertices,protectedLowerSamples:e.g.protectedLowerSamples,protectedLowerDent:e.g.protectedLowerDent,straightSamples:e.g.straightSamples,straightDent:e.g.straightDent,edgeFoldDepth:e.g.edgeFoldDepth,seamLoops:e.g.seamLoops,height:e.g.height,yStretch:e.g.yStretch})),titleMeshCounts:titleParts.flat().map(e=>e.g.count),titleMeshDepths:titleParts.flat().map(e=>e.g.depth),titleMeshSampling:titleParts.flat().map(e=>e.g.pixelScale),titleNeuralPulse:false}),
+ getInfo:()=>({...stats,real3D:true,renderer:"WebGL original honey #08 live rebuilt",angle,active,rigid:true,continuous:true,metaball:true,faceted:true,globeDecorations:false,animatedFluid:true,liveRebuild:true,depthOcclusion:true,tapExcitation:true,handGrip:!!handSession,gripStrength:grip.strength,gripDirection:[grip.axisX,grip.axisY],excitationLevel:excitement,taps:tapCount,titleText:TITLE,titlePhase,titleVelocity,titleStyle:"circular-seal-mega-bubble-cyber-blade",titlePreset:TITLE_PRESET,logoCardCenterY:LOGO_Y,captionPlane:CAPTION,captionWebGL:!!caption,captionRasterDensity:caption?.density||0,captionSideVertices:caption?.sideCount||0,captionEdgeVisibility:captionEdgeVisibility(angle),titleSolidMeshes:true,titleJellyLighting:"world-space-latex-softboxes-v1",titleBalloonFolds:"interior-radial-tension-v6",titleFoldStats:titleParts.flat().map(e=>({depth:e.g.foldDepth,vertices:e.g.foldVertices,protectedLowerSamples:e.g.protectedLowerSamples,protectedLowerDent:e.g.protectedLowerDent,straightSamples:e.g.straightSamples,straightDent:e.g.straightDent,edgeFoldDepth:e.g.edgeFoldDepth,seamLoops:e.g.seamLoops,height:e.g.height,yStretch:e.g.yStretch})),titleMeshCounts:titleParts.flat().map(e=>e.g.count),titleMeshDepths:titleParts.flat().map(e=>e.g.depth),titleMeshSampling:titleParts.flat().map(e=>e.g.pixelScale),titleNeuralPulse:false}),
  dispose(){
-  disposed=true;active=false;stopAnimation();canvas.remove();
+  disposed=true;active=false;stopAnimation();cameraVisibilityObserver.disconnect();cameraButton.remove();canvas.remove();
   if(caption){gl.deleteTexture(caption.texture);gl.deleteBuffer(caption.buffer);gl.deleteBuffer(caption.sideBuffer);}
   gl.deleteBuffer(buf);gl.deleteBuffer(plateBuffer);for(const e of titleParts.flat())gl.deleteBuffer(e.g.buffer);gl.deleteProgram(prog);
   document.body.classList.remove("setka-vlogo-webgl","setka-vlogo-caption-webgl");
