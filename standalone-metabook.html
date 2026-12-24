@@ -32,17 +32,24 @@ canvas{pointer-events:none}
 #bookDiscoveryPages{display:flex;gap:8px}#bookDiscoveryPages button{flex:1}
 #bookDiscoveryPages[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){#bookDiscoveryBar i{transition:none}}
+#bookAirButton{position:fixed;z-index:10;right:max(23px,calc(50% - 199px));top:max(31px,env(safe-area-inset-top,0px));min-height:38px;border-radius:20px;padding:8px 12px;background:#131217e8;border:1px solid #74705e;color:#f5e7b4;font:12px system-ui;touch-action:manipulation;cursor:pointer}
+#bookAirButton[data-game]{top:max(70px,calc(env(safe-area-inset-top,0px) + 55px))}
+#bookAirButton[aria-pressed=true]{border-color:#edca76;color:#edca76}
+#bookAirButton:disabled{opacity:.45}
+#bookAirDots{z-index:9;pointer-events:none}
+#bookDiscoveryDialog{color-scheme:dark;scrollbar-width:thin;scrollbar-color:#554e42 transparent}
+#bookDiscoveryHints{margin-top:12px}
 </style>
 
 <iframe title="Сквиш для мозга" allow="camera; microphone; fullscreen" src="standalone-v34-cycle-logo3d.html?metabook=1#logo"></iframe>
-<canvas id="wire"></canvas><div id="hand" hidden></div>
+<canvas id="wire"></canvas><div id="hand" hidden></div><canvas id="bookAirDots" aria-hidden="true"></canvas><button id="bookAirButton" type="button" aria-pressed="false" disabled title="Управление рукой через камеру">✋ Жесты</button>
 <button id="bookDiscoveryKey" type="button" aria-label="Мои открытия" aria-haspopup="dialog"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M17 18 L31 32 M25 26 L29 22 M21 22 L25 18"/></svg></button>
 <dialog id="bookDiscoveryDialog" aria-labelledby="bookDiscoveryTitle">
 <header><h2 id="bookDiscoveryTitle">Мои открытия</h2><button id="bookDiscoveryClose" type="button" aria-label="Закрыть">×</button></header>
 <p id="bookDiscoveryProgress"></p><div id="bookDiscoveryBar"><i></i></div>
-<ul id="bookDiscoveryList"></ul><button id="bookDiscoveryHints" type="button" aria-pressed="false">Показать подсказки</button>
-<nav id="bookDiscoveryPages" aria-label="Страницы метаблокнота" hidden><button type="button" data-page="logo">Обложка</button><button type="button" data-page="setka">Сквиши</button><button type="button" data-page="today">Страницы</button></nav>
-</dialog><script src="./standalone-metabook-discovery-v1.js?v=158"></script>
+<button id="bookDiscoveryHints" type="button" aria-pressed="false">Показать подсказки</button>
+<nav id="bookDiscoveryPages" aria-label="Страницы метаблокнота" hidden><button type="button" data-page="logo">Обложка</button><button type="button" data-page="setka">Сквиши</button><button type="button" data-page="today">Страницы</button></nav><ul id="bookDiscoveryList"></ul>
+</dialog><script src="./standalone-metabook-discovery-v1.js?v=160"></script><script src="./standalone-metabook-air-v1.js?v=160"></script>
 <script>
 (()=>{
 'use strict';
@@ -71,7 +78,7 @@ function drawDiscoveries(){
 function syncLevel(){
  if(!body||!nav||!layer)return;
  const game=playing(),page=game?'game':current();
- keyButton.toggleAttribute('data-game',game);
+ keyButton.toggleAttribute('data-game',game);document.querySelector("#bookAirButton").toggleAttribute("data-game",game);
  keyPages.hidden=far||busy||game;
  body.dataset.bookLevel=page==='logo'?'cover':page==='setka'||game?'play':'pages';
  const concealed=!fullMode&&!discovery.has('tracker')&&page==='setka'&&!game;
@@ -89,8 +96,62 @@ drawDiscoveries();
 const wire=document.querySelector('#wire').getContext('2d');
 let w,d,body,nav,layer,logo,cycle,api,catalog,solid,depthLayer;
 let previous=null,queued=null,archive=new Map();
-let W,H,amount=0,far=false,busy=false,yaw=-32,pitch=-12,matrix,depth,stack=[],tabs=[],top,bottom,left,right,mode,tween;
+let W,H,amount=0,pose=0,far=false,busy=false,sceneAttached=false,zoomGoal=null,yaw=-32,pitch=-12,matrix,depth,stack=[],tabs=[],top,bottom,left,right,mode,tween;
 const D=1450,rad=Math.PI/180;
+const air=SetkaMetabookAir.create(),airButton=document.querySelector("#bookAirButton"),dots=document.querySelector("#bookAirDots"),dotCtx=dots.getContext("2d");
+let airState="off",airOwned=false;
+function paintHands(hands){
+ if(!dotCtx)return;
+ const width=innerWidth,height=innerHeight,ratio=Math.min(devicePixelRatio||1,2);
+ if(dots.width!==Math.round(width*ratio)||dots.height!==Math.round(height*ratio)){dots.width=Math.round(width*ratio);dots.height=Math.round(height*ratio)}
+ dotCtx.setTransform(ratio,0,0,ratio,0,0);dotCtx.clearRect(0,0,width,height);
+ if(airState!=="active"||keyDialog.open||air.touching)return;
+ const span=Math.min(width-28,432),l=(width-span)/2;
+ for(const hand of hands.map(SetkaMetabookAir.describe).filter(Boolean)){
+  for(let i=0;i<hand.points.length;i++){const p=hand.points[i],tip=[4,8,12,16,20].includes(i);dotCtx.beginPath();dotCtx.arc(l+(1-p.x)*span,p.y*height,tip?2.3:1.2,0,Math.PI*2);dotCtx.fillStyle=tip?"rgba(235,213,154,.62)":"rgba(235,213,154,.25)";dotCtx.fill()}
+ }
+}
+function onHandFrame(e){
+ if(!body)return;
+ const raw=Array.isArray(e.detail?.hands)?e.detail.hands:[];
+ paintHands(raw);
+ const blocked=keyDialog.open||playing()||busy||document.hidden||d.body.matches(".cycle-flip-active,.setka-vlogo-flip-active");
+ const action=air.sample(raw,performance.now(),far,blocked);
+ if(!action)return;
+ if(action.type==="enter"){airOwned=true;zoom(true);return}
+ if(action.type==="steer"&&far&&!busy){
+  yaw+=action.dx*175;pitch=Math.max(-85,Math.min(85,pitch-action.dy*145));
+  const next=Math.max(.52,Math.min(1.65,amount-action.spread*2.3));
+  amount+=.65*(next-amount);paint();
+  if(Math.abs(action.dx)+Math.abs(action.dy)>.015)discover("book-orbit");
+  if(action.hands===2&&Math.abs(action.spread)>.015)discover("air-scale");
+ }
+}
+function onAirStatus(e){
+ airState=e.detail?.state||"off";air.enable(airState==="active");
+ airButton.textContent=e.detail?.label||"✋ Жесты";airButton.setAttribute("aria-pressed",String(airState!=="off"));
+ if(airState==="off"){paintHands([]);if(airOwned&&sceneAttached){zoom(false)}airOwned=false;}
+}
+airButton.addEventListener("click",()=>{
+ const cam=w?.SETKA_SOLID_WORDMARK?.handCamera;if(!cam)return;
+ if(cam.active)cam.stop();else cam.start();
+});
+function pointerInput(e,down){
+ const id=e.pointerId,now=performance.now();
+ if(down){air.down(id,now);paintHands([]);if(airState==="active"&&sceneAttached){airOwned=false;zoom(false);}}
+ else air.up(id,now);
+}
+function installModality(){
+ for(const scope of [window,w]){
+  scope.addEventListener("pointerdown",e=>pointerInput(e,true),true);
+  for(const type of ["pointerup","pointercancel"])scope.addEventListener(type,e=>pointerInput(e,false),true);
+  scope.addEventListener("blur",()=>air.pause(performance.now()));
+ }
+ w.addEventListener("setka:air-status",onAirStatus);w.addEventListener("setka:air-hands",onHandFrame);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){paintHands([]);w?.SETKA_SOLID_WORDMARK?.handCamera?.stop()}});
+ airButton.disabled=!w.SETKA_SOLID_WORDMARK?.handCamera;
+}
+
 const buttons=()=>Array.from(nav.querySelectorAll('button[data-p]'));
 const pages=()=>['logo','setka',...buttons().map(b=>b.dataset.p),'cycle'];
 const playing=()=>d.getElementById('gameScreen').classList.contains('active');
@@ -415,7 +476,7 @@ function drawBinding(){
 
 function paint(){
  const dist=Math.max(550,Math.hypot(right-left,H)*.84)+depth*.5;
- matrix=new DOMMatrix().translate(0,0,-dist*amount).rotateAxisAngle(1,0,0,pitch*amount).rotateAxisAngle(0,1,0,yaw*amount);
+ matrix=new DOMMatrix().translate(0,0,-dist*amount).rotateAxisAngle(1,0,0,pitch*pose).rotateAxisAngle(0,1,0,yaw*pose);
  body.style.transform='perspective('+D+'px) '+matrix.toString();
  if(galleryItems)catalog.turn(Math.sign(Math.sin(yaw*rad)||1)*Math.acos(Math.min(1,Math.max(-1,matrix.m33)))/rad);
  solid.bookPaint?.();
@@ -426,7 +487,7 @@ function attachScene(){
  const offset=card.offsetHeight?12+card.offsetHeight/2-H/2:0;
  const view=base=>new DOMMatrix(Array.from(base)).translate(0,0,-D).scale(1,-1,1).multiply(matrix).scale(1,-1,1);
  solid.bookProjection=(f,base,contact=0)=>{
-  const seat=Number.isFinite(contact)?contact*(mode==='logo'?amount:1):0;
+  const seat=Number.isFinite(contact)?contact*(mode==='logo'?pose:1):0;
   const scale=D/(D-seat);
   return view(base).translate(0,-offset,-leaves.get('logo').start-seat*scale).scale(scale,scale,scale).translate(0,0,D).toFloat32Array();
  };
@@ -448,35 +509,36 @@ function park(key,wrap){
 }
 
 function zoom(out){
- if(busy||far===out||playing()||d.body.matches('.cycle-flip-active,.setka-vlogo-flip-active'))return;
- busy=true;hand.hidden=false;
- if(out){
-  yaw=-32;pitch=-12;
-  matrix=new DOMMatrix();
-  if(catalog?.beginTurn('y')){galleryItems=catalog.bookItems?.();depthLayer.bookScene=true;depthLayer.style.setProperty('display','none','important')}
+ if(!d||playing()||d.body.matches('.cycle-flip-active,.setka-vlogo-flip-active'))return;
+ // A touch may reverse the active zoom from its current pose, not its endpoint.
+ if(zoomGoal===out||zoomGoal===null&&(busy||far===out))return;
+ if(!out&&!sceneAttached)return;
+ if(tween)cancelAnimationFrame(tween);
+ busy=true;zoomGoal=out;hand.hidden=false;
+ if(out&&!sceneAttached){
+  yaw=-32;pitch=-12;matrix=new DOMMatrix();
+  if(catalog?.beginTurn('y')){galleryItems=catalog.bookItems?.();if(depthLayer){depthLayer.bookScene=true;depthLayer.style.setProperty('display','none','important')}}
   measure();wire.clearRect(0,0,W,H);
-  moveModel(solid,true);attachScene();
+  moveModel(solid,true);attachScene();sceneAttached=true;
   body.classList.add('book-away');
   w.SETKA_SOLID_WORDMARK.render({visible:true,angle:0});
- }else{
+ }else if(!out){
   yaw-=360*Math.round(yaw/360);pitch-=360*Math.round(pitch/360);
  }
- const start=performance.now();
+ const from=amount,fromPose=pose,to=out?1:0,toPose=out?1:0,start=performance.now(),duration=w.matchMedia("(prefers-reduced-motion: reduce)").matches?1:Math.max(120,380*Math.max(Math.abs(to-from),Math.abs(toPose-fromPose)));
  function step(now){
-  const p=Math.min(1,(now-start)/380),k=p*p*(3-2*p);
-  amount=out?k:1-k;paint();
+  const p=Math.min(1,(now-start)/duration),k=p*p*(3-2*p);
+  amount=from+(to-from)*k;pose=fromPose+(toPose-fromPose)*k;paint();
   if(p<1){tween=requestAnimationFrame(step);return}
-  far=out;busy=false;syncLevel();
-  if(out)discover("book-space");
-  if(!out){
-   
+  tween=0;far=out;busy=false;zoomGoal=null;document.body.dataset.space=far?"3d":"2d";syncLevel();
+  if(out){discover("book-space");if(airOwned)discover("air-space")}
+  else{
    if(galleryItems)for(const item of galleryItems.values())if(item.texture)device.deleteTexture(item.texture);
    galleryItems=null;if(depthLayer)delete depthLayer.bookScene;catalog?.endTurn();depthLayer?.style.removeProperty('display');
-   delete solid.bookScene;moveModel(solid,false);
+   delete solid.bookScene;moveModel(solid,false);sceneAttached=false;airOwned=false;
    w.SETKA_SOLID_WORDMARK.render({visible:mode==='logo',angle:0});
    body.classList.remove('book-away');body.style.removeProperty('clip-path');body.style.removeProperty('transform');
-   wire.clearRect(0,0,W,H);
-   hand.hidden=true;rest();
+   wire.clearRect(0,0,W,H);hand.hidden=true;rest();
   }
  }
  tween=requestAnimationFrame(step);
@@ -620,7 +682,7 @@ function gestures(){
  },options);
  let points=new Map(),start=0;
  hand.onpointerdown=e=>{
-  if(busy)return;
+  if(busy||airState==="active")return;
   hand.setPointerCapture(e.pointerId);
   points.set(e.pointerId,{x:e.clientX,y:e.clientY,a:yaw,b:pitch});
   if(points.size===2){const [a,b]=points.values();start=Math.hypot(a.x-b.x,a.y-b.y)}
@@ -655,7 +717,7 @@ function init(){
  body.setAttribute('data-book','');
  layer.bookPark=park;
  layer.bookReturn=()=>{if(!playing()&&!far){turn(-1);return true}return false};
- gestures();
+ installModality();gestures();document.body.dataset.space="2d";
  w.addEventListener('setka:metabook-discovery',e=>{if(['honey-tap','honey-shape','air-grip','world'].includes(e.detail?.id))discover(e.detail.id)});
  for(const type of ['pattern-open','gesture-move','standalone-event'])w.addEventListener('setka:'+type,e=>{for(const id of SetkaMetabookDiscovery.fromEvent(type,e.detail))discover(id)});
  w.addEventListener('setka:sheet-presentation',e=>{if(e.detail?.open&&current()!=='logo'&&current()!=='setka')discover('tracker');syncLevel()});
