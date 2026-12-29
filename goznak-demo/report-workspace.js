@@ -1,0 +1,9 @@
+// Read/export only the four verified stored results. This does not run a new assessment.
+const CLASS={WITHIN_RANGE:'В диапазоне',NEAR_BOUNDARY:'У границы',HARD_RANGE_VIOLATION:'Вне диапазона'};
+export function savedReport(stages,version,rule){const matches=stages.filter(s=>s.analysis?.sourceVersion===version&&s.analysis.rule.min+'-'+s.analysis.rule.max===rule);if(matches.length!==1)throw Error('Сохранённый расчёт не найден');return matches[0]}
+export function reportRows(stage,status,doc){return stage.analysis.rows.filter(r=>(status==='ALL'||r.class===status)&&(doc==='ALL'||r.document===doc))}
+export function reportCounts(stage){const r=stage.analysis.rows;return{total:r.length,hard:r.filter(x=>x.class==='HARD_RANGE_VIOLATION').length,near:r.filter(x=>x.class==='NEAR_BOUNDARY').length,within:r.filter(x=>x.class==='WITHIN_RANGE').length}}
+export function exportReport(stage,status,doc){const a=stage.analysis;return {schema:'DEMO_STORED_QC_REPORT_VIEW_V1',scope:'Сохранённый лабораторный расчёт; синтетические данные; новых вычислений нет.',scenarioTime:stage.time,stageId:stage.id,logicalTick:stage.tick,sourceVersion:a.sourceVersion,resultVersion:a.version,rule:a.rule,ruleRef:a.ruleRef,datasetHash:a.datasetHash,total:reportCounts(stage),filter:{status,document:doc},rows:reportRows(stage,status,doc).map(r=>({...r,unit:'g/m²',classification:CLASS[r.class]}))}}
+const csvCell=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+export function csvReport(stage,status,doc){const r=exportReport(stage,status,doc);const headers=['Измерение','Значение','Единица','Результат','Документ','Версия данных','Версия оценки','Мин.','Макс.','Такт','Связь в графе','Идентификатор набора'];return '\uFEFF'+[headers,...r.rows.map(x=>[x.id,x.value,'г/м²',x.classification,x.document,r.sourceVersion,r.resultVersion,r.rule.min,r.rule.max,r.logicalTick,x.graphRef,r.datasetHash])].map(a=>a.map(csvCell).join(';')).join('\r\n')}
+export const classLabel=x=>CLASS[x]||x;
